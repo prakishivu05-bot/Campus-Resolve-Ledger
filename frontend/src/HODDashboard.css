@@ -1,0 +1,1434 @@
+/* =========================================
+   HOD DASHBOARD - GLOBAL
+========================================= */
+
+.hod-dashboard,
+.hod-dashboard * {
+  box-sizing: border-box;
+}
+
+.hod-dashboard {
+  min-height: 100vh;
+  display: flex;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: 'Inter', sans-serif;
+  overflow-x: hidden;
+}
+
+/* =========================================
+   SIDEBAR
+========================================= */
+
+.hod-sidebar {
+  width: 260px;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  background: #111827;
+  color: white;
+  padding: 24px 16px;
+  z-index: 100;
+  overflow-y: auto;
+}
+
+/* Sidebar Brand */
+
+.hod-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 8px 30px;
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+
+.hod-sidebar-logo {
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  border-radius: 12px;
+  color: white;
+}
+
+.hod-brand-text h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: white;
+  margin: 0;
+}
+
+.hod-brand-text span {
+  font-size: 9px;
+  color: #94a3b8;
+  letter-spacing: 1px;
+}
+
+.hod-sidebar-close {
+  display: none;
+}
+
+/* Sidebar Profile - retained for compatibility */
+
+.hod-sidebar-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 17px 5px;
+  margin: 17px 0 12px;
+  border-top: 1px solid rgba(255,255,255,0.09);
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+
+.hod-user-avatar {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #6366f1;
+  color: white;
+}
+
+.hod-user-info h3 {
+  margin: 0;
+  color: white;
+  font-size: 13px;
+}
+
+.hod-user-info p {
+  margin-top: 5px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* =========================================
+   SIDEBAR NAVIGATION
+========================================= */
+
+.hod-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.hod-nav-heading {
+  margin: 30px 10px 12px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.hod-account-heading {
+  margin-top: 25px;
+}
+
+.hod-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 13px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.hod-nav-item:hover {
+  color: white;
+  background: rgba(255,255,255,0.07);
+}
+
+.hod-nav-item.hod-nav-active {
+  color: white;
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  box-shadow: 0 5px 15px rgba(79,70,229,0.25);
+}
+
+/* Sidebar Bottom */
+
+.hod-sidebar-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.hod-logout-item:hover {
+  color: #f87171;
+}
+
+/* =========================================
+   MAIN SECTION
+========================================= */
+
+.hod-main {
+  width: calc(100% - 260px);
+  min-height: 100vh;
+  margin-left: 260px;
+  min-width: 0;
+}
+
+/* =========================================
+   TOPBAR
+========================================= */
+
+.hod-topbar {
+  height: 82px;
+  padding: 0 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.hod-topbar-left h2 {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.hod-topbar-left p {
+  margin-top: 5px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.hod-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+/* Search */
+
+.hod-search {
+  width: 220px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #94a3b8;
+}
+
+.hod-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 11px;
+  background: transparent;
+  color: #1e293b;
+  font-family: inherit;
+}
+
+.hod-search input::placeholder {
+  color: #64748b;
+}
+
+/* Notifications */
+
+.hod-notification-btn {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.hod-notification-dot {
+  width: 7px;
+  height: 7px;
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+/* Profile */
+
+.hod-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #475569;
+  font-size: 12px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.hod-profile-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #6366f1;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* =========================================
+   PAGE CONTENT
+========================================= */
+
+.hod-content {
+  padding: 35px;
+  min-width: 0;
+}
+
+/* Welcome Section */
+
+.hod-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.hod-welcome h1 {
+  font-size: 25px;
+  font-weight: 800;
+  color: #1e293b;
+  letter-spacing: -0.7px;
+}
+
+.hod-welcome p {
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* Report New Issue Button */
+
+.hod-raise-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 17px;
+  border: none;
+  border-radius: 9px;
+  background: #4f46e5;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.hod-raise-btn:hover {
+  background: #4338ca;
+  transform: translateY(-2px);
+}
+
+/* =========================================
+   SUMMARY CARDS
+========================================= */
+
+.hod-summary-section {
+  width: 100%;
+}
+
+.hod-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 35px;
+}
+
+/* Individual Card */
+
+.hod-summary-card {
+  min-width: 0;
+  padding: 22px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  transition: all 0.2s ease;
+}
+
+.hod-summary-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(15,23,42,0.06);
+}
+
+/* Card Top */
+
+.hod-summary-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.hod-card-icon {
+  width: 39px;
+  height: 39px;
+  min-width: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.hod-summary-card-heading > span {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Icon Colours */
+
+.hod-blue {
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
+.hod-orange {
+  color: #d97706;
+  background: #fef3c7;
+}
+
+.hod-green {
+  color: #16a34a;
+  background: #dcfce7;
+}
+
+.hod-red {
+  color: #ef4444;
+  background: #fee2e2;
+}
+
+.hod-purple {
+  color: #9333ea;
+  background: #f3e8ff;
+}
+
+.hod-teal {
+  color: #0d9488;
+  background: #ccfbf1;
+}
+
+/* Card Number */
+
+.hod-summary-card h2 {
+  margin-top: 19px;
+  color: #1e293b;
+  font-size: 29px;
+  font-weight: 800;
+}
+
+.hod-summary-card > p {
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* =========================================
+   RECENT COMPLAINTS SECTION
+========================================= */
+
+.hod-recent-section {
+  padding: 24px;
+  margin-bottom: 25px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+}
+
+.hod-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.hod-section-heading h2 {
+  font-size: 17px;
+  color: #1e293b;
+}
+
+.hod-section-heading p {
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* View All Button */
+
+.hod-view-all-btn {
+  padding: 9px 14px;
+  border: 1px solid #e0e7ff;
+  border-radius: 7px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.hod-view-all-btn:hover {
+  background: #e0e7ff;
+}
+
+/* Table */
+
+.hod-table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.hod-complaints-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.hod-complaints-table th {
+  padding: 13px 12px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hod-complaints-table td {
+  padding: 17px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+}
+
+.hod-complaints-table tbody tr:hover {
+  background: #fafbff;
+}
+
+/* Status Badges */
+
+.hod-status {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hod-status-pending {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.hod-status-approved {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+.hod-status-resolved {
+  color: #0369a1;
+  background: #e0f2fe;
+}
+
+/* =========================================
+   PLACEHOLDER CONTENT
+========================================= */
+
+.hod-placeholder {
+  min-height: 330px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 15px;
+  background: white;
+  text-align: center;
+  color: #6366f1;
+}
+
+.hod-placeholder-icon {
+  width: 75px;
+  height: 75px;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #eef2ff;
+  color: #6366f1;
+}
+
+.hod-placeholder h2 {
+  margin-top: 18px;
+  color: #1e293b;
+  font-size: 19px;
+}
+
+.hod-placeholder p {
+  max-width: 390px;
+  margin-top: 10px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   MOBILE MENU
+========================================= */
+
+.hod-mobile-header {
+  display: none;
+}
+
+.hod-mobile-menu-btn,
+.hod-sidebar-close {
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hod-sidebar-overlay {
+  display: none;
+}
+
+/* =========================================
+   RESPONSIVE DESIGN
+========================================= */
+
+@media (max-width: 1100px) {
+
+  .hod-summary-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+}
+
+@media (max-width: 900px) {
+
+  .hod-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .hod-sidebar.hod-sidebar-open {
+    transform: translateX(0);
+  }
+
+  .hod-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .hod-mobile-header {
+    height: 60px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 20px;
+    background: #111827;
+    color: white;
+    position: sticky;
+    top: 0;
+    z-index: 1100;
+  }
+
+  .hod-mobile-menu-btn {
+    display: grid;
+    place-items: center;
+    color: white;
+  }
+
+  .hod-mobile-brand {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .hod-mobile-brand svg {
+    color: #a5b4fc;
+  }
+
+  .hod-sidebar {
+    top: 60px;
+    height: calc(100vh - 60px);
+  }
+
+  .hod-sidebar-close {
+    display: grid;
+    place-items: center;
+    margin-left: auto;
+    color: white;
+  }
+
+  .hod-sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 60px 0 0;
+    background: rgba(15,23,42,0.5);
+    z-index: 90;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  .hod-topbar {
+    padding: 0 18px;
+  }
+
+  .hod-topbar-right {
+    gap: 13px;
+  }
+
+  .hod-search {
+    display: none;
+  }
+
+  .hod-content {
+    padding: 25px 18px;
+  }
+
+  .hod-welcome {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .hod-welcome h1 {
+    font-size: 21px;
+  }
+
+  .hod-summary-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hod-recent-section {
+    padding: 15px;
+  }
+
+  .hod-section-heading {
+    align-items: flex-start;
+  }
+
+  .hod-section-heading h2 {
+    font-size: 16px;
+  }
+
+}
+
+.hod-priority-high {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #fee2e2;
+  color: #dc2626;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hod-priority-medium {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hod-status-rejected {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+/* =========================================
+   HOD COMPLAINT DETAILS MODAL
+========================================= */
+
+.hod-detail-modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+
+  padding: 20px !important;
+  background: rgba(15, 23, 42, 0.6) !important;
+  backdrop-filter: blur(3px);
+}
+
+.hod-detail-modal {
+  width: 100% !important;
+  max-width: 600px !important;
+  max-height: 85vh !important;
+
+  overflow-y: auto !important;
+
+  background: #ffffff !important;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px !important;
+
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.25) !important;
+
+  animation: hodModalAppear 0.2s ease;
+}
+
+@keyframes hodModalAppear {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* MODAL HEADER */
+
+.hod-modal-heading {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+
+  padding: 20px 24px !important;
+
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.hod-modal-heading h2 {
+  font-size: 19px !important;
+  font-weight: 700;
+  color: #172033;
+}
+
+.hod-modal-heading p {
+  margin-top: 5px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.hod-modal-close {
+  width: 34px !important;
+  height: 34px !important;
+
+  display: grid !important;
+  place-items: center !important;
+
+  border: none !important;
+  border-radius: 8px !important;
+
+  background: #f1f5f9 !important;
+  color: #64748b !important;
+
+  cursor: pointer;
+}
+
+.hod-modal-close:hover {
+  background: #fee2e2 !important;
+  color: #dc2626 !important;
+}
+
+/* MODAL BODY */
+
+.hod-modal-body {
+  padding: 24px !important;
+}
+
+.hod-modal-body h3 {
+  font-size: 17px !important;
+  font-weight: 700;
+  color: #172033;
+}
+
+.hod-modal-description {
+  margin-top: 10px !important;
+  margin-bottom: 22px !important;
+
+  color: #64748b;
+  font-size: 13px !important;
+  line-height: 1.7;
+}
+
+/* COMPLAINT INFORMATION */
+
+.hod-detail-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 20px !important;
+
+  padding: 18px !important;
+
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.hod-detail-grid div {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px;
+}
+
+.hod-detail-grid span {
+  font-size: 11px !important;
+  color: #94a3b8;
+}
+
+.hod-detail-grid strong {
+  font-size: 13px !important;
+  color: #334155;
+}
+
+/* ADMIN REMARKS */
+
+.hod-admin-remarks {
+  margin-top: 20px !important;
+  padding: 15px !important;
+
+  background: #eef2ff !important;
+  border-left: 3px solid #6366f1;
+  border-radius: 8px;
+}
+
+.hod-admin-remarks strong {
+  font-size: 12px !important;
+  color: #4338ca;
+}
+
+.hod-admin-remarks p {
+  margin-top: 6px !important;
+  font-size: 12px !important;
+  line-height: 1.6;
+  color: #475569;
+}
+
+/* APPROVE AND REJECT BUTTONS */
+
+.hod-modal-actions {
+  display: flex !important;
+  gap: 12px !important;
+
+  margin-top: 24px !important;
+}
+
+.hod-approve-btn,
+.hod-reject-btn {
+  min-width: 120px;
+
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+
+  padding: 11px 18px !important;
+
+  border: none !important;
+  border-radius: 8px !important;
+
+  color: white !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.hod-approve-btn {
+  background: #16a34a !important;
+}
+
+.hod-approve-btn:hover {
+  background: #15803d !important;
+}
+
+.hod-reject-btn {
+  background: #ef4444 !important;
+}
+
+.hod-reject-btn:hover {
+  background: #dc2626 !important;
+}
+
+/* PRIORITY LABELS */
+
+.hod-priority-high {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #fee2e2;
+  color: #dc2626;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.hod-priority-medium {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  background: #fef3c7;
+  color: #b45309;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* REJECTED STATUS */
+
+.hod-status-rejected {
+  color: #dc2626;
+  background: #fee2e2;
+}
+
+/* EMPTY STATE */
+
+.hod-empty-state {
+  padding: 50px 20px;
+  text-align: center;
+  color: #16a34a;
+}
+
+.hod-empty-state h3 {
+  margin-top: 12px;
+  color: #172033;
+  font-size: 17px;
+}
+
+.hod-empty-state p {
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 12px;
+}
+
+/* MOBILE MODAL */
+
+@media (max-width: 600px) {
+  .hod-detail-modal {
+    max-height: 90vh !important;
+  }
+
+  .hod-modal-body {
+    padding: 18px !important;
+  }
+
+  .hod-detail-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .hod-modal-actions {
+    flex-direction: column;
+  }
+
+  .hod-approve-btn,
+  .hod-reject-btn {
+    width: 100%;
+  }
+}
+
+/* =========================================
+   RESOLUTION VERIFICATION
+========================================= */
+
+.hod-resolution-remarks {
+  margin-top: 15px;
+  padding: 15px;
+
+  background: #f0fdfa;
+  border-left: 3px solid #0d9488;
+  border-radius: 8px;
+}
+
+.hod-resolution-remarks strong {
+  display: block;
+  font-size: 12px;
+  color: #0f766e;
+}
+
+.hod-resolution-remarks p {
+  margin-top: 6px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #475569;
+}
+
+/* EVIDENCE FILE */
+
+.hod-evidence-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  margin-top: 18px;
+  padding: 15px;
+
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+}
+
+.hod-evidence-icon {
+  width: 42px;
+  height: 42px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  flex-shrink: 0;
+
+  background: #ede9fe;
+  color: #7c3aed;
+  border-radius: 9px;
+}
+
+.hod-evidence-info {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+
+  min-width: 0;
+}
+
+.hod-evidence-info strong {
+  font-size: 12px;
+  color: #334155;
+}
+
+.hod-evidence-info span {
+  font-size: 11px;
+  color: #64748b;
+  overflow-wrap: anywhere;
+}
+
+.hod-evidence-label {
+  margin-left: auto;
+  padding: 5px 9px;
+
+  background: #e0e7ff;
+  color: #4338ca;
+
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 600px) {
+  .hod-evidence-box {
+    flex-wrap: wrap;
+  }
+
+  .hod-evidence-label {
+    margin-left: 54px;
+  }
+}
+
+
+/* =========================================================
+   HOD PORTAL DARK THEME
+   Uses the global theme set by applyPortalAppearance().
+   The selector is on <html>: data-portal-theme="dark".
+========================================================= */
+
+:root[data-portal-theme="dark"] .hod-detail-modal {
+  background: #172033 !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-modal-heading {
+  border-bottom-color: #334155 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-modal-heading h2,
+:root[data-portal-theme="dark"] .hod-modal-body h3 {
+  color: #f1f5f9 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-modal-heading p,
+:root[data-portal-theme="dark"] .hod-modal-description {
+  color: #a8b5c8 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-modal-close {
+  background: #263449 !important;
+  color: #dbeafe !important;
+}
+
+:root[data-portal-theme="dark"] .hod-detail-grid {
+  background: #202d42 !important;
+  border-color: #3b4b62 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-detail-grid span {
+  color: #9aabc1 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-detail-grid strong {
+  color: #e2e8f0 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-admin-remarks {
+  background: #252d50 !important;
+  border-left-color: #818cf8 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-admin-remarks strong {
+  color: #c7d2fe !important;
+}
+
+:root[data-portal-theme="dark"] .hod-admin-remarks p {
+  color: #d2d9e8 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-resolution-remarks {
+  background: #123b3b !important;
+  border-left-color: #2dd4bf !important;
+}
+
+:root[data-portal-theme="dark"] .hod-resolution-remarks strong {
+  color: #99f6e4 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-resolution-remarks p {
+  color: #d1e8e5 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-evidence-box {
+  background: #202d42 !important;
+  border-color: #3b4b62 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-evidence-icon {
+  background: #352c58 !important;
+  color: #c4b5fd !important;
+}
+
+:root[data-portal-theme="dark"] .hod-evidence-info strong {
+  color: #e2e8f0 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-evidence-info span {
+  color: #a8b5c8 !important;
+}
+
+/* Notifications */
+:root[data-portal-theme="dark"] .hod-notification-card {
+  background: #1c293d !important;
+  border-color: #3b4b62 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-notification-card.is-unread {
+  background: #202c49 !important;
+  border-left-color: #818cf8 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-notification-card.is-read {
+  border-left-color: #475569 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-notification-icon {
+  background: #303b62 !important;
+  color: #c7d2fe !important;
+}
+
+:root[data-portal-theme="dark"] .hod-notification-title {
+  color: #f1f5f9 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-notification-message {
+  color: #bdc9d9 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-notification-date {
+  color: #91a0b5 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-mark-read-btn {
+  color: #a5b4fc !important;
+}
+
+:root[data-portal-theme="dark"] .hod-mark-read-btn:hover {
+  color: #c7d2fe !important;
+}
+
+/* Keep the modal readable on narrow screens in either theme. */
+@media (max-width: 600px) {
+  :root[data-portal-theme="dark"] .hod-detail-modal {
+    max-height: 90vh !important;
+  }
+}
+
+
+/* =========================================================
+   COMPLETE HOD DARK THEME: PROFILE + RAISE COMPLAINT
+   These rules intentionally override inline light-theme
+   colours while leaving the Light theme untouched.
+========================================================= */
+
+:root[data-portal-theme="dark"] .hod-profile-hero {
+  background: linear-gradient(110deg, #1b2940 0%, #222b49 100%) !important;
+  border-color: #394765 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-profile-name,
+:root[data-portal-theme="dark"] .hod-profile-card-title,
+:root[data-portal-theme="dark"] .hod-security-card h2 {
+  color: #f1f5f9 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-profile-designation,
+:root[data-portal-theme="dark"] .hod-profile-card-subtitle,
+:root[data-portal-theme="dark"] .hod-profile-field-label {
+  color: #b6c3d6 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-profile-card {
+  background: #172438 !important;
+  border-color: #34445d !important;
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.18) !important;
+}
+
+:root[data-portal-theme="dark"] .hod-profile-input-wrap {
+  background: #101c2e !important;
+  border-color: #40516b !important;
+}
+
+:root[data-portal-theme="dark"] .hod-profile-input {
+  color: #e5edf7 !important;
+  -webkit-text-fill-color: #e5edf7 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-profile-input-wrap svg {
+  color: #9aabc3 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-account-info-card > div:not(:first-child) {
+  border-bottom-color: #34445d !important;
+}
+
+:root[data-portal-theme="dark"] .hod-account-info-card > div:not(:first-child) span {
+  color: #aab8cc !important;
+}
+
+:root[data-portal-theme="dark"] .hod-account-info-card > div:not(:first-child) strong {
+  color: #edf3fb !important;
+}
+
+:root[data-portal-theme="dark"] .hod-security-card {
+  background: linear-gradient(135deg, #242344 0%, #172438 100%) !important;
+  border-color: #45436d !important;
+}
+
+:root[data-portal-theme="dark"] .hod-security-card p {
+  color: #b7c3d5 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-security-card > div:first-child {
+  background: #39345f !important;
+  color: #c4b5fd !important;
+}
+
+/* Raise complaint form */
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-label {
+  color: #e2eaf5 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-control {
+  background: #0e1a2b !important;
+  color: #edf3fb !important;
+  border-color: #34465f !important;
+  color-scheme: dark;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-control::placeholder {
+  color: #91a2ba !important;
+  opacity: 1;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form select option {
+  background: #172438;
+  color: #edf3fb;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-upload {
+  background: #242342 !important;
+  border-color: #6559a8 !important;
+  color: #c4b5fd !important;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-upload strong {
+  color: #e6e2ff !important;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-upload span {
+  color: #ff9292 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form .hod-complaint-upload span:last-child {
+  color: #cbd5e1 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-confidential-card {
+  background: #1d2943 !important;
+  border-color: #3e4b70 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-confidential-icon {
+  background: #39345f !important;
+  color: #c4b5fd !important;
+}
+
+:root[data-portal-theme="dark"] .hod-confidential-title {
+  color: #f1f5f9 !important;
+}
+
+:root[data-portal-theme="dark"] .hod-confidential-description {
+  color: #b6c3d6 !important;
+}
+
+/* Darken the form's section divider and helper text. */
+:root[data-portal-theme="dark"] .hod-raise-complaint-form + div {
+  border-top-color: #34445d !important;
+}
+
+:root[data-portal-theme="dark"] .hod-raise-complaint-form p {
+  color: #aab8cc;
+}
+
+/* Keep responsive form/profile layouts intact. */
+@media (max-width: 700px) {
+  .hod-profile-layout {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+}

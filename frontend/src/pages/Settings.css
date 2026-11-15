@@ -1,0 +1,528 @@
+/* =================================
+   SETTINGS PAGE
+================================= */
+
+.settings-page {
+  width: 100%;
+  padding: 4px 0 30px;
+  color: #202b43;
+}
+
+.settings-intro {
+  margin-bottom: 25px;
+}
+
+.settings-intro h1 {
+  font-size: 27px;
+  font-weight: 750;
+  color: #18233b;
+  margin: 0 0 8px;
+}
+
+.settings-intro p {
+  color: #7b8498;
+  font-size: 14px;
+  margin: 0;
+  line-height: 1.6;
+}
+
+/* =================================
+   SUCCESS / ERROR MESSAGE
+================================= */
+
+.settings-message {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  margin-bottom: 20px;
+  border-radius: 9px;
+  background: #e7f8ef;
+  color: #168a56;
+  font-size: 13px;
+}
+
+.settings-message span {
+  flex: 1;
+}
+
+.settings-message button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+/* =================================
+   SETTINGS MAIN LAYOUT
+================================= */
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: 225px minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+/* =================================
+   SETTINGS TABS
+================================= */
+
+.settings-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px;
+  background: #fff;
+  border: 1px solid #edf0f5;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(30, 45, 80, 0.035);
+}
+
+.settings-tab {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 13px 12px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #778399;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.settings-tab:hover {
+  background: #f5f3ff;
+  color: #6655d9;
+}
+
+.settings-tab.active {
+  background: #6655d9;
+  color: #fff;
+  box-shadow: 0 4px 10px rgba(102, 85, 217, 0.18);
+}
+
+/* =================================
+   SETTINGS CONTENT
+================================= */
+
+.settings-content {
+  min-width: 0;
+  background: #fff;
+  border: 1px solid #edf0f5;
+  border-radius: 15px;
+  padding: 25px;
+  box-shadow: 0 3px 12px rgba(30, 45, 80, 0.035);
+}
+
+.settings-section {
+  width: 100%;
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding-bottom: 22px;
+  margin-bottom: 8px;
+  border-bottom: 1px solid #edf0f5;
+  color: #6655d9;
+}
+
+.settings-section-heading h2 {
+  font-size: 18px;
+  color: #25314a;
+  margin: 0 0 6px;
+}
+
+.settings-section-heading p {
+  color: #929bad;
+  font-size: 12px;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* =================================
+   SETTINGS OPTIONS
+================================= */
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 19px 0;
+  border-bottom: 1px solid #f0f2f6;
+}
+
+.settings-option > div:not(.settings-option-icon) {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-option h3 {
+  color: #34415a;
+  font-size: 13px;
+  font-weight: 650;
+  margin: 0 0 6px;
+}
+
+.settings-option p {
+  color: #929bad;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.settings-option-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.settings-option-icon {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  display: grid;
+  place-items: center;
+  background: #f0eeff;
+  color: #6655d9;
+  border-radius: 11px;
+}
+
+.settings-role-badge {
+  background: #eeeaff;
+  color: #6655d9;
+  padding: 7px 13px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* =================================
+   TOGGLE SWITCH
+================================= */
+
+.settings-toggle {
+  width: 43px;
+  height: 24px;
+  min-width: 43px;
+  padding: 3px;
+  border: none;
+  border-radius: 20px;
+  background: #d9deea;
+  cursor: pointer;
+  transition: 0.25s ease;
+  display: flex;
+  align-items: center;
+}
+
+.settings-toggle span {
+  width: 18px;
+  height: 18px;
+  display: block;
+  background: #fff;
+  border-radius: 50%;
+  transition: 0.25s ease;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+}
+
+.settings-toggle.toggle-active {
+  background: #6655d9;
+  justify-content: flex-end;
+}
+
+.settings-toggle:focus-visible {
+  outline: 3px solid rgba(102, 85, 217, 0.2);
+  outline-offset: 3px;
+}
+
+/* =================================
+   SAVE BUTTON
+================================= */
+
+.settings-save-area {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 24px;
+}
+
+.settings-save-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 17px;
+  border: 1px solid #6655d9;
+  border-radius: 9px;
+  background: #6655d9;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.settings-save-button:hover {
+  background: #5140c2;
+  border-color: #5140c2;
+}
+
+/* =================================
+   PRIVACY SETTINGS
+================================= */
+
+.settings-privacy-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 15px;
+  margin: 18px 0 5px;
+  background: #f0eeff;
+  color: #6655d9;
+  border-radius: 10px;
+}
+
+.settings-privacy-note svg {
+  min-width: 19px;
+}
+
+.settings-privacy-note p {
+  color: #65708b;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+/* =================================
+   SECURITY SETTINGS
+================================= */
+
+.settings-security-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+  padding: 16px;
+  margin: 18px 0 22px;
+  background: #eaf8f1;
+  color: #15945b;
+  border-radius: 10px;
+}
+
+.settings-security-note svg {
+  min-width: 20px;
+}
+
+.settings-security-note strong {
+  display: block;
+  color: #168a56;
+  font-size: 13px;
+  margin-bottom: 5px;
+}
+
+.settings-security-note p {
+  color: #718b80;
+  font-size: 11px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.settings-password-field {
+  margin-bottom: 19px;
+}
+
+.settings-password-field label {
+  display: block;
+  color: #66738c;
+  font-size: 12px;
+  font-weight: 650;
+  margin-bottom: 9px;
+}
+
+.settings-password-input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 45px;
+  padding: 0 13px;
+  border: 1px solid #e6eaf1;
+  border-radius: 9px;
+  color: #929bad;
+  transition: 0.2s ease;
+}
+
+.settings-password-input:focus-within {
+  border-color: #8677e8;
+  box-shadow: 0 0 0 3px rgba(102, 85, 217, 0.08);
+}
+
+.settings-password-input input {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #34415a;
+  font-size: 12px;
+}
+
+.settings-password-input button {
+  display: grid;
+  place-items: center;
+  border: none;
+  background: transparent;
+  color: #929bad;
+  cursor: pointer;
+}
+
+.settings-password-input button:hover {
+  color: #6655d9;
+}
+
+/* =================================
+   APPEARANCE SETTINGS
+================================= */
+
+.settings-theme-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 13px;
+  margin-top: 24px;
+}
+
+.settings-theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  min-width: 0;
+  padding: 19px 15px;
+  border: 1px solid #e6eaf1;
+  border-radius: 12px;
+  background: #fff;
+  color: #778399;
+  text-align: left;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.settings-theme-card:hover {
+  border-color: #b9b0ff;
+  background: #faf9ff;
+}
+
+.settings-theme-card.selected {
+  border: 1.5px solid #6655d9;
+  background: #f5f3ff;
+  color: #6655d9;
+}
+
+.settings-theme-card h3 {
+  color: #34415a;
+  font-size: 13px;
+  margin: 5px 0 0;
+}
+
+.settings-theme-card p {
+  color: #929bad;
+  font-size: 10px;
+  line-height: 1.5;
+  margin: 0;
+}
+
+.settings-theme-card > svg:last-child {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  color: #6655d9;
+}
+
+.settings-theme-info {
+  padding: 14px;
+  margin-top: 18px;
+  background: #f7f6ff;
+  border-radius: 9px;
+  color: #778399;
+  font-size: 12px;
+}
+
+.settings-theme-info strong {
+  color: #6655d9;
+}
+
+/* =================================
+   RESPONSIVE DESIGN
+================================= */
+
+@media (max-width: 1000px) {
+  .settings-layout {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+
+  .settings-theme-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 700px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .settings-tabs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+    padding: 9px;
+  }
+
+  .settings-tab {
+    justify-content: center;
+    flex-direction: column;
+    gap: 6px;
+    padding: 11px 5px;
+    font-size: 10px;
+    text-align: center;
+  }
+
+  .settings-content {
+    padding: 18px;
+  }
+
+  .settings-option {
+    gap: 10px;
+  }
+
+  .settings-option h3 {
+    font-size: 12px;
+  }
+
+  .settings-option p {
+    font-size: 10px;
+  }
+
+  .settings-theme-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .settings-tabs {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .settings-save-button {
+    width: 100%;
+  }
+
+  .settings-save-area {
+    justify-content: stretch;
+  }
+}

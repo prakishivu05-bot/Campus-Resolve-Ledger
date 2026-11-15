@@ -1,0 +1,300 @@
+/* Registration Page */
+
+.register-page {
+  min-height: 100vh;
+  padding: 50px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #eef2ff, #f8fafc, #ede9fe);
+}
+
+/* Registration Card */
+
+.register-card {
+  width: 100%;
+  max-width: 620px;
+  padding: 40px 45px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 20px;
+  box-shadow: 0 15px 45px rgba(30, 41, 59, 0.1);
+}
+
+/* Back Button */
+
+.register-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 25px;
+  color: #64748b;
+  font-size: 14px;
+  text-decoration: none;
+  transition: color 0.3s ease;
+}
+
+.register-back:hover {
+  color: #4f46e5;
+}
+
+/* Brand Icon */
+
+.register-brand-icon {
+  width: 55px;
+  height: 55px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 20px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #4f46e5, #7c3aed);
+  border-radius: 15px;
+}
+
+/* Heading */
+
+.register-card h1 {
+  margin-bottom: 8px;
+  color: #172554;
+  font-size: 29px;
+  font-weight: 750;
+}
+
+.register-subtitle {
+  margin-bottom: 28px;
+  color: #64748b;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* Labels */
+
+.register-label,
+.register-field label {
+  display: block;
+  margin-bottom: 9px;
+  color: #172554;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Role Selection */
+
+.register-roles {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.register-role {
+  min-height: 46px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.register-role:hover {
+  border-color: #818cf8;
+  color: #4f46e5;
+}
+
+.register-role.active {
+  border-color: #6366f1;
+  background: #eef2ff;
+  color: #4f46e5;
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.08);
+}
+
+/* Form Fields */
+
+.register-field {
+  margin-bottom: 19px;
+}
+
+.register-input {
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 0 14px;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  color: #94a3b8;
+  background: #ffffff;
+  transition: all 0.25s ease;
+}
+
+.register-input:focus-within {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+.register-input input {
+  width: 100%;
+  height: 45px;
+  border: none;
+  outline: none;
+  color: #172554;
+  background: transparent;
+  font-size: 14px;
+}
+
+.register-input input::placeholder {
+  color: #94a3b8;
+}
+
+/* Department Dropdown */
+
+.register-field select {
+  width: 100%;
+  height: 48px;
+  padding: 0 13px;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  outline: none;
+  background: #ffffff;
+  color: #64748b;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.register-field select:focus {
+  border-color: #6366f1;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+}
+
+/* Submit Button */
+
+.register-submit {
+  width: 100%;
+  min-height: 52px;
+  margin-top: 8px;
+  border: none;
+  border-radius: 11px;
+  background: linear-gradient(110deg, #4f46e5, #7c3aed);
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.register-submit:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 9px 20px rgba(79, 70, 229, 0.25);
+}
+
+/* Footer */
+
+.register-footer {
+  margin-top: 24px;
+  text-align: center;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.register-footer a {
+  color: #4f46e5;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.register-footer a:hover {
+  text-decoration: underline;
+}
+
+/* Responsive Design */
+
+@media (max-width: 600px) {
+  .register-page {
+    padding: 20px 12px;
+  }
+
+  .register-card {
+    padding: 28px 22px;
+  }
+
+  .register-card h1 {
+    font-size: 25px;
+  }
+
+  .register-roles {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Password Visibility Toggle */
+
+.password-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+  border: none;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+  transition: color 0.2s ease;
+}
+
+.password-toggle:hover {
+  color: #4f46e5;
+}
+.usn-error {
+  margin-top: 7px;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.password-valid {
+  margin-top: 7px;
+  color: #16a34a;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.password-error {
+  margin-top: 7px;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Disabled Registration Button */
+
+.register-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}
+
+/* Phone Number Validation Message */
+
+.phone-error {
+  margin-top: 7px;
+  color: #dc2626;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* Disabled Registration Button */
+
+.register-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: none;
+}

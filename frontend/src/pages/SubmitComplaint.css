@@ -1,0 +1,542 @@
+/* Main Page */
+.submit-complaint-page {
+  min-height: 100vh;
+  padding: 35px 45px;
+  background: #f5f7fc;
+  color: #172033;
+}
+
+/* Page Header */
+.complaint-page-header {
+  max-width: 1000px;
+  margin: 0 auto 25px;
+}
+
+.complaint-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #64748b;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 25px;
+  transition: color 0.2s ease;
+}
+
+.complaint-back:hover {
+  color: #4f46e5;
+}
+
+.complaint-heading {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.complaint-heading-icon {
+  width: 55px;
+  height: 55px;
+  border-radius: 15px;
+  background: #e8eaff;
+  color: #5145cd;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.complaint-heading h1 {
+  font-size: 27px;
+  font-weight: 750;
+  margin: 0 0 7px;
+}
+
+.complaint-heading p {
+  color: #718096;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Form Card */
+.complaint-form-card {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding: 32px;
+  background: #ffffff;
+  border: 1px solid #e8ebf3;
+  border-radius: 16px;
+  box-shadow: 0 8px 30px rgba(30, 41, 59, 0.04);
+}
+
+.complaint-form-title {
+  margin-bottom: 28px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid #edf0f5;
+}
+
+.complaint-form-title h2 {
+  font-size: 19px;
+  margin: 0 0 7px;
+  color: #202b40;
+}
+
+.complaint-form-title p {
+  color: #8792a5;
+  font-size: 13px;
+  margin: 0;
+}
+
+/* Form Fields */
+.complaint-field {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 23px;
+  flex: 1;
+}
+
+.complaint-field label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #354158;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.complaint-field label span {
+  color: #e05252;
+}
+
+.complaint-field input,
+.complaint-field select,
+.complaint-field textarea {
+  width: 100%;
+  padding: 13px 15px;
+  border: 1px solid #dfe4ed;
+  border-radius: 9px;
+  outline: none;
+  background: #ffffff;
+  color: #253149;
+  font-size: 14px;
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+.complaint-field input,
+.complaint-field select {
+  min-height: 46px;
+}
+
+.complaint-field textarea {
+  resize: vertical;
+  min-height: 120px;
+  line-height: 1.6;
+}
+
+.complaint-field input:focus,
+.complaint-field select:focus,
+.complaint-field textarea:focus {
+  border-color: #6558df;
+  box-shadow: 0 0 0 3px rgba(101, 88, 223, 0.1);
+}
+
+.complaint-field input::placeholder,
+.complaint-field textarea::placeholder {
+  color: #a0a9b8;
+}
+
+.complaint-field small {
+  text-align: right;
+  color: #9aa3b2;
+  font-size: 11px;
+}
+
+/* Two Column Layout */
+.complaint-form-row {
+  display: flex;
+  gap: 22px;
+}
+
+/* File Upload */
+.complaint-upload-box {
+  border: 1.5px dashed #c9cde5;
+  border-radius: 11px;
+  background: #fafaff;
+  overflow: hidden;
+}
+
+.complaint-upload-box input {
+  display: none;
+}
+
+.complaint-upload-box label {
+  min-height: 145px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  cursor: pointer;
+  color: #6558df;
+  transition: background 0.2s ease;
+}
+
+.complaint-upload-box label:hover {
+  background: #f1f0ff;
+}
+
+.complaint-upload-box strong {
+  font-size: 14px;
+}
+
+.complaint-upload-box span {
+  color: #8b95a7;
+  font-size: 12px;
+  font-weight: 400;
+}
+
+/* Selected Files */
+.complaint-file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.complaint-file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 13px;
+  border: 1px solid #e7eaf1;
+  border-radius: 8px;
+  background: #f9fafc;
+  font-size: 13px;
+  color: #475569;
+}
+
+.complaint-file-item span {
+  overflow-wrap: anywhere;
+}
+
+.complaint-file-item button {
+  border: none;
+  background: transparent;
+  color: #e05252;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+/* Confidentiality Section */
+.complaint-confidential {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 19px;
+  margin: 12px 0 28px;
+  border: 1px solid #dfe5fa;
+  border-radius: 11px;
+  background: #f7f8ff;
+}
+
+.confidential-icon {
+  width: 43px;
+  height: 43px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 11px;
+  background: #e8eaff;
+  color: #5145cd;
+}
+
+.confidential-content {
+  flex: 1;
+}
+
+.confidential-content h3 {
+  font-size: 14px;
+  color: #303b55;
+  margin: 0 0 5px;
+}
+
+.confidential-content p {
+  color: #7d879a;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* Confidentiality Toggle */
+.confidential-toggle {
+  position: relative;
+  width: 43px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.confidential-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+.confidential-toggle span {
+  position: absolute;
+  inset: 0;
+  background: #cbd2df;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.confidential-toggle span::before {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  left: 3px;
+  top: 3px;
+  background: white;
+  border-radius: 50%;
+  transition: 0.3s;
+}
+
+.confidential-toggle input:checked + span {
+  background: #6558df;
+}
+
+.confidential-toggle input:checked + span::before {
+  transform: translateX(19px);
+}
+
+/* Submit Section */
+.complaint-submit-section {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding-top: 22px;
+  border-top: 1px solid #edf0f5;
+}
+
+.complaint-submit-section p {
+  color: #8993a5;
+  font-size: 12px;
+  margin: 0;
+}
+
+.complaint-submit-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  padding: 13px 23px;
+  border: none;
+  border-radius: 9px;
+  background: #5548d9;
+  color: white;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.complaint-submit-btn:hover {
+  background: #4335bd;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(85, 72, 217, 0.2);
+}
+
+/* Responsive Design */
+@media (max-width: 700px) {
+  .submit-complaint-page {
+    padding: 25px 16px;
+  }
+
+  .complaint-form-card {
+    padding: 22px 17px;
+  }
+
+  .complaint-heading h1 {
+    font-size: 22px;
+  }
+
+  .complaint-form-row {
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .complaint-submit-section {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .complaint-submit-btn {
+    width: 100%;
+  }
+
+  .complaint-confidential {
+    align-items: flex-start;
+  }
+}
+
+/* =========================================================
+   GLOBAL DARK THEME
+   Uses the shared portal appearance attribute.
+   ========================================================= */
+
+:root[data-portal-theme="dark"] .submit-complaint-page {
+  background: #0b1424;
+  color: #e8eef8;
+}
+
+:root[data-portal-theme="dark"] .complaint-back {
+  color: #a9b8cf;
+}
+
+:root[data-portal-theme="dark"] .complaint-back:hover {
+  color: #a99cff;
+}
+
+:root[data-portal-theme="dark"] .complaint-heading h1 {
+  color: #f3f6fc;
+}
+
+:root[data-portal-theme="dark"] .complaint-heading p {
+  color: #a8bad4;
+}
+
+:root[data-portal-theme="dark"] .complaint-heading-icon {
+  background: #24234f;
+  color: #a99cff;
+}
+
+:root[data-portal-theme="dark"] .complaint-form-card {
+  background: #111f33;
+  border-color: #2b3d56;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+
+:root[data-portal-theme="dark"] .complaint-form-title {
+  border-bottom-color: #2b3d56;
+}
+
+:root[data-portal-theme="dark"] .complaint-form-title h2 {
+  color: #edf3fc;
+}
+
+:root[data-portal-theme="dark"] .complaint-form-title p,
+:root[data-portal-theme="dark"] .complaint-submit-section p {
+  color: #a9bad2;
+}
+
+:root[data-portal-theme="dark"] .complaint-field label {
+  color: #e3ebf7;
+}
+
+:root[data-portal-theme="dark"] .complaint-field input,
+:root[data-portal-theme="dark"] .complaint-field select,
+:root[data-portal-theme="dark"] .complaint-field textarea {
+  background: #0c1728;
+  border-color: #30435d;
+  color: #edf4ff;
+  color-scheme: dark;
+}
+
+:root[data-portal-theme="dark"] .complaint-field input::placeholder,
+:root[data-portal-theme="dark"] .complaint-field textarea::placeholder {
+  color: #8fa5c2;
+  opacity: 1;
+}
+
+:root[data-portal-theme="dark"] .complaint-field small {
+  color: #9eb0ca;
+}
+
+:root[data-portal-theme="dark"] .complaint-field input:focus,
+:root[data-portal-theme="dark"] .complaint-field select:focus,
+:root[data-portal-theme="dark"] .complaint-field textarea:focus {
+  border-color: #8879ff;
+  box-shadow: 0 0 0 3px rgba(136, 121, 255, 0.18);
+}
+
+/* File upload area: keep both its background and instructions readable. */
+:root[data-portal-theme="dark"] .complaint-upload-box {
+  background: #0d1a2c;
+  border-color: #53658a;
+}
+
+:root[data-portal-theme="dark"] .complaint-upload-box label {
+  background: #172944;
+  color: #c0b8ff;
+}
+
+:root[data-portal-theme="dark"] .complaint-upload-box label:hover {
+  background: #203454;
+}
+
+:root[data-portal-theme="dark"] .complaint-upload-box strong {
+  color: #eaf0ff;
+}
+
+:root[data-portal-theme="dark"] .complaint-upload-box span {
+  color: #b1c1d8;
+}
+
+:root[data-portal-theme="dark"] .complaint-file-item {
+  background: #172944;
+  border-color: #344963;
+  color: #e1eaf7;
+}
+
+/* Confidential issue panel */
+:root[data-portal-theme="dark"] .complaint-confidential {
+  background: #172944;
+  border-color: #354a68;
+}
+
+:root[data-portal-theme="dark"] .confidential-icon {
+  background: #29265b;
+  color: #b5aaff;
+}
+
+:root[data-portal-theme="dark"] .confidential-content h3 {
+  color: #edf2fc;
+}
+
+:root[data-portal-theme="dark"] .confidential-content p {
+  color: #b0bfd5;
+}
+
+:root[data-portal-theme="dark"] .confidential-toggle span {
+  background: #53647d;
+}
+
+:root[data-portal-theme="dark"] .confidential-toggle input:checked + span {
+  background: #7162e8;
+}
+
+:root[data-portal-theme="dark"] .complaint-submit-section {
+  border-top-color: #30435d;
+}
+
+:root[data-portal-theme="dark"] .complaint-submit-btn {
+  background: #6558e8;
+  color: #ffffff;
+}
+
+:root[data-portal-theme="dark"] .complaint-submit-btn:hover {
+  background: #786cf2;
+}
+
+/* Keyboard accessibility */
+:root[data-portal-theme="dark"] .complaint-upload-box label:focus-within,
+:root[data-portal-theme="dark"] .confidential-toggle input:focus-visible + span {
+  outline: 2px solid #a99cff;
+  outline-offset: 3px;
+}

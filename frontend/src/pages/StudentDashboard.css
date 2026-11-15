@@ -1,0 +1,906 @@
+/* Main dashboard layout */
+
+.student-dashboard {
+  min-height: 100vh;
+  display: flex;
+  background: #f8fafc;
+  color: #1e293b;
+  font-family: 'Inter', sans-serif;
+}
+
+/* Sidebar */
+
+.student-sidebar {
+  width: 260px;
+  height: 100vh;
+  position: fixed;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  background: #111827;
+  color: white;
+  padding: 24px 16px;
+  z-index: 100;
+}
+
+/* Sidebar brand */
+
+.student-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 4px 8px 30px;
+  border-bottom: 1px solid rgba(255,255,255,0.09);
+}
+
+.student-brand-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #6366f1, #8b5cf6);
+  border-radius: 12px;
+}
+
+.student-sidebar-brand h2 {
+  font-size: 16px;
+  font-weight: 800;
+  color: white;
+}
+
+.student-sidebar-brand span {
+  font-size: 9px;
+  color: #94a3b8;
+  letter-spacing: 1px;
+}
+
+/* Navigation */
+
+.student-nav-label {
+  margin: 30px 10px 12px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+}
+
+.student-navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.student-nav-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 12px 13px;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.student-nav-item:hover {
+  color: white;
+  background: rgba(255,255,255,0.07);
+}
+
+.student-nav-item.active {
+  color: white;
+  background: linear-gradient(135deg, #4f46e5, #6366f1);
+  box-shadow: 0 5px 15px rgba(79,70,229,0.25);
+}
+
+/* Sidebar bottom */
+
+.student-sidebar-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.logout-item:hover {
+  color: #f87171;
+}
+
+/* Sidebar profile */
+
+.student-sidebar-profile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 17px 5px 5px;
+  margin-top: 17px;
+  border-top: 1px solid rgba(255,255,255,0.09);
+}
+
+.student-avatar,
+.student-topbar-avatar {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #6366f1;
+  color: white;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.student-profile-info {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.student-profile-info strong {
+  font-size: 11px;
+  color: white;
+}
+
+.student-profile-info span {
+  font-size: 10px;
+  color: #94a3b8;
+}
+
+/* Main section */
+
+.student-main {
+  width: calc(100% - 260px);
+  min-height: 100vh;
+  margin-left: 260px;
+}
+
+/* Topbar */
+
+.student-topbar {
+  height: 82px;
+  padding: 0 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.student-topbar-left h2 {
+  font-size: 18px;
+  font-weight: 800;
+  color: #1e293b;
+}
+
+.student-topbar-left p {
+  margin-top: 5px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.student-topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.student-search {
+  width: 220px;
+  height: 38px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  color: #94a3b8;
+}
+
+.student-search input {
+  width: 100%;
+  border: none;
+  outline: none;
+  font-size: 11px;
+  background: transparent;
+}
+
+.student-notification-button {
+  position: relative;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.student-notification-button span {
+  width: 7px;
+  height: 7px;
+  position: absolute;
+  top: 0;
+  right: 0;
+  border-radius: 50%;
+  background: #ef4444;
+}
+
+/* Page content */
+
+.student-content {
+  padding: 35px;
+}
+
+.student-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-bottom: 30px;
+}
+
+.student-welcome h1 {
+  font-size: 25px;
+  font-weight: 800;
+  color: #1e293b;
+  letter-spacing: -0.7px;
+}
+
+.student-welcome p {
+  margin-top: 9px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+/* New Complaint Button */
+
+.new-complaint-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 17px;
+  border: none;
+  border-radius: 9px;
+  background: #4f46e5;
+  color: white;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  white-space: nowrap;
+}
+
+.new-complaint-btn:hover {
+  background: #4338ca;
+  transform: translateY(-2px);
+}
+
+/* Statistics Grid */
+
+.student-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  margin-bottom: 35px;
+}
+
+.student-stat-card {
+  padding: 22px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+  transition: all 0.2s ease;
+}
+
+.student-stat-card:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 20px rgba(15,23,42,0.06);
+}
+
+.stat-card-top {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+
+.stat-icon {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+}
+
+.total-icon {
+  color: #4f46e5;
+  background: #eef2ff;
+}
+
+.pending-icon {
+  color: #d97706;
+  background: #fef3c7;
+}
+
+.progress-icon {
+  color: #0284c7;
+  background: #e0f2fe;
+}
+
+.resolved-icon {
+  color: #16a34a;
+  background: #dcfce7;
+}
+
+.stat-label {
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.student-stat-card h2 {
+  margin-top: 19px;
+  color: #1e293b;
+  font-size: 29px;
+  font-weight: 800;
+}
+
+.student-stat-card p {
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+/* Recent Complaints Section */
+
+.student-section {
+  padding: 24px;
+  margin-bottom: 25px;
+  background: white;
+  border: 1px solid #e2e8f0;
+  border-radius: 13px;
+}
+
+.student-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  margin-bottom: 22px;
+}
+
+.student-section-heading h2 {
+  font-size: 17px;
+  color: #1e293b;
+}
+
+.student-section-heading p {
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.view-all-btn {
+  padding: 9px 14px;
+  border: 1px solid #e0e7ff;
+  border-radius: 7px;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.view-all-btn:hover {
+  background: #e0e7ff;
+}
+
+/* Complaints Table */
+
+.student-table-container {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.student-complaints-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.student-complaints-table th {
+  padding: 13px 12px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.student-complaints-table td {
+  padding: 17px 12px;
+  border-bottom: 1px solid #f1f5f9;
+  color: #475569;
+  font-size: 11px;
+}
+
+.student-complaints-table tbody tr:hover {
+  background: #fafbff;
+}
+
+.complaint-id {
+  color: #4f46e5 !important;
+  font-weight: 700;
+}
+
+/* Status Badges */
+
+.status-badge {
+  display: inline-block;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.status-progress {
+  color: #0369a1;
+  background: #e0f2fe;
+}
+
+.status-pending {
+  color: #b45309;
+  background: #fef3c7;
+}
+
+.status-resolved {
+  color: #15803d;
+  background: #dcfce7;
+}
+
+/* Bottom Information Cards */
+
+.student-bottom-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+}
+
+.student-info-card {
+  padding: 23px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: white;
+}
+
+.info-card-icon {
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #eef2ff;
+  color: #4f46e5;
+}
+
+.notification-info-icon {
+  background: #e0f2fe;
+  color: #0284c7;
+}
+
+.student-info-card h3 {
+  margin-top: 15px;
+  color: #1e293b;
+  font-size: 14px;
+}
+
+.student-info-card p {
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+/* Placeholder content */
+
+.student-placeholder {
+  min-height: 330px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 30px;
+  border: 1px dashed #cbd5e1;
+  border-radius: 15px;
+  background: white;
+  text-align: center;
+  color: #6366f1;
+}
+
+.student-placeholder h2 {
+  margin-top: 18px;
+  color: #1e293b;
+  font-size: 19px;
+}
+
+.student-placeholder p {
+  max-width: 390px;
+  margin-top: 10px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* Mobile menu */
+
+.mobile-menu-button,
+.sidebar-close {
+  display: none;
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+}
+
+.student-sidebar-overlay {
+  display: none;
+}
+
+/* Responsive design */
+
+@media (max-width: 1100px) {
+
+  .student-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+}
+
+@media (max-width: 900px) {
+
+  .student-sidebar {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .student-sidebar.sidebar-open {
+    transform: translateX(0);
+  }
+
+  .student-main {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .mobile-menu-button {
+    display: block;
+  }
+
+  .sidebar-close {
+    display: block;
+    margin-left: auto;
+    color: white;
+  }
+
+  .student-sidebar-overlay {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,0.5);
+    z-index: 90;
+  }
+
+}
+
+@media (max-width: 600px) {
+
+  .student-topbar {
+    padding: 0 18px;
+  }
+
+  .student-topbar-right {
+    gap: 13px;
+  }
+
+  .student-search {
+    display: none;
+  }
+
+  .student-content {
+    padding: 25px 18px;
+  }
+
+  .student-welcome {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .student-welcome h1 {
+    font-size: 21px;
+  }
+
+  .student-stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .student-bottom-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .student-section {
+    padding: 15px;
+  }
+
+}
+/* Clickable student profile icon in top header */
+
+.student-topbar-avatar {
+  cursor: pointer;
+  border: none;
+  font-family: inherit;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.student-topbar-avatar:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.25);
+}
+
+.student-topbar-avatar:focus-visible {
+  outline: 3px solid #a5b4fc;
+  outline-offset: 3px;
+}
+
+/* =========================================================
+   STUDENT PORTAL — DARK THEME VISUAL REFINEMENTS
+   These rules only apply when the global portal theme is dark.
+========================================================= */
+:root[data-portal-theme="dark"] .student-dashboard {
+  background: #0b1220 !important;
+  color: #e8eef8 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-main,
+:root[data-portal-theme="dark"] .student-dashboard .student-content {
+  background: #0b1220 !important;
+  color: #e8eef8 !important;
+}
+
+/* Submit Complaint: remove the remaining pale page/panel surfaces. */
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is([class*="submit"], [class*="complaint-form"], [class*="issue-form"]) {
+  background-color: #111e31 !important;
+  border-color: #2b3d56 !important;
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is([class*="submit"], [class*="complaint-form"], [class*="issue-form"])
+:is(h1, h2, h3, h4, label, p, span) {
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is([class*="submit"], [class*="complaint-form"], [class*="issue-form"])
+:is(input, textarea, select) {
+  background: #0c1829 !important;
+  border-color: #344760 !important;
+  color: #f1f5fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is([class*="submit"], [class*="complaint-form"], [class*="issue-form"])
+:is(input, textarea, select)::placeholder {
+  color: #91a5bf !important;
+  opacity: 1;
+}
+
+/* Section headings and supporting copy. */
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(h1, h2, h3, h4, h5, h6, label, strong, b) {
+  color: #edf4fc;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(p, small, .student-section-heading span) {
+  color: #b8c7da;
+}
+
+/* Complaint cards: readable status, priority and category chips.
+   Keep their meaningful green/amber/red/blue colour coding. */
+:root[data-portal-theme="dark"] .student-dashboard .shared-issue-card {
+  background: #111e31 !important;
+  border: 1px solid #2b3d56 !important;
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .shared-issue-card
+:is(.shared-issue-id, h3, p, .shared-issue-meta, .shared-issue-meta span) {
+  color: #dce7f5 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .shared-issue-category {
+  background: #28264f !important;
+  color: #c9c5ff !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-status-pending {
+  background: #3b2d13 !important;
+  color: #ffd782 !important;
+  border: 1px solid #73551c !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-status-progress {
+  background: #123653 !important;
+  color: #8bd0ff !important;
+  border: 1px solid #245c83 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-status-resolved {
+  background: #123b2b !important;
+  color: #8de6b7 !important;
+  border: 1px solid #246c4b !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-status-rejected {
+  background: #482326 !important;
+  color: #ffaaaa !important;
+  border: 1px solid #79373d !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard
+:is([class^="issue-priority-"], [class*=" issue-priority-"]) {
+  border: 1px solid currentColor !important;
+  font-weight: 700 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-priority-high {
+  background: #482326 !important;
+  color: #ffaaaa !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-priority-medium {
+  background: #3b2d13 !important;
+  color: #ffd782 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .issue-priority-low {
+  background: #123b2b !important;
+  color: #8de6b7 !important;
+}
+
+/* Issue details panels and secondary text. */
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(.details-card, .details-timeline, .details-assignment-grid, .details-no-evidence) {
+  background: #111e31 !important;
+  border-color: #2b3d56 !important;
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(.details-card, .details-timeline, .details-assignment-grid)
+:is(h2, h3, strong, p, span) {
+  color: #dce7f5 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .details-no-evidence
+:is(p, span) {
+  color: #b8c7da !important;
+}
+
+/* Notifications: maintain contrast on New chips, dates and action labels. */
+:root[data-portal-theme="dark"] .student-dashboard .notifications-page {
+  background: transparent !important;
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .notifications-page
+:is(.notification-card, .notification-item, [class*="notification-card"]) {
+  background: #111e31 !important;
+  border-color: #2b3d56 !important;
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .notifications-page
+:is(h1, h2, h3, strong, .notification-title) {
+  color: #edf4fc !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .notifications-page
+:is(p, .notification-message, .notification-date, small) {
+  color: #b8c7da !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .notifications-page
+:is(.new-badge, .notification-new, [class*="new-badge"]) {
+  background: #3b2c70 !important;
+  color: #e0d7ff !important;
+  border: 1px solid #6551a8 !important;
+}
+
+/* My Profile: the profile banner and security panel were still light. */
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(.profile-header, .profile-banner, .profile-hero, .account-security,
+   .account-security-card, .security-card, [class*="security-card"]) {
+  background: #111e31 !important;
+  border-color: #2b3d56 !important;
+  color: #eaf1fb !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(.profile-header, .profile-banner, .profile-hero, .account-security,
+   .account-security-card, .security-card, [class*="security-card"])
+:is(h1, h2, h3, h4, p, span, strong, small) {
+  color: #dce7f5 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(.profile-information-card, .profile-info-card, .account-information-card,
+   .personal-information-card, [class*="profile-card"], [class*="information-card"]) {
+  background: #111e31 !important;
+  border-color: #2b3d56 !important;
+  color: #eaf1fb !important;
+}
+
+/* All form controls inside student pages. */
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(input, textarea, select) {
+  background: #0c1829 !important;
+  border-color: #344760 !important;
+  color: #edf4fc !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+:is(input, textarea, select)::placeholder {
+  color: #91a5bf !important;
+  opacity: 1;
+}
+
+/* Header search field and top bar. */
+:root[data-portal-theme="dark"] .student-dashboard .student-topbar {
+  background: #111c2e !important;
+  border-color: #2b3a50 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-search {
+  background: #0d192a !important;
+  border: 1px solid #344760 !important;
+  color: #a9bad0 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-search input {
+  background: transparent !important;
+  color: #edf4fc !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-search input::placeholder {
+  color: #91a5bf !important;
+  opacity: 1;
+}
+
+
+/* Keep Official Commitment readable: the callout is intentionally light,
+   so its label and message must use dark text even in the dark portal. */
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+.details-card .details-commitment-box {
+  background: #f8fafc !important;
+  background-image: none !important;
+  border-color: #dbe5f1 !important;
+  border-left: 4px solid #3b82f6 !important;
+  color: #334155 !important;
+}
+
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+.details-card .details-commitment-box > span,
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+.details-card .details-commitment-box > p,
+:root[data-portal-theme="dark"] .student-dashboard .student-content
+.details-card .details-commitment-box > p * {
+  color: #334155 !important;
+  -webkit-text-fill-color: #334155 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}

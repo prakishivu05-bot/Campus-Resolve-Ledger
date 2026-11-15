@@ -1,0 +1,983 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+/* =========================================
+   1. GLOBAL DESIGN VARIABLES
+========================================= */
+
+:root {
+  font-family: 'Inter', sans-serif;
+
+  /* Brand Colours */
+  --primary: #172554;
+  --primary-light: #1e3a8a;
+  --secondary: #4f46e5;
+  --accent: #7c3aed;
+  --highlight: #06b6d4;
+
+  /* Background Colours */
+  --background: #f8fafc;
+  --surface: #ffffff;
+  --surface-hover: #f1f5f9;
+
+  /* Text Colours */
+  --text-primary: #172033;
+  --text-secondary: #64748b;
+  --text-muted: #94a3b8;
+
+  /* Status Colours */
+  --success: #059669;
+  --warning: #d97706;
+  --danger: #e11d48;
+  --info: #0284c7;
+
+  /* Borders and Shadows */
+  --border: #e2e8f0;
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 16px 40px rgba(15, 23, 42, 0.12);
+
+  /* Layout */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 18px;
+}
+
+/* =========================================
+   2. RESET DEFAULT BROWSER STYLES
+========================================= */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  background: var(--background);
+  color: var(--text-primary);
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* =========================================
+   3. ROOT APPLICATION
+========================================= */
+
+#root {
+  min-height: 100vh;
+  width: 100%;
+}
+
+/* =========================================
+   4. TYPOGRAPHY
+========================================= */
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--text-primary);
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+p {
+  color: var(--text-secondary);
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+/* =========================================
+   5. BUTTONS
+========================================= */
+
+button {
+  cursor: pointer;
+  border: none;
+}
+
+/* =========================================
+   6. SCROLLBAR
+========================================= */
+
+::-webkit-scrollbar {
+  width: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* =========================================
+   7. RESPONSIVE SETTINGS
+========================================= */
+
+@media (max-width: 768px) {
+  body {
+    font-size: 13px;
+  }
+}
+
+/* =========================================================
+   GLOBAL PORTAL APPEARANCE
+   Shared by Student, Faculty, HOD, Admin and Management.
+========================================================= */
+:root[data-portal-theme='dark'] {
+  color-scheme: dark;
+  --background: #0b1220;
+  --surface: #111c2e;
+  --surface-hover: #1b2940;
+  --text-primary: #e8eef8;
+  --text-secondary: #b2bfd1;
+  --text-muted: #8797ad;
+  --border: #2b3a50;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.18);
+  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.24);
+  --shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.3);
+}
+
+:root[data-portal-theme='dark'] body {
+  background: var(--background) !important;
+  color: var(--text-primary) !important;
+}
+
+:root[data-portal-theme='dark'] #root,
+:root[data-portal-theme='dark'] .student-dashboard,
+:root[data-portal-theme='dark'] .faculty-dashboard,
+:root[data-portal-theme='dark'] .hod-dashboard,
+:root[data-portal-theme='dark'] .admin-dashboard,
+:root[data-portal-theme='dark'] .management-dashboard {
+  background: var(--background) !important;
+  color: var(--text-primary);
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-main, .student-content, .hod-main, .hod-content,
+  .admin-main, .admin-content, .mg-main, .mg-content,
+  .faculty-main, .faculty-content, .settings-page, .settings-layout,
+  .as-page, .mg-settings-page
+) {
+  background-color: var(--background);
+  color: var(--text-primary);
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-topbar, .hod-topbar, .admin-topbar, .mg-topbar,
+  .student-card, .dashboard-card, .stat-card, .complaint-card,
+  .settings-card, .settings-panel, .settings-content,
+  .as-panel, .as-tabs, .mg-panel, .mg-settings-card,
+  .report-card, .analytics-card, .table-container, .modal-content,
+  .student-section, .hod-section, .admin-section
+) {
+  background-color: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  h1, h2, h3, h4, h5, h6, label, th, td,
+  .student-topbar p, .hod-topbar p, .mg-topbar p,
+  .settings-page p, .as-page p, .mg-settings-page p
+) {
+  color: var(--text-primary);
+}
+
+:root[data-portal-theme='dark'] :is(
+  input, textarea, select, .search-input, .filter-select
+) {
+  background-color: #0d1829 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] input::placeholder,
+:root[data-portal-theme='dark'] textarea::placeholder {
+  color: var(--text-muted) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  table, thead, tbody, tr, td, th,
+  .settings-message, .as-info-box, .mg-info-box
+) {
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-sidebar, .hod-sidebar, .admin-sidebar, .mg-sidebar
+) {
+  background-color: #0d1728 !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-nav-item, .hod-nav-item, .admin-nav-item, .mg-nav-item
+) {
+  color: #c5d0df;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-nav-item:hover, .hod-nav-item:hover,
+  .admin-nav-item:hover, .mg-nav-item:hover
+) {
+  background-color: #1b2940;
+}
+
+:root[data-portal-theme='dark'] .settings-page,
+:root[data-portal-theme='dark'] .settings-page *:not(svg):not(path),
+:root[data-portal-theme='dark'] .as-page,
+:root[data-portal-theme='dark'] .as-page *:not(svg):not(path),
+:root[data-portal-theme='dark'] .mg-settings-page,
+:root[data-portal-theme='dark'] .mg-settings-page *:not(svg):not(path) {
+  border-color: var(--border);
+}
+
+:root[data-portal-compact='true'] body {
+  line-height: 1.4;
+}
+
+:root[data-portal-compact='true'] :is(
+  .student-main, .hod-main, .admin-content, .mg-main,
+  .settings-page, .as-page
+) {
+  --portal-compact-gap: 12px;
+}
+
+:root[data-portal-compact='true'] :is(
+  .student-card, .dashboard-card, .stat-card, .complaint-card,
+  .settings-card, .settings-panel, .as-panel, .mg-panel,
+  .report-card, .analytics-card
+) {
+  padding: 14px !important;
+}
+
+:root[data-portal-compact='true'] :is(td, th) {
+  padding-top: 8px !important;
+  padding-bottom: 8px !important;
+}
+
+:root[data-portal-compact='true'] :is(
+  .student-nav-item, .hod-nav-item, .admin-nav-item, .mg-nav-item
+) {
+  padding-top: 9px;
+  padding-bottom: 9px;
+}
+
+:root[data-portal-compact='true'] :is(input, select, textarea) {
+  min-height: 36px;
+}
+
+:root[data-portal-theme='dark'] .mg-dashboard,
+:root[data-portal-theme='dark'] .admin-dashboard {
+  background: var(--background) !important;
+  color: var(--text-primary);
+}
+:root[data-portal-theme='dark'] :is(
+  .admin-summary-card, .mg-stat-card, .mg-card, .mg-content-card,
+  .mg-topbar, .admin-summary-card, .admin-content-card,
+  .faculty-topbar, .faculty-card, .faculty-stat-card,
+  .hod-stat-card, .hod-card, .student-stat-card, .student-card
+) {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+/* =========================================================
+   DARK THEME: SETTINGS SURFACES ACROSS ALL PORTALS
+   These rules intentionally cover each portal's existing
+   Settings markup without changing its component structure.
+========================================================= */
+:root[data-portal-theme='dark'] :is(
+  .settings-tabs,
+  .settings-content,
+  .settings-section,
+  .settings-option,
+  .settings-theme-card,
+  .settings-theme-info,
+  .hod-settings-layout,
+  .hod-settings-layout > *,
+  .as-panel,
+  .as-theme-card,
+  .as-info-box,
+  .mg-settings-tabs,
+  .mg-settings-panel,
+  .mg-settings-layout > *,
+  .mg-theme-grid button,
+  .mg-form-section,
+  .mg-settings-section
+) {
+  background-color: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-page,
+  .settings-page p,
+  .settings-intro,
+  .settings-section-heading,
+  .settings-option-text,
+  .settings-theme-info,
+  .settings-theme-card,
+  .hod-settings-layout,
+  .hod-settings-layout p,
+  .as-page,
+  .as-page p,
+  .as-panel-title,
+  .as-theme-card,
+  .mg-settings-page,
+  .mg-settings-page p,
+  .mg-settings-panel,
+  .mg-panel-title,
+  .mg-theme-grid button strong,
+  .mg-theme-grid button small,
+  .mg-settings-tabs button
+) {
+  color: var(--text-primary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-tabs button,
+  .settings-theme-card,
+  .as-theme-card,
+  .mg-settings-tabs button,
+  .mg-theme-grid button
+) {
+  background-color: #142238 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-tabs button.active,
+  .settings-theme-card.selected,
+  .as-theme-card.selected,
+  .mg-settings-tabs button.active,
+  .mg-theme-grid button.selected
+) {
+  background-color: #29245a !important;
+  border-color: #7568f5 !important;
+  color: #c7c2ff !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-section-heading p,
+  .settings-option p,
+  .settings-theme-card small,
+  .as-panel-title p,
+  .as-theme-card p,
+  .mg-panel-title p,
+  .mg-settings-footnote,
+  .mg-theme-grid button small
+) {
+  color: var(--text-secondary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-message,
+  .mg-message
+) {
+  background-color: #10352d !important;
+  color: #86efc0 !important;
+  border-color: #17634f !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-save-button,
+  .mg-btn.primary
+) {
+  color: #fff !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .settings-page hr,
+  .settings-content hr,
+  .mg-settings-panel hr,
+  .mg-settings-actions
+) {
+  border-color: var(--border) !important;
+}
+
+/* =========================================================
+   DARK MODE SURFACE OVERRIDES
+   Covers dashboard modules that use hard-coded light surfaces.
+   Keep these after all portal styles so they win the cascade.
+========================================================= */
+:root[data-portal-theme='dark'] :is(
+  .mg-metric, .mg-panel, .mg-report-summary-card, .mg-content-card,
+  .mg-resolution-summary, .mg-resolution-evidence, .mg-management-actions,
+  .mg-report-filters, .mg-search-results, .mg-search-results button,
+  .mg-list-search, .mg-search, .mg-icon-btn, .mg-history-filters button,
+  .mg-review-state, .mg-decision-summary, .mg-progress-guidance,
+  .mg-notification-item.read, .mg-notification-item.unread,
+  .mg-table th, .mg-table thead, .mg-table tr,
+  .student-card, .student-stat-card, .student-panel, .student-content-card,
+  .faculty-card, .faculty-stat-card, .faculty-panel, .faculty-content-card,
+  .hod-card, .hod-stat-card, .hod-panel, .hod-content-card,
+  .admin-card, .admin-summary-card, .admin-stat-card, .admin-panel,
+  .admin-content-card, .dashboard-card, .stat-card, .complaint-card,
+  .table-container, .table-wrapper, .data-table thead th,
+  .progress-card, .progress-panel, .settings-card, .settings-panel
+) {
+  background-color: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .mg-metric h3, .mg-metric p, .mg-panel p, .mg-section-head,
+  .mg-section-head p, .mg-list-toolbar, .mg-list-count,
+  .mg-table th, .mg-table td, .mg-cell-title, .mg-history-last-action,
+  .mg-progress-substatus, .mg-progress-guidance,
+  .mg-action-heading h3, .mg-action-heading p,
+  .mg-resolution-summary p, .mg-resolution-evidence h4,
+  .mg-notification-item strong, .mg-notification-item p,
+  .mg-report-filters label span, .mg-report-filters p,
+  .mg-report-filters p strong,
+  .student-card h1, .student-card h2, .student-card h3,
+  .faculty-card h1, .faculty-card h2, .faculty-card h3,
+  .hod-card h1, .hod-card h2, .hod-card h3,
+  .admin-card h1, .admin-card h2, .admin-card h3
+) {
+  color: var(--text-primary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .mg-list-search input, .mg-search input, .mg-filter-group select,
+  .mg-list-toolbar select, .mg-report-filters select,
+  .mg-management-actions .mg-field select,
+  .mg-table-wrap input, .mg-table-wrap select,
+  .student-dashboard input, .student-dashboard select,
+  .faculty-dashboard input, .faculty-dashboard select,
+  .hod-dashboard input, .hod-dashboard select,
+  .admin-dashboard input, .admin-dashboard select
+) {
+  background-color: #0d1829 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .mg-table th, .data-table thead th, .table-container thead th
+) {
+  background-color: #1b2940 !important;
+  color: #dbe6f5 !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .mg-progress-guidance, .mg-decision-summary, .mg-management-actions
+) {
+  background-color: #17243a !important;
+  color: #c4d0e0 !important;
+  border-color: #354765 !important;
+}
+:root[data-portal-theme='dark'] .mg-progress-guidance strong,
+:root[data-portal-theme='dark'] .mg-decision-summary strong {
+  color: #c7c2ff !important;
+}
+:root[data-portal-theme='dark'] .mg-decision-summary p {
+  color: #c4d0e0 !important;
+}
+:root[data-portal-theme='dark'] :is(
+  .mg-btn.secondary, .mg-btn.subtle, .mg-row-action-btn,
+  .mg-notification-view, .mg-mark-unread, .mg-history-filters button
+) {
+  background-color: #202e46 !important;
+  color: #c7d2fe !important;
+  border-color: #40516d !important;
+}
+:root[data-portal-theme='dark'] :is(
+  .mg-search-results button:hover, .mg-history-filters button.active
+) {
+  background-color: #302b62 !important;
+  color: #e3e0ff !important;
+}
+:root[data-portal-theme='dark'] :is(
+  .mg-table td, .mg-notification-item, .mg-view-modal-footer,
+  .mg-management-actions, .mg-resolution-evidence li
+) {
+  border-color: var(--border) !important;
+}
+
+/* =========================================================
+   CROSS-PORTAL DARK MODE: STUDENT / FACULTY / HOD / ADMIN
+   Explicit overrides for each portal's real table classes.
+   These rules are dark-theme-only; Light Mode is untouched.
+========================================================= */
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-section,
+  .faculty-dashboard .student-section,
+  .student-dashboard .student-table-container,
+  .faculty-dashboard .student-table-container,
+  .hod-dashboard .hod-recent-section,
+  .hod-dashboard .hod-table-container,
+  .admin-dashboard .admin-recent-section,
+  .admin-dashboard .admin-table-wrapper
+) {
+  background-color: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-complaints-table,
+  .faculty-dashboard .student-complaints-table,
+  .hod-dashboard .hod-complaints-table,
+  .admin-dashboard .admin-table
+) {
+  background-color: transparent !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-complaints-table thead,
+  .student-dashboard .student-complaints-table thead tr,
+  .faculty-dashboard .student-complaints-table thead,
+  .faculty-dashboard .student-complaints-table thead tr,
+  .hod-dashboard .hod-complaints-table thead,
+  .hod-dashboard .hod-complaints-table thead tr,
+  .admin-dashboard .admin-table thead,
+  .admin-dashboard .admin-table thead tr
+) {
+  background-color: #1b2940 !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-complaints-table th,
+  .faculty-dashboard .student-complaints-table th,
+  .hod-dashboard .hod-complaints-table th,
+  .admin-dashboard .admin-table th
+) {
+  background-color: #1b2940 !important;
+  color: #dbe6f5 !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-complaints-table td,
+  .faculty-dashboard .student-complaints-table td,
+  .hod-dashboard .hod-complaints-table td,
+  .admin-dashboard .admin-table td
+) {
+  background-color: transparent !important;
+  color: #cbd7e8 !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-section-heading h2,
+  .faculty-dashboard .student-section-heading h2,
+  .hod-dashboard .hod-section-heading h2,
+  .admin-dashboard .admin-section-header h2
+) {
+  color: var(--text-primary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-section-heading p,
+  .faculty-dashboard .student-section-heading p,
+  .hod-dashboard .hod-section-heading p,
+  .admin-dashboard .admin-section-header p
+) {
+  color: var(--text-secondary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .student-complaints-table tbody tr:hover,
+  .faculty-dashboard .student-complaints-table tbody tr:hover,
+  .hod-dashboard .hod-complaints-table tbody tr:hover,
+  .admin-dashboard .admin-table tbody tr:hover
+) {
+  background-color: #1a2940 !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .faculty-issue-filter-card,
+  .faculty-dashboard .faculty-issue-filter-card,
+  .student-dashboard .faculty-search-box,
+  .faculty-dashboard .faculty-search-box,
+  .student-dashboard .faculty-filter-select,
+  .faculty-dashboard .faculty-filter-select
+) {
+  background-color: #111c2e !important;
+  color: var(--text-secondary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard .view-all-btn,
+  .faculty-dashboard .view-all-btn,
+  .hod-dashboard .hod-view-all-btn,
+  .admin-dashboard .admin-view-all
+) {
+  border-color: #40516d !important;
+}
+
+/* =========================================================
+   CAMPUS RESOLVE — CONSISTENT DARK THEME OVERRIDES
+   Appended to the retained index(2).css baseline.
+   All rules are scoped to the active dark theme and portal.
+   Light Mode is intentionally untouched.
+========================================================= */
+
+:root[data-portal-theme='dark'] {
+  color-scheme: dark;
+  --background: #0b1220;
+  --surface: #111c2e;
+  --surface-hover: #1b2940;
+  --text-primary: #e8eef8;
+  --text-secondary: #b2bfd1;
+  --text-muted: #8797ad;
+  --border: #2b3a50;
+}
+
+:root[data-portal-theme='dark'] body,
+:root[data-portal-theme='dark'] #root {
+  background: var(--background) !important;
+  color: var(--text-primary) !important;
+}
+
+/* Shared typography: do not recolor status badges or branded buttons. */
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard, .faculty-dashboard, .hod-dashboard,
+  .admin-dashboard, .mg-dashboard
+) {
+  background: var(--background) !important;
+  color: var(--text-primary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard, .faculty-dashboard, .hod-dashboard,
+  .admin-dashboard, .mg-dashboard
+) :is(h1, h2, h3, h4, h5, h6, label, th) {
+  color: var(--text-primary) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard, .faculty-dashboard, .hod-dashboard,
+  .admin-dashboard, .mg-dashboard
+) :is(p, small, .stat-label, .student-profile-info span,
+     .hod-user-info p, .admin-profile-info span, .mg-user span) {
+  color: var(--text-secondary) !important;
+}
+
+/* Shared form controls. */
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard, .faculty-dashboard, .hod-dashboard,
+  .admin-dashboard, .mg-dashboard
+) :is(input:not([type='checkbox']):not([type='radio']):not([type='file']),
+     textarea, select) {
+  background-color: #0d1829 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard, .faculty-dashboard, .hod-dashboard,
+  .admin-dashboard, .mg-dashboard
+) :is(input, textarea)::placeholder {
+  color: var(--text-muted) !important;
+}
+
+/* STUDENT PORTAL */
+:root[data-portal-theme='dark'] .student-dashboard :is(
+  .student-topbar, .student-stat-card, .student-section,
+  .student-info-card, .student-placeholder, .student-table-container
+) {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .student-dashboard .student-complaints-table {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .student-dashboard .student-complaints-table :is(th, thead) {
+  background: #1b2940 !important;
+  color: #e2eaf6 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .student-dashboard .student-complaints-table td {
+  background: transparent !important;
+  color: #cbd7e8 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .student-dashboard .student-complaints-table tbody tr:hover {
+  background: #1a2940 !important;
+}
+
+/* FACULTY PORTAL — shares some student component class names. */
+:root[data-portal-theme='dark'] .faculty-dashboard :is(
+  .student-topbar, .student-section, .faculty-issue-filter-card,
+  .student-table-container, .student-detail-card, .student-detail-grid > div,
+  .student-progress-item, .student-evidence-list li
+) {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard :is(
+  .student-section-heading h2, .student-detail-header h2,
+  .student-detail-card h3, .student-detail-grid strong,
+  .student-progress-item strong, .student-evidence-list strong
+) {
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard :is(
+  .student-section-heading p, .student-detail-card > p,
+  .student-detail-grid span, .student-progress-item p,
+  .student-progress-item small, .student-evidence-list small
+) {
+  color: var(--text-secondary) !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard .student-complaints-table {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard .student-complaints-table :is(th, thead) {
+  background: #1b2940 !important;
+  color: #e2eaf6 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard .student-complaints-table td {
+  background: transparent !important;
+  color: #cbd7e8 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard .student-complaints-table tbody tr:hover {
+  background: #1a2940 !important;
+}
+:root[data-portal-theme='dark'] .faculty-dashboard :is(
+  .faculty-search-box, .faculty-filter-select, .student-progress-form textarea
+) {
+  background: #0d1829 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+/* HOD PORTAL — dashboard, details modal and profile-related cards. */
+:root[data-portal-theme='dark'] .hod-dashboard :is(
+  .hod-topbar, .hod-summary-card, .hod-recent-section,
+  .hod-placeholder, .hod-detail-modal, .hod-detail-grid > div,
+  .hod-admin-remarks, .hod-resolution-remarks, .hod-evidence-box,
+  .hod-empty-state
+) {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .hod-dashboard :is(
+  .hod-section-heading h2, .hod-modal-heading h2,
+  .hod-modal-body h3, .hod-detail-grid strong,
+  .hod-admin-remarks strong, .hod-resolution-remarks strong,
+  .hod-evidence-info strong, .hod-empty-state h3
+) {
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .hod-dashboard :is(
+  .hod-section-heading p, .hod-modal-heading p,
+  .hod-modal-description, .hod-detail-grid span,
+  .hod-admin-remarks p, .hod-resolution-remarks p,
+  .hod-evidence-info span, .hod-empty-state p
+) {
+  color: var(--text-secondary) !important;
+}
+:root[data-portal-theme='dark'] .hod-dashboard .hod-complaints-table {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .hod-dashboard .hod-complaints-table :is(th, thead) {
+  background: #1b2940 !important;
+  color: #e2eaf6 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .hod-dashboard .hod-complaints-table td {
+  background: transparent !important;
+  color: #cbd7e8 !important;
+  border-color: var(--border) !important;
+}
+
+/* ADMIN PORTAL — dashboard, complaint assignment, reports, notifications, settings. */
+:root[data-portal-theme='dark'] .admin-dashboard :is(
+  .admin-topbar, .admin-search, .admin-summary-card,
+  .admin-recent-section, .admin-placeholder,
+  .an-summary-card, .an-panel, .an-search, .an-priority-filter,
+  .an-delete-button, .as-tabs, .as-panel, .as-theme-card
+) {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard :is(
+  .admin-header-title h2, .admin-welcome h1, .admin-summary-card h3,
+  .admin-section-header h2, .admin-placeholder h2,
+  .an-heading h1, .an-panel-heading h2, .an-summary-card strong,
+  .as-panel h2, .as-panel h3, .as-theme-card strong
+) {
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard :is(
+  .admin-header-title p, .admin-welcome p, .admin-summary-card p,
+  .admin-section-header p, .admin-placeholder p,
+  .an-heading p, .an-panel-heading p, .an-summary-card small,
+  .as-panel p, .as-theme-card small
+) {
+  color: var(--text-secondary) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard .admin-table {
+  background: transparent !important;
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard .admin-table th {
+  background: #1b2940 !important;
+  color: #e2eaf6 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard .admin-table td {
+  background: transparent !important;
+  color: #cbd7e8 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard .admin-table tbody tr:hover {
+  background: #1a2940 !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard :is(
+  .an-toolbar, .an-category-tabs, .an-notification-item,
+  .an-notification-item.is-unread, .an-notification-item:hover
+) {
+  background: #142238 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .admin-dashboard .as-field :is(input, select) {
+  background: #0d1829 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+
+/* MANAGEMENT PORTAL — keep its existing layout and purple navigation. */
+:root[data-portal-theme='dark'] .mg-dashboard :is(
+  .mg-topbar, .mg-search, .mg-metric, .mg-panel,
+  .mg-settings-tabs, .mg-settings-panel, .mg-modal,
+  .mg-search-results, .mg-search-results button,
+  .mg-list-search, .mg-resolution-evidence,
+  .mg-report-filters, .mg-report-summary-card,
+  .mg-report-performance, .mg-report-chart-card
+) {
+  background: var(--surface) !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .mg-dashboard :is(
+  .mg-metric h3, .mg-metric > strong, .mg-section-head h2,
+  .mg-page-heading h1, .mg-settings-panel h2, .mg-settings-panel h3,
+  .mg-report-performance h2, .mg-report-chart-card h3,
+  .mg-report-summary-card strong
+) {
+  color: var(--text-primary) !important;
+}
+:root[data-portal-theme='dark'] .mg-dashboard :is(
+  .mg-metric p, .mg-section-head p, .mg-page-heading p,
+  .mg-report-note, .mg-settings-footnote,
+  .mg-report-performance p, .mg-report-chart-card p
+) {
+  color: var(--text-secondary) !important;
+}
+:root[data-portal-theme='dark'] .mg-dashboard .mg-table th {
+  background: #1b2940 !important;
+  color: #e2eaf6 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .mg-dashboard .mg-table td {
+  background: transparent !important;
+  color: #cbd7e8 !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .mg-dashboard :is(
+  .mg-field input, .mg-field select, .mg-report-filters select,
+  .mg-management-actions .mg-field select
+) {
+  background: #0d1829 !important;
+  color: var(--text-primary) !important;
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] .mg-dashboard .mg-report-rate-circle::before {
+  background: var(--surface) !important;
+}
+
+/* Shared dividers and scrollbars. */
+:root[data-portal-theme='dark'] :is(
+  .student-dashboard, .faculty-dashboard, .hod-dashboard,
+  .admin-dashboard, .mg-dashboard
+) hr {
+  border-color: var(--border) !important;
+}
+:root[data-portal-theme='dark'] ::-webkit-scrollbar-thumb {
+  background: #40516d;
+}
+:root[data-portal-theme='dark'] ::-webkit-scrollbar-thumb:hover {
+  background: #61748f;
+}
+
+/* =========================================================
+   ADMIN PORTAL — SHARED MODAL BACKGROUND BLUR
+   Keeps the modal card sharp while softly blurring the page
+   behind it. Applies consistently to all Admin modal overlays.
+========================================================= */
+:root :is(
+  .ac-modal-overlay,
+  .as-modal-overlay,
+  .cv-modal-overlay,
+  .dm-modal-overlay,
+  .rv-modal-overlay,
+  .um-modal-overlay
+) {
+  background: rgba(15, 23, 42, 0.42);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+/* Preserve a stronger dim effect in dark theme without removing blur. */
+:root[data-portal-theme='dark'] :is(
+  .ac-modal-overlay,
+  .as-modal-overlay,
+  .cv-modal-overlay,
+  .dm-modal-overlay,
+  .rv-modal-overlay,
+  .um-modal-overlay
+) {
+  background: rgba(2, 6, 23, 0.58);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+

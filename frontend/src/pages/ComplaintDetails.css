@@ -1,0 +1,603 @@
+/* Main Page */
+.complaint-details-page {
+  width: 100%;
+  padding: 5px 0;
+  color: #172033;
+}
+
+/* Back Button */
+.details-back-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 22px;
+  color: #64748b;
+  text-decoration: none;
+  font-size: 14px;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.details-back-button:hover {
+  color: #5548d9;
+}
+
+/* Page Heading */
+.details-page-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  margin-bottom: 25px;
+}
+
+.details-page-heading h1 {
+  font-size: 26px;
+  margin: 0 0 7px;
+  font-weight: 750;
+}
+
+.details-page-heading p {
+  color: #718096;
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Status Badge */
+.details-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  border-radius: 25px;
+  background: #e0f2fe;
+  color: #0878b9;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.details-status-badge span {
+  width: 7px;
+  height: 7px;
+  background: #0284c7;
+  border-radius: 50%;
+}
+
+/* Main Grid */
+.details-main-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.8fr) minmax(260px, 1fr);
+  align-items: start;
+  gap: 20px;
+}
+
+.details-left-column,
+.details-right-column {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+/* Cards */
+.details-card {
+  padding: 23px;
+  background: #ffffff;
+  border: 1px solid #e7eaf1;
+  border-radius: 13px;
+  box-shadow: 0 4px 15px rgba(30, 41, 59, 0.025);
+}
+
+.details-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-bottom: 17px;
+  margin-bottom: 19px;
+  border-bottom: 1px solid #edf0f5;
+  color: #5548d9;
+}
+
+.details-card-heading h2 {
+  font-size: 16px;
+  font-weight: 700;
+  color: #26334a;
+  margin: 0;
+}
+
+/* Complaint Overview */
+.details-complaint-id {
+  display: inline-block;
+  margin-bottom: 10px;
+  color: #5548d9;
+  font-size: 12px;
+  font-weight: 750;
+}
+
+.details-complaint-title {
+  color: #26334a;
+  font-size: 19px;
+  margin: 0 0 13px;
+}
+
+.details-description {
+  color: #718096;
+  font-size: 13px;
+  line-height: 1.8;
+  margin: 0 0 22px;
+}
+
+.details-information-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 19px;
+  padding-top: 20px;
+  border-top: 1px solid #edf0f5;
+}
+
+.details-information-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.details-information-grid div > span {
+  color: #8993a5;
+  font-size: 12px;
+}
+
+.details-information-grid strong {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #354158;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.details-high-priority {
+  color: #dc2626 !important;
+}
+
+/* Official Commitment */
+.details-commitment-box {
+  padding: 17px;
+  background: #f5f4ff;
+  border: 1px solid #e4e1ff;
+  border-left: 4px solid #6558df;
+  border-radius: 9px;
+}
+
+.details-commitment-box span {
+  color: #6558df;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.8px;
+}
+
+.details-commitment-box p {
+  color: #354158;
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 9px 0 0;
+}
+
+/* Assignment Details */
+.details-assignment-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 22px;
+}
+
+.details-assignment-grid > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  color: #6558df;
+}
+
+.details-assignment-grid > div > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.details-assignment-grid span {
+  color: #8993a5;
+  font-size: 11px;
+}
+
+.details-assignment-grid strong {
+  color: #354158;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+/* Timeline */
+.details-timeline {
+  display: flex;
+  flex-direction: column;
+}
+
+.details-timeline-item {
+  display: flex;
+  gap: 13px;
+  min-height: 95px;
+}
+
+.details-timeline-marker {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #16a34a;
+  flex-shrink: 0;
+}
+
+.details-timeline-item:not(:last-child)
+.details-timeline-marker::after {
+  content: "";
+  position: absolute;
+  top: 23px;
+  bottom: -4px;
+  width: 2px;
+  background: #dcefe3;
+}
+
+.details-timeline-item:last-child
+.details-timeline-marker {
+  color: #aab3c2;
+}
+
+.details-timeline-content {
+  padding-bottom: 23px;
+}
+
+.details-timeline-content h3 {
+  color: #354158;
+  font-size: 14px;
+  margin: 2px 0 6px;
+}
+
+.details-timeline-content p {
+  color: #8993a5;
+  font-size: 12px;
+  line-height: 1.6;
+  margin: 0 0 7px;
+}
+
+.details-timeline-content span {
+  color: #6558df;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+/* Deadline Card */
+.details-deadline-card h3 {
+  color: #26334a;
+  font-size: 23px;
+  margin: 0 0 10px;
+}
+
+.details-deadline-card > p {
+  color: #8993a5;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0 0 17px;
+}
+
+.deadline-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px;
+  background: #dcfce7;
+  color: #15803d;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Resolution Evidence */
+.details-no-evidence {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 18px 5px;
+  color: #a39de9;
+}
+
+.details-no-evidence p {
+  color: #526078;
+  font-size: 13px;
+  font-weight: 650;
+  margin: 13px 0 6px;
+}
+
+.details-no-evidence span {
+  color: #8993a5;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* Student Actions */
+.details-action-description {
+  color: #8993a5;
+  font-size: 12px;
+  line-height: 1.7;
+  margin: 0 0 17px;
+}
+
+.details-disabled-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px;
+  margin-bottom: 10px;
+  border: 1px solid #e0e4ed;
+  border-radius: 8px;
+  background: #f4f5f8;
+  color: #a0a8b7;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: not-allowed;
+}
+
+.details-right-column small {
+  display: block;
+  margin-top: 5px;
+  color: #a0a8b7;
+  font-size: 10px;
+  text-align: center;
+}
+
+/* Responsive Design */
+@media (max-width: 1050px) {
+  .details-main-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .details-right-column {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    align-items: start;
+  }
+
+  .details-right-column .details-card:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 650px) {
+  .details-page-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .details-page-heading h1 {
+    font-size: 22px;
+  }
+
+  .details-card {
+    padding: 17px;
+  }
+
+  .details-information-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .details-right-column {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .details-right-column .details-card:last-child {
+    grid-column: auto;
+  }
+}
+
+.details-action-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #5548d9;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.details-action-button:hover {
+  background: #4335c5;
+  transform: translateY(-1px);
+}
+
+.details-disabled-button {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px;
+  margin-bottom: 10px;
+  border: 1px solid #e2e5ec;
+  border-radius: 8px;
+  background: #f1f3f7;
+  color: #9ca3af;
+  font-size: 13px;
+  cursor: not-allowed;
+}
+
+
+/* =========================================================
+   Student Portal – Complaint Details dark theme
+   Uses the global theme attribute set by portalAppearance.js.
+   Light theme styles above remain unchanged.
+   ========================================================= */
+
+:root[data-portal-theme="dark"] .complaint-details-page {
+  color: #e5edf8;
+}
+
+:root[data-portal-theme="dark"] .details-page-heading h1,
+:root[data-portal-theme="dark"] .details-card-heading h2,
+:root[data-portal-theme="dark"] .details-complaint-title,
+:root[data-portal-theme="dark"] .details-information-grid strong,
+:root[data-portal-theme="dark"] .details-assignment-grid strong,
+:root[data-portal-theme="dark"] .details-timeline-content h3,
+:root[data-portal-theme="dark"] .details-deadline-card h3 {
+  color: #f1f5fb;
+}
+
+:root[data-portal-theme="dark"] .details-page-heading p,
+:root[data-portal-theme="dark"] .details-description,
+:root[data-portal-theme="dark"] .details-information-grid div > span,
+:root[data-portal-theme="dark"] .details-assignment-grid span,
+:root[data-portal-theme="dark"] .details-timeline-content p,
+:root[data-portal-theme="dark"] .details-deadline-card > p,
+:root[data-portal-theme="dark"] .details-action-description,
+:root[data-portal-theme="dark"] .details-right-column small {
+  color: #a9bad0;
+}
+
+:root[data-portal-theme="dark"] .details-card {
+  background: #111f33;
+  border-color: #293d58;
+  box-shadow: none;
+}
+
+:root[data-portal-theme="dark"] .details-card-heading {
+  border-bottom-color: #293d58;
+}
+
+:root[data-portal-theme="dark"] .details-information-grid {
+  border-top-color: #293d58;
+}
+
+:root[data-portal-theme="dark"] .details-commitment-box {
+  background: #1a2b45;
+  border-color: #31527d;
+  border-left-color: #3b82f6;
+}
+
+:root[data-portal-theme="dark"] .details-commitment-box span {
+  color: #93c5fd;
+}
+
+:root[data-portal-theme="dark"] .details-commitment-box p {
+  color: #e2eaf5;
+}
+
+:root[data-portal-theme="dark"] .details-assignment-grid > div {
+  color: #60a5fa;
+}
+
+:root[data-portal-theme="dark"] .details-timeline-item:not(:last-child)
+.details-timeline-marker::after {
+  background: #29445f;
+}
+
+:root[data-portal-theme="dark"] .details-timeline-item:last-child
+.details-timeline-marker {
+  color: #8293aa;
+}
+
+:root[data-portal-theme="dark"] .details-status-badge {
+  background: #173b56;
+  color: #9bd5ff;
+}
+
+:root[data-portal-theme="dark"] .details-status-badge span {
+  background: #38bdf8;
+}
+
+:root[data-portal-theme="dark"] .deadline-status {
+  background: #153a2d;
+  color: #86efac;
+}
+
+:root[data-portal-theme="dark"] .details-no-evidence {
+  color: #93a8c4;
+}
+
+:root[data-portal-theme="dark"] .details-no-evidence p {
+  color: #e2eaf5;
+}
+
+:root[data-portal-theme="dark"] .details-no-evidence span {
+  color: #a9bad0;
+}
+
+/* Disabled actions stay disabled, but their labels remain readable. */
+:root[data-portal-theme="dark"] .details-disabled-button,
+:root[data-portal-theme="dark"] .details-disabled-button:disabled {
+  background: #26364d;
+  border: 1px solid #40536d;
+  color: #c1cee0;
+  opacity: 1;
+  -webkit-text-fill-color: #c1cee0;
+  cursor: not-allowed;
+}
+
+:root[data-portal-theme="dark"] .details-action-button {
+  background: #4f46e5;
+  color: #ffffff;
+}
+
+:root[data-portal-theme="dark"] .details-action-button:hover {
+  background: #4338ca;
+}
+
+:root[data-portal-theme="dark"] .details-reopen-button {
+  background: #7f1d2d;
+  color: #fff1f2;
+}
+
+:root[data-portal-theme="dark"] .details-reopen-button:hover {
+  background: #9f1239;
+}
+
+/* Status/deadline pills use high-contrast text in dark mode. */
+:root[data-portal-theme="dark"] .details-medium-priority {
+  color: #fbbf24 !important;
+}
+
+:root[data-portal-theme="dark"] .details-low-priority {
+  color: #86efac !important;
+}
+
+
+/* Official Commitment: keep the light callout surface, but force readable
+   dark text in dark mode. This also overrides the student dashboard's
+   broad dark-theme paragraph/span colour rules. */
+html[data-portal-theme="dark"] body #root .student-dashboard .complaint-details-page
+.details-main-grid .details-left-column .details-card .details-commitment-box {
+  background: #f8fafc !important;
+  background-image: none !important;
+  border-color: #dbe5f1 !important;
+  border-left: 4px solid #3b82f6 !important;
+  color: #334155 !important;
+}
+
+html[data-portal-theme="dark"] body #root .student-dashboard .complaint-details-page
+.details-main-grid .details-left-column .details-card .details-commitment-box > span,
+html[data-portal-theme="dark"] body #root .student-dashboard .complaint-details-page
+.details-main-grid .details-left-column .details-card .details-commitment-box > p,
+html[data-portal-theme="dark"] body #root .student-dashboard .complaint-details-page
+.details-main-grid .details-left-column .details-card .details-commitment-box > p * {
+  color: #334155 !important;
+  -webkit-text-fill-color: #334155 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
