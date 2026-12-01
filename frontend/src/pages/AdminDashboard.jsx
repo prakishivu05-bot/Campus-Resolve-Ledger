@@ -1,6 +1,9 @@
 import { applyPortalAppearance, getPortalAppearancePreference } from '../utils/portalAppearance';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth';
+import { useComplaints } from '../context/useComplaints';
+import api from '../utils/api';
 
 import {
   ShieldCheck,
@@ -33,7 +36,6 @@ import '../AdminDashboard.css';
 import ComplaintVerification from './ComplaintVerification';
 import AllComplaints from './AllComplaints';
 import AssignComplaints from './AssignComplaints';
-import ResolutionVerification from './ResolutionVerification';
 import UserManagement from './UserManagement';
 import DepartmentManagement from './DepartmentManagement';
 import ReportsAnalytics from './ReportsAnalytics';
@@ -409,10 +411,52 @@ function AdminSettings() {
 
 function AdminDashboard() {
   const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const { complaints = [], unreadNotificationCount = 0 } = useComplaints() || {};
 
   const [activeMenu, setActiveMenu] = useState('Dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+
+  // =====================================
+  // LIVE ANALYTICS STATE
+  // =====================================
+
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setAnalytics(null);
+      return;
+    }
+    if (activeMenu !== 'Dashboard') return;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    api.get('/analytics/admin')
+      .then((res) => {
+        if (!cancelled) setAnalytics(res?.data || null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAnalytics(null);
+          setAnalyticsError(err.message || 'Failed to load analytics.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [activeMenu, user?.id]);
+
+  const handleViewComplaint = (complaintId) => {
+    if (complaintId) {
+      setSearchQuery(complaintId);
+    }
+    handleNavigation('All Complaints');
+  };
 
   // =====================================
   // SIDEBAR MENU ITEMS
@@ -423,7 +467,6 @@ function AdminDashboard() {
     { name: 'Complaint Verification', icon: ClipboardCheck },
     { name: 'All Complaints', icon: ClipboardList },
     { name: 'Assign Complaints', icon: UserCheck },
-    { name: 'Resolution Verification', icon: CheckCircle2 },
     { name: 'User Management', icon: Users },
     { name: 'Department Management', icon: Building2 },
     { name: 'Reports & Analytics', icon: BarChart3 },
@@ -431,48 +474,55 @@ function AdminDashboard() {
   ];
 
   // =====================================
-  // DASHBOARD SUMMARY CARDS
+  // DASHBOARD SUMMARY CARDS (live data)
   // =====================================
+
+  const ct = analytics?.complaint_totals || {};
+  const uc = analytics?.user_counts || {};
 
   const summaryCards = [
     {
       title: 'Total Complaints',
-      value: '156',
+      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.total ?? 0),
       subtitle: 'Across all departments',
       icon: ClipboardList,
       color: 'purple',
     },
     {
       title: 'Pending Verification',
-      value: '24',
+      value: analyticsLoading
+        ? '…'
+        : analyticsError
+          ? '—'
+          : String((Number(ct.by_status?.submitted) || 0) + (Number(ct.by_status?.under_review) || 0)),
       subtitle: 'Awaiting admin review',
       icon: Clock,
       color: 'orange',
     },
     {
       title: 'In Progress',
-      value: '38',
+      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.by_status?.in_progress ?? 0),
       subtitle: 'Currently being resolved',
       icon: TrendingUp,
       color: 'blue',
     },
     {
       title: 'Resolved Complaints',
-      value: '94',
+      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.resolved_or_closed ?? 0),
       subtitle: 'Successfully completed',
       icon: CheckCircle2,
       color: 'green',
     },
     {
       title: 'High Priority',
-      value: '12',
+      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.by_severity?.high ?? 0),
       subtitle: 'Require immediate attention',
       icon: AlertCircle,
       color: 'red',
     },
     {
       title: 'Registered Users',
-      value: '428',
+      value: analyticsLoading ? '…' : analyticsError ? '—' : String(uc.total_users ?? 0),
       subtitle: 'Across all user roles',
       icon: Users,
       color: 'teal',
@@ -480,51 +530,17 @@ function AdminDashboard() {
   ];
 
   // =====================================
-  // SAMPLE RECENT COMPLAINTS
+  // RECENT COMPLAINTS (live from ComplaintContext)
   // =====================================
 
-  const recentComplaints = [
-    {
-      id: 'CLR-0041',
-      title: 'Computer Lab Systems Not Working',
-      department: 'CSE',
-      submittedBy: 'Rahul Sharma',
-      priority: 'High',
-      status: 'Pending Verification',
-    },
-    {
-      id: 'CLR-0042',
-      title: 'Projector Not Functioning',
-      department: 'ECE',
-      submittedBy: 'Priya Kumar',
-      priority: 'Medium',
-      status: 'In Progress',
-    },
-    {
-      id: 'CLR-0043',
-      title: 'Internet Connectivity Issue',
-      department: 'ISE',
-      submittedBy: 'Arjun Rao',
-      priority: 'High',
-      status: 'Pending Verification',
-    },
-    {
-      id: 'CLR-0044',
-      title: 'Classroom Fan Not Working',
-      department: 'EEE',
-      submittedBy: 'Sneha Patel',
-      priority: 'Low',
-      status: 'Resolved',
-    },
-    {
-      id: 'CLR-0045',
-      title: 'Laboratory Equipment Issue',
-      department: 'ME',
-      submittedBy: 'Kiran Kumar',
-      priority: 'Medium',
-      status: 'In Progress',
-    },
-  ];
+  const recentComplaints = (complaints || []).slice(0, 5).map((c) => ({
+    id: c.complaint_code || c.id || '',
+    title: c.title || '',
+    department: c.department || c.department_name || 'N/A',
+    submittedBy: c.submittedBy || c.student || c.submitterName || 'N/A',
+    priority: c.priority || 'Medium',
+    status: c.status || '',
+  }));
 
   // =====================================
   // NAVIGATION
@@ -540,8 +556,9 @@ function AdminDashboard() {
   // LOGOUT
   // =====================================
 
-  const handleLogout = () => {
-    navigate('/login');
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
   };
 
   // =====================================
@@ -792,11 +809,11 @@ function AdminDashboard() {
               type="button"
               className="admin-notification-btn"
               onClick={() => handleNavigation('Notifications')}
-              aria-label="Notifications"
+              aria-label={`Notifications${unreadNotificationCount > 0 ? `, ${unreadNotificationCount} unread` : ''}`}
             >
               <Bell size={20} />
 
-              <span className="admin-notification-dot" />
+              {unreadNotificationCount > 0 && <span className="admin-notification-dot" />}
 
             </button>
 
@@ -1040,12 +1057,6 @@ function AdminDashboard() {
 
           <AssignComplaints />
 
-        ) : activeMenu === 'Resolution Verification' ? (
-
-          /* RESOLUTION VERIFICATION */
-
-          <ResolutionVerification />
-
         ) : activeMenu === 'User Management' ? (
 
           /* USER MANAGEMENT */
@@ -1068,7 +1079,7 @@ function AdminDashboard() {
 
           /* NOTIFICATIONS */
 
-          <AdminNotifications />
+          <AdminNotifications onViewComplaint={handleViewComplaint} />
 
         ) : activeMenu === 'Settings' ? (
 

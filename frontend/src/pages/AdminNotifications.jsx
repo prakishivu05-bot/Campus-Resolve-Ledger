@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import {
   Bell,
   CheckCheck,
@@ -13,94 +13,34 @@ import {
   Clock3,
   Filter,
   Inbox,
+  AlertCircle,
+  RefreshCw,
 } from 'lucide-react';
+import { useComplaints } from '../context/useComplaints';
 
-const initialNotifications = [
-  {
-    id: 1,
-    title: 'New complaint submitted',
-    message: 'Rahul Sharma submitted a new complaint: Computer Lab Systems Not Working.',
-    category: 'Complaints',
-    priority: 'High',
-    time: '5 minutes ago',
-    date: '13 Nov 2026',
-    read: false,
-    icon: ClipboardList,
-    tone: 'purple',
-  },
-  {
-    id: 2,
-    title: 'Complaint awaiting verification',
-    message: 'Complaint CLR-0056 is waiting for your verification.',
-    category: 'Complaints',
-    priority: 'High',
-    time: '25 minutes ago',
-    date: '13 Nov 2026',
-    read: false,
-    icon: MessageSquare,
-    tone: 'orange',
-  },
-  {
-    id: 3,
-    title: 'Faculty assignment completed',
-    message: 'CLR-0053 has been assigned to Dr. Priya Sharma (ISE).',
-    category: 'Assignments',
-    priority: 'Medium',
-    time: '1 hour ago',
-    date: '13 Nov 2026',
-    read: false,
-    icon: UserCheck,
-    tone: 'blue',
-  },
-  {
-    id: 4,
-    title: 'Resolution submitted for review',
-    message: 'Faculty submitted resolution details and supporting evidence for CLR-0052.',
-    category: 'Resolutions',
-    priority: 'Medium',
-    time: '3 hours ago',
-    date: '13 Nov 2026',
-    read: true,
-    icon: CheckCircle2,
-    tone: 'green',
-  },
-  {
-    id: 5,
-    title: 'High-priority complaint alert',
-    message: 'A high-priority complaint from the ECE department requires immediate attention.',
-    category: 'System Alerts',
-    priority: 'High',
-    time: 'Yesterday',
-    date: '12 Nov 2026',
-    read: false,
-    icon: ShieldAlert,
-    tone: 'red',
-  },
-  {
-    id: 6,
-    title: 'Complaint marked as resolved',
-    message: 'CLR-0051 has been successfully resolved and is ready for final review.',
-    category: 'Resolutions',
-    priority: 'Low',
-    time: 'Yesterday',
-    date: '12 Nov 2026',
-    read: true,
-    icon: CheckCircle2,
-    tone: 'green',
-  },
-  {
-    id: 7,
-    title: 'New user registered',
-    message: 'A new student account has been registered under the CSE department.',
-    category: 'System Alerts',
-    priority: 'Low',
-    time: '2 days ago',
-    date: '11 Nov 2026',
-    read: true,
-    icon: Info,
-    tone: 'teal',
-  },
-];
+const getNotificationIcon = (category) => {
+  switch (category) {
+    case 'Complaints':
+      return ClipboardList;
+    case 'Assignments':
+      return UserCheck;
+    case 'Resolutions':
+      return CheckCircle2;
+    case 'System Alerts':
+      return ShieldAlert;
+    default:
+      return Bell;
+  }
+};
+
+const getNotificationTone = (item) => {
+  if (item.tone) return item.tone;
+  if (item.priority === 'High') return 'red';
+  if (item.category === 'Resolutions') return 'green';
+  if (item.category === 'Assignments') return 'blue';
+  if (item.category === 'Complaints') return 'purple';
+  return 'teal';
+};
 
 const categoryOptions = [
   'All Notifications',
@@ -111,11 +51,37 @@ const categoryOptions = [
   'System Alerts',
 ];
 
-function AdminNotifications() {
-  const [notifications, setNotifications] = useState(initialNotifications);
+function AdminNotifications({ onViewComplaint }) {
+  const {
+    notifications: contextNotifications = [],
+    unreadNotificationCount = 0,
+    loadingNotifications = false,
+    fetchNotifications,
+    markNotificationAsRead,
+    markAllNotificationsAsRead,
+  } = useComplaints() || {};
+
+  const [dismissedIds, setDismissedIds] = useState([]);
   const [activeCategory, setActiveCategory] = useState('All Notifications');
   const [searchTerm, setSearchTerm] = useState('');
   const [priorityFilter, setPriorityFilter] = useState('All Priorities');
+
+  useEffect(() => {
+    if (fetchNotifications) {
+      fetchNotifications();
+    }
+  }, [fetchNotifications]);
+
+  const notifications = useMemo(() => {
+    return contextNotifications
+      .filter((item) => !dismissedIds.includes(item.id))
+      .map((item) => ({
+        ...item,
+        icon: item.icon || getNotificationIcon(item.category),
+        tone: item.tone || getNotificationTone(item),
+        priority: item.priority || 'Medium',
+      }));
+  }, [contextNotifications, dismissedIds]);
 
   const unreadCount = notifications.filter((item) => !item.read).length;
   const readCount = notifications.length - unreadCount;
@@ -145,26 +111,36 @@ function AdminNotifications() {
     });
   }, [notifications, activeCategory, priorityFilter, searchTerm]);
 
-  const markAsRead = (id) => {
-    setNotifications((current) =>
-      current.map((item) => (item.id === id ? { ...item, read: true } : item)),
-    );
+  const markAsRead = async (id) => {
+    if (markNotificationAsRead) {
+      try {
+        await markNotificationAsRead(id);
+      } catch (err) {
+        console.error('Failed to mark notification as read:', err);
+      }
+    }
   };
 
-  const markAllAsRead = () => {
-    setNotifications((current) =>
-      current.map((item) => ({ ...item, read: true })),
-    );
+  const markAllAsRead = async () => {
+    if (markAllNotificationsAsRead) {
+      try {
+        await markAllNotificationsAsRead();
+      } catch (err) {
+        console.error('Failed to mark all notifications as read:', err);
+      }
+    }
   };
 
   const deleteNotification = (id) => {
-    setNotifications((current) => current.filter((item) => item.id !== id));
+    setDismissedIds((prev) => [...prev, id]);
   };
 
   const clearAllNotifications = () => {
     if (notifications.length === 0) return;
     const confirmed = window.confirm('Are you sure you want to clear all notifications?');
-    if (confirmed) setNotifications([]);
+    if (confirmed) {
+      setDismissedIds(contextNotifications.map((item) => item.id));
+    }
   };
 
   return (
@@ -287,7 +263,20 @@ function AdminNotifications() {
                   </div>
                   <div className="an-notification-body">
                     <div className="an-notification-title-row">
-                      <h3>{notification.title}</h3>
+                      <h3>
+                        {notification.complaintId && onViewComplaint ? (
+                          <button
+                            type="button"
+                            className="an-complaint-link"
+                            onClick={() => onViewComplaint(notification.complaintId)}
+                            style={{ background: 'none', border: 'none', padding: 0, font: 'inherit', color: 'inherit', cursor: 'pointer', textAlign: 'left' }}
+                          >
+                            {notification.title}
+                          </button>
+                        ) : (
+                          notification.title
+                        )}
+                      </h3>
                       {!notification.read && <span className="an-unread-dot" aria-label="Unread" />}
                     </div>
                     <p>{notification.message}</p>

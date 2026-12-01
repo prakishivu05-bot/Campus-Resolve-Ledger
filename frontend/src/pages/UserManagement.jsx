@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 import {
   Users,
@@ -20,232 +20,272 @@ import {
   Power,
 } from 'lucide-react';
 
+import { api } from '../utils/api';
 import '../UserManagement.css';
 
+const mapBackendRoleToDisplay = (role) => {
+  switch (role) {
+    case 'Staff':
+      return 'Faculty';
+    case 'Department Head':
+      return 'HOD';
+    case 'Administrator':
+      return 'Admin';
+    default:
+      return role || 'Student';
+  }
+};
+
+const mapDisplayRoleToBackend = (displayRole) => {
+  switch (displayRole) {
+    case 'Faculty':
+      return 'Staff';
+    case 'HOD':
+      return 'Department Head';
+    case 'Admin':
+      return 'Administrator';
+    default:
+      return displayRole;
+  }
+};
+
+const normalizeApiUser = (u) => ({
+  id: u.student_identifier || String(u.id),
+  numericId: u.id,
+  name: u.full_name || 'Unknown User',
+  email: u.email || '',
+  phone: u.phone || 'Not provided',
+  rawPhone: u.phone || '',
+  role: mapBackendRoleToDisplay(u.role),
+  backendRole: u.role,
+  department:
+    u.department_name ||
+    (u.role === 'Staff' && !u.department_id ? 'Unassigned Department' : u.role === 'Administrator' ? 'Administration' : 'Unassigned'),
+  departmentId: u.department_id ?? '',
+  designation:
+    u.role === 'Department Head'
+      ? 'Head of Department'
+      : u.role === 'Staff'
+        ? 'Faculty Member'
+        : u.role === 'Administrator'
+          ? 'System Administrator'
+          : 'Student',
+  joined: u.created_at
+    ? new Date(u.created_at).toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+      })
+    : 'N/A',
+  status: u.is_active ? 'Active' : 'Inactive',
+  isActive: Boolean(u.is_active),
+});
+
 function UserManagement() {
-  // =====================================
-  // SAMPLE USER DATA
-  // =====================================
-
-  const [users, setUsers] = useState([
-    {
-      id: 'STU001',
-      name: 'Rahul Sharma',
-      email: 'rahul@gmail.com',
-      phone: '9876543210',
-      role: 'Student',
-      department: 'CSE',
-      designation: 'Student',
-      joined: '10 Aug 2026',
-      status: 'Active',
-    },
-    {
-      id: 'STU002',
-      name: 'Priya Kumar',
-      email: 'priya@gmail.com',
-      phone: '9876543211',
-      role: 'Student',
-      department: 'ECE',
-      designation: 'Student',
-      joined: '12 Aug 2026',
-      status: 'Active',
-    },
-    {
-      id: 'FAC001',
-      name: 'Dr. Anil Kumar',
-      email: 'anil@college.edu',
-      phone: '9876543212',
-      role: 'Faculty',
-      department: 'CSE',
-      designation: 'Assistant Professor',
-      joined: '01 Jun 2026',
-      status: 'Active',
-    },
-    {
-      id: 'FAC002',
-      name: 'Dr. Priya Sharma',
-      email: 'priya.s@college.edu',
-      phone: '9876543213',
-      role: 'Faculty',
-      department: 'ECE',
-      designation: 'Associate Professor',
-      joined: '05 Jun 2026',
-      status: 'Active',
-    },
-    {
-      id: 'HOD001',
-      name: 'Dr. Rajesh Rao',
-      email: 'rajesh@college.edu',
-      phone: '9876543214',
-      role: 'HOD',
-      department: 'ISE',
-      designation: 'Head of Department',
-      joined: '15 May 2026',
-      status: 'Active',
-    },
-    {
-      id: 'HOD002',
-      name: 'Dr. Meena Patel',
-      email: 'meena@college.edu',
-      phone: '9876543215',
-      role: 'HOD',
-      department: 'EEE',
-      designation: 'Head of Department',
-      joined: '18 May 2026',
-      status: 'Active',
-    },
-    {
-      id: 'MGT001',
-      name: 'Suresh Kumar',
-      email: 'suresh@college.edu',
-      phone: '9876543216',
-      role: 'Management',
-      department: 'Administration',
-      designation: 'Management Representative',
-      joined: '01 May 2026',
-      status: 'Active',
-    },
-    {
-      id: 'STU003',
-      name: 'Arjun Rao',
-      email: 'arjun@gmail.com',
-      phone: '9876543217',
-      role: 'Student',
-      department: 'ISE',
-      designation: 'Student',
-      joined: '20 Aug 2026',
-      status: 'Inactive',
-    },
-  ]);
-
-  // =====================================
-  // STATES
-  // =====================================
+  const [users, setUsers] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('All');
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+  const latestRequestRef = useRef(0);
 
   const [selectedUser, setSelectedUser] = useState(null);
   const [modalType, setModalType] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const emptyForm = {
     name: '',
     email: '',
     phone: '',
     role: 'Student',
-    department: 'CSE',
+    departmentId: '',
     designation: '',
+    password: '',
+    studentIdentifier: '',
   };
 
   const [formData, setFormData] = useState(emptyForm);
 
+  const [summaryCounts, setSummaryCounts] = useState(null);
+  const [summaryLoading, setSummaryLoading] = useState(true);
+  const [summaryError, setSummaryError] = useState(false);
+
+  const loadSummaryCounts = useCallback(async () => {
+    setSummaryLoading(true);
+    setSummaryError(false);
+    try {
+      const res = await api.get('/analytics/admin');
+      const uc = res?.data?.user_counts;
+      if (uc) {
+        setSummaryCounts({
+          total: Number(uc.total_users),
+          students: Number(uc.students),
+          staff: Number(uc.staff),
+          hodAndAdmin: Number(uc.hods || 0) + Number(uc.admins || 0),
+        });
+      } else {
+        setSummaryCounts(null);
+        setSummaryError(true);
+      }
+    } catch {
+      setSummaryCounts(null);
+      setSummaryError(true);
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, []);
+
+  const loadDepartments = useCallback(async () => {
+    try {
+      const deptRes = await api.get('/departments?include_inactive=true');
+      setDepartments(deptRes?.data?.departments || []);
+    } catch {
+      // Department list errors are surfaced if user loading also fails
+    }
+  }, []);
+
+  const loadUsers = useCallback(async () => {
+    const requestId = ++latestRequestRef.current;
+    setLoading(true);
+    setApiError('');
+    try {
+      const params = new URLSearchParams();
+      params.set('page', String(page));
+      params.set('limit', '20');
+      if (searchQuery.trim()) params.set('search', searchQuery.trim());
+      if (roleFilter !== 'All') params.set('role', mapDisplayRoleToBackend(roleFilter));
+      if (departmentFilter !== 'All') params.set('department_id', departmentFilter);
+      if (statusFilter === 'Active') params.set('is_active', 'true');
+      if (statusFilter === 'Inactive') params.set('is_active', 'false');
+
+      const usersRes = await api.get(`/users?${params.toString()}`);
+      if (requestId !== latestRequestRef.current) return;
+
+      const rawUsers = usersRes?.data?.users || [];
+      const pag = usersRes?.data?.pagination || {};
+      setUsers(rawUsers.map(normalizeApiUser));
+      setPagination({
+        total: Number(pag.total ?? rawUsers.length),
+        page: Number(pag.page ?? page),
+        limit: Number(pag.limit ?? 20),
+        totalPages: Number(pag.totalPages ?? 1),
+        hasNextPage: Boolean(pag.hasNextPage),
+        hasPrevPage: Boolean(pag.hasPrevPage),
+      });
+    } catch (err) {
+      if (requestId !== latestRequestRef.current) return;
+      setUsers([]);
+      setApiError(err.message || 'Failed to load users from server.');
+    } finally {
+      if (requestId === latestRequestRef.current) {
+        setLoading(false);
+      }
+    }
+  }, [page, searchQuery, roleFilter, departmentFilter, statusFilter]);
+
+  const loadData = useCallback(async () => {
+    await Promise.all([loadUsers(), loadDepartments(), loadSummaryCounts()]);
+  }, [loadUsers, loadDepartments, loadSummaryCounts]);
+
+  useEffect(() => {
+    loadDepartments();
+    loadSummaryCounts();
+  }, [loadDepartments, loadSummaryCounts]);
+
+  useEffect(() => {
+    loadUsers();
+  }, [loadUsers]);
+
   // =====================================
-  // SUMMARY COUNTS
+  // SUMMARY COUNTS (Global institution-wide counts, independent of search/filter/page)
   // =====================================
+  const formatSummaryCount = (val) => (summaryLoading || summaryError || summaryCounts === null ? '—' : val);
+  const totalUsers = formatSummaryCount(summaryCounts?.total);
+  const studentCount = formatSummaryCount(summaryCounts?.students);
+  const facultyCount = formatSummaryCount(summaryCounts?.staff);
+  const otherCount = formatSummaryCount(summaryCounts?.hodAndAdmin);
 
-  const totalUsers = users.length;
-
-  const studentCount = users.filter(
-    (user) => user.role === 'Student'
-  ).length;
-
-  const facultyCount = users.filter(
-    (user) => user.role === 'Faculty'
-  ).length;
-
-  const otherCount = users.filter(
-    (user) =>
-      user.role === 'HOD' || user.role === 'Management'
-  ).length;
+  const filteredUsers = users;
 
   // =====================================
-  // FILTER USERS
+  // MODAL HANDLERS
   // =====================================
-
-  const filteredUsers = users.filter((user) => {
-    const search = searchQuery.toLowerCase().trim();
-
-    const matchesSearch =
-      user.id.toLowerCase().includes(search) ||
-      user.name.toLowerCase().includes(search) ||
-      user.email.toLowerCase().includes(search) ||
-      user.department.toLowerCase().includes(search);
-
-    const matchesRole =
-      roleFilter === 'All' || user.role === roleFilter;
-
-    const matchesDepartment =
-      departmentFilter === 'All' ||
-      user.department === departmentFilter;
-
-    const matchesStatus =
-      statusFilter === 'All' || user.status === statusFilter;
-
-    return (
-      matchesSearch &&
-      matchesRole &&
-      matchesDepartment &&
-      matchesStatus
-    );
-  });
-
-  // =====================================
-  // OPEN ADD USER MODAL
-  // =====================================
-
   const openAddModal = () => {
-    setFormData(emptyForm);
+    setModalError('');
+    setFormData({
+      ...emptyForm,
+      departmentId: departments[0]?.id ? String(departments[0].id) : '',
+    });
     setSelectedUser(null);
     setModalType('add');
   };
 
-  // =====================================
-  // OPEN EDIT MODAL
-  // =====================================
-
-  const openEditModal = (user) => {
+  const openEditModal = async (user) => {
+    setModalError('');
     setSelectedUser(user);
-
     setFormData({
       name: user.name,
       email: user.email,
-      phone: user.phone,
+      phone: user.rawPhone,
       role: user.role,
-      department: user.department,
+      departmentId: user.departmentId ? String(user.departmentId) : '',
       designation: user.designation,
+      password: '',
+      studentIdentifier: user.id,
     });
-
     setModalType('edit');
+
+    try {
+      const detailRes = await api.get(`/users/${user.numericId}`);
+      if (detailRes?.data?.user) {
+        const fresh = normalizeApiUser(detailRes.data.user);
+        fresh.active_responsibilities = detailRes.data.user.active_responsibilities || null;
+        setSelectedUser(fresh);
+      }
+    } catch {
+      // Keep list data if detail fetch fails
+    }
   };
 
-  // =====================================
-  // OPEN VIEW MODAL
-  // =====================================
-
-  const openViewModal = (user) => {
+  const openViewModal = async (user) => {
+    setModalError('');
     setSelectedUser(user);
     setModalType('view');
+    try {
+      const detailRes = await api.get(`/users/${user.numericId}`);
+      if (detailRes?.data?.user) {
+        const fresh = normalizeApiUser(detailRes.data.user);
+        fresh.active_responsibilities = detailRes.data.user.active_responsibilities || null;
+        setSelectedUser(fresh);
+      }
+    } catch {
+      // Keep list data if detail fetch fails
+    }
   };
-
-  // =====================================
-  // CLOSE MODAL
-  // =====================================
 
   const closeModal = () => {
     setModalType('');
     setSelectedUser(null);
+    setModalError('');
     setFormData(emptyForm);
   };
 
-  // =====================================
-  // HANDLE FORM INPUTS
-  // =====================================
-
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-
     setFormData((previous) => ({
       ...previous,
       [name]: value,
@@ -255,161 +295,131 @@ function UserManagement() {
   // =====================================
   // SAVE USER
   // =====================================
-
-  const handleSaveUser = (e) => {
+  const handleSaveUser = async (e) => {
     e.preventDefault();
+    setModalError('');
 
-    if (
-      !formData.name.trim() ||
-      !formData.email.trim() ||
-      !formData.phone.trim() ||
-      !formData.designation.trim()
-    ) {
-      alert('Please fill in all required fields.');
+    if (!formData.name.trim()) {
+      setModalError('Full name is required.');
       return;
     }
 
-    const emailExists = users.some(
-      (user) =>
-        user.email.toLowerCase() ===
-          formData.email.trim().toLowerCase() &&
-        user.id !== selectedUser?.id
-    );
+    setSaving(true);
+    try {
+      if (modalType === 'add') {
+        if (mapDisplayRoleToBackend(formData.role) !== 'Student') {
+          setModalError('Public registration only provisions Student accounts. Staff/HOD/Admin accounts are provisioned directly.');
+          setSaving(false);
+          return;
+        }
+        await api.post('/auth/register', {
+          full_name: formData.name.trim(),
+          email: formData.email.trim(),
+          password: formData.password || 'Student@1234',
+          student_identifier: formData.studentIdentifier.trim() || `STU${Date.now().toString().slice(-6)}`,
+          department_id: Number(formData.departmentId),
+          phone: formData.phone.trim() || undefined,
+        });
+        alert('Student account registered successfully!');
+      } else if (selectedUser) {
+        const nextDeptId = formData.departmentId ? Number(formData.departmentId) : null;
+        const prevDeptId = selectedUser.departmentId ? Number(selectedUser.departmentId) : null;
 
-    if (emailExists) {
-      alert('A user with this email already exists.');
-      return;
+        // If Staff member's department changed, use dedicated Staff Department Assignment endpoint
+        if (selectedUser.backendRole === 'Staff' && nextDeptId !== prevDeptId) {
+          if (!nextDeptId) {
+            setModalError('Please select an active department to assign this Staff member.');
+            setSaving(false);
+            return;
+          }
+          await api.patch(`/users/${selectedUser.numericId}/department`, {
+            department_id: nextDeptId,
+          });
+        }
+
+        // Update permitted profile fields if changed
+        const profilePayload = {};
+        if (formData.name.trim() !== selectedUser.name) {
+          profilePayload.full_name = formData.name.trim();
+        }
+        if ((formData.phone || '').trim() !== (selectedUser.rawPhone || '').trim()) {
+          profilePayload.phone = formData.phone.trim() || null;
+        }
+        if (selectedUser.backendRole !== 'Staff' && selectedUser.backendRole !== 'Administrator' && nextDeptId !== prevDeptId) {
+          profilePayload.department_id = nextDeptId;
+        }
+
+        if (Object.keys(profilePayload).length > 0) {
+          await api.patch(`/users/${selectedUser.numericId}`, profilePayload);
+        }
+
+        alert('User details updated successfully!');
+      }
+
+      await loadData();
+      closeModal();
+    } catch (err) {
+      setModalError(err.message || 'Failed to save user changes.');
+    } finally {
+      setSaving(false);
     }
-
-    if (modalType === 'add') {
-      const prefix = {
-        Student: 'STU',
-        Faculty: 'FAC',
-        HOD: 'HOD',
-        Management: 'MGT',
-      };
-
-      const newId = `${prefix[formData.role]}${String(
-        users.filter((user) => user.role === formData.role).length + 1
-      ).padStart(3, '0')}`;
-
-      const newUser = {
-        ...formData,
-        id: newId,
-        joined: new Date().toLocaleDateString('en-GB', {
-          day: '2-digit',
-          month: 'short',
-          year: 'numeric',
-        }),
-        status: 'Active',
-      };
-
-      setUsers((previous) => [...previous, newUser]);
-
-      alert('User added successfully!');
-    } else {
-      setUsers((previous) =>
-        previous.map((user) =>
-          user.id === selectedUser.id
-            ? { ...user, ...formData }
-            : user
-        )
-      );
-
-      alert('User details updated successfully!');
-    }
-
-    closeModal();
   };
 
   // =====================================
   // TOGGLE USER STATUS
   // =====================================
-
-  const toggleUserStatus = (userId) => {
-    const user = users.find((item) => item.id === userId);
-
-    if (!user) return;
-
-    const newStatus =
-      user.status === 'Active' ? 'Inactive' : 'Active';
-
-    setUsers((previous) =>
-      previous.map((item) =>
-        item.id === userId
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
-
-    if (selectedUser?.id === userId) {
-      setSelectedUser((previous) => ({
-        ...previous,
-        status: newStatus,
-      }));
+  const toggleUserStatus = async (user) => {
+    try {
+      await api.patch(`/users/${user.numericId}/status`, {
+        is_active: !user.isActive,
+      });
+      await loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to update user account status.');
     }
   };
 
   // =====================================
   // RESET FILTERS
   // =====================================
-
   const resetFilters = () => {
     setSearchQuery('');
     setRoleFilter('All');
     setDepartmentFilter('All');
     setStatusFilter('All');
+    setPage(1);
   };
-
-  // =====================================
-  // ROLE CLASS
-  // =====================================
 
   const getRoleClass = (role) => {
     switch (role) {
       case 'Student':
-        return 'um-role-student';
-
+        return 'um-role um-role-student';
       case 'Faculty':
-        return 'um-role-faculty';
-
+        return 'um-role um-role-faculty';
       case 'HOD':
-        return 'um-role-hod';
-
+        return 'um-role um-role-hod';
+      case 'Admin':
       case 'Management':
-        return 'um-role-management';
-
+        return 'um-role um-role-management';
       default:
-        return '';
+        return 'um-role';
     }
   };
 
-  // =====================================
-  // STATUS CLASS
-  // =====================================
-
-  const getStatusClass = (status) =>
-    status === 'Active'
-      ? 'um-status-active'
-      : 'um-status-inactive';
-
-  // =====================================
-  // JSX
-  // =====================================
+  const getStatusClass = (status) => {
+    return status === 'Active'
+      ? 'um-status um-status-active'
+      : 'um-status um-status-inactive';
+  };
 
   return (
     <div className="um-page">
-
-      {/* PAGE HEADER */}
-
-      <section className="um-page-header">
-
+      {/* HEADER */}
+      <div className="um-header">
         <div>
           <h1>User Management</h1>
-
           <p>
-            Manage registered students, faculty, HODs and management
-            accounts.
+            Manage student, faculty, HOD and administrator accounts across the institution.
           </p>
         </div>
 
@@ -419,122 +429,128 @@ function UserManagement() {
           onClick={openAddModal}
         >
           <UserPlus size={17} />
-          Add User
+          Add New User
         </button>
+      </div>
 
-      </section>
+      {apiError && (
+        <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <span>{apiError}</span>
+          <button
+            type="button"
+            className="um-reset-btn"
+            onClick={loadUsers}
+          >
+            Retry
+          </button>
+        </div>
+      )}
 
       {/* SUMMARY CARDS */}
-
       <section className="um-summary-grid">
-
         <div className="um-summary-card">
           <div className="um-summary-icon purple">
             <Users size={21} />
           </div>
-
           <p>Total Users</p>
           <h2>{totalUsers}</h2>
-          <span>All registered accounts</span>
+          <span>Registered campus accounts</span>
         </div>
 
         <div className="um-summary-card">
           <div className="um-summary-icon blue">
             <GraduationCap size={21} />
           </div>
-
           <p>Students</p>
           <h2>{studentCount}</h2>
-          <span>Registered students</span>
+          <span>Active student profiles</span>
         </div>
 
         <div className="um-summary-card">
           <div className="um-summary-icon green">
             <UserRound size={21} />
           </div>
-
           <p>Faculty</p>
           <h2>{facultyCount}</h2>
-          <span>Registered faculty members</span>
+          <span>Department staff members</span>
         </div>
 
         <div className="um-summary-card">
           <div className="um-summary-icon orange">
             <ShieldCheck size={21} />
           </div>
-
-          <p>HODs & Management</p>
+          <p>HOD & Admin</p>
           <h2>{otherCount}</h2>
-          <span>Administrative accounts</span>
+          <span>Department heads and admins</span>
         </div>
-
       </section>
 
       {/* USERS TABLE */}
-
       <section className="um-list-section">
-
         <div className="um-list-header">
-
           <div>
             <h2>Registered Users</h2>
-
             <p>
               View and manage all accounts in Campus Resolve Ledger.
             </p>
           </div>
 
           <span className="um-record-count">
-            {filteredUsers.length} Records
+            {pagination.total} Records (Page {pagination.page} of {pagination.totalPages})
           </span>
-
         </div>
 
         {/* FILTERS */}
-
         <div className="um-filter-section">
-
           <div className="um-search">
-
             <Search size={18} />
-
             <input
               type="text"
               placeholder="Search name, ID, email or department..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
             />
-
           </div>
 
           <select
             value={roleFilter}
-            onChange={(e) => setRoleFilter(e.target.value)}
+            onChange={(e) => {
+              setRoleFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="All">All Roles</option>
             <option value="Student">Student</option>
             <option value="Faculty">Faculty</option>
             <option value="HOD">HOD</option>
-            <option value="Management">Management</option>
+            <option value="Admin">Admin</option>
           </select>
 
           <select
             value={departmentFilter}
-            onChange={(e) => setDepartmentFilter(e.target.value)}
+            onChange={(e) => {
+              setDepartmentFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="All">All Departments</option>
-            <option value="CSE">CSE</option>
-            <option value="ISE">ISE</option>
-            <option value="ECE">ECE</option>
-            <option value="EEE">EEE</option>
-            <option value="ME">ME</option>
-            <option value="CIVIL">CIVIL</option>
-            <option value="Administration">Administration</option>
+            <option value="unassigned">Unassigned Department</option>
+            {departments.map((dept) => (
+              <option key={dept.id} value={String(dept.id)}>
+                {dept.department_name}
+              </option>
+            ))}
           </select>
 
           <select
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setPage(1);
+            }}
           >
             <option value="All">All Statuses</option>
             <option value="Active">Active</option>
@@ -549,15 +565,11 @@ function UserManagement() {
             <Filter size={14} />
             Reset
           </button>
-
         </div>
 
         {/* TABLE */}
-
         <div className="um-table-wrapper">
-
           <table className="um-table">
-
             <thead>
               <tr>
                 <th>User ID</th>
@@ -570,13 +582,15 @@ function UserManagement() {
             </thead>
 
             <tbody>
-
-              {filteredUsers.length > 0 ? (
-
+              {loading ? (
+                <tr>
+                  <td colSpan="6" className="um-empty">
+                    Loading users from server...
+                  </td>
+                </tr>
+              ) : filteredUsers.length > 0 ? (
                 filteredUsers.map((user) => (
-
-                  <tr key={user.id}>
-
+                  <tr key={user.numericId}>
                     <td className="um-user-id">
                       {user.id}
                     </td>
@@ -585,7 +599,6 @@ function UserManagement() {
                       <strong className="um-user-name">
                         {user.name}
                       </strong>
-
                       <span className="um-user-email">
                         {user.email}
                       </span>
@@ -610,9 +623,7 @@ function UserManagement() {
                     </td>
 
                     <td>
-
                       <div className="um-action-buttons">
-
                         <button
                           type="button"
                           className="um-view-btn"
@@ -643,60 +654,65 @@ function UserManagement() {
                               ? 'Deactivate user'
                               : 'Activate user'
                           }
-                          onClick={() => toggleUserStatus(user.id)}
+                          onClick={() => toggleUserStatus(user)}
                         >
                           <Power size={15} />
                         </button>
-
                       </div>
-
                     </td>
-
                   </tr>
-
                 ))
-
               ) : (
-
                 <tr>
                   <td colSpan="6" className="um-empty">
                     No users found matching your search.
                   </td>
                 </tr>
-
               )}
-
             </tbody>
-
           </table>
-
         </div>
 
+        {/* PAGINATION */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '12px' }}>
+          <span className="um-record-count">
+            Showing {filteredUsers.length} of {pagination.total} users · Page {pagination.page} of {pagination.totalPages}
+          </span>
+          <div style={{ display: 'flex', gap: '8px' }}>
+            <button
+              type="button"
+              className="um-reset-btn"
+              disabled={!pagination.hasPrevPage || loading}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="um-reset-btn"
+              disabled={!pagination.hasNextPage || loading}
+              onClick={() => setPage((p) => p + 1)}
+            >
+              Next
+            </button>
+          </div>
+        </div>
       </section>
 
-      {/* =====================================
-          ADD / EDIT / VIEW USER MODAL
-      ===================================== */}
-
+      {/* ADD / EDIT / VIEW USER MODAL */}
       {modalType && (
-
         <div
           className="um-modal-overlay"
           onClick={closeModal}
         >
-
           <div
             className="um-modal"
             onClick={(e) => e.stopPropagation()}
           >
-
             {/* MODAL HEADER */}
-
             <div className="um-modal-header">
-
               <div>
                 <span>USER MANAGEMENT</span>
-
                 <h2>
                   {modalType === 'add'
                     ? 'Add New User'
@@ -714,31 +730,22 @@ function UserManagement() {
               >
                 <X size={21} />
               </button>
-
             </div>
 
             {/* VIEW USER */}
-
             {modalType === 'view' && selectedUser && (
-
               <div className="um-modal-body">
-
                 <div className="um-user-profile">
-
                   <div className="um-user-avatar">
                     {selectedUser.name.charAt(0).toUpperCase()}
                   </div>
-
                   <h3>{selectedUser.name}</h3>
-
                   <span className={getRoleClass(selectedUser.role)}>
                     {selectedUser.role}
                   </span>
-
                 </div>
 
                 <div className="um-detail-grid">
-
                   <div>
                     <UserRound size={17} />
                     <div>
@@ -786,35 +793,43 @@ function UserManagement() {
                       <strong>{selectedUser.joined}</strong>
                     </div>
                   </div>
-
                 </div>
+
+                {selectedUser.active_responsibilities && (
+                  <div className="um-form-note" style={{ marginTop: '14px' }}>
+                    <BriefcaseBusiness size={16} />
+                    <span>
+                      Active Responsibilities: {selectedUser.active_responsibilities.active_assignments} assignment(s),{' '}
+                      {selectedUser.active_responsibilities.pending_commitments} active commitment(s),{' '}
+                      {selectedUser.active_responsibilities.pending_extensions} pending extension(s).
+                    </span>
+                  </div>
+                )}
 
                 <div className="um-account-status">
                   <span>Account Status</span>
-
                   <span className={getStatusClass(selectedUser.status)}>
                     {selectedUser.status}
                   </span>
                 </div>
-
               </div>
-
             )}
 
             {/* ADD / EDIT FORM */}
-
             {(modalType === 'add' || modalType === 'edit') && (
-
               <form
                 className="um-modal-body"
                 onSubmit={handleSaveUser}
               >
+                {modalError && (
+                  <div style={{ marginBottom: '14px', padding: '10px 14px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px' }}>
+                    {modalError}
+                  </div>
+                )}
 
                 <div className="um-form-grid">
-
                   <div className="um-form-group">
                     <label>Full Name *</label>
-
                     <input
                       type="text"
                       name="name"
@@ -827,96 +842,92 @@ function UserManagement() {
 
                   <div className="um-form-group">
                     <label>Email Address *</label>
-
                     <input
                       type="email"
                       name="email"
                       placeholder="Enter email address"
                       value={formData.email}
                       onChange={handleInputChange}
+                      disabled={modalType === 'edit'}
                       required
                     />
                   </div>
 
                   <div className="um-form-group">
-                    <label>Phone Number *</label>
-
+                    <label>Phone Number</label>
                     <input
                       type="tel"
                       name="phone"
                       placeholder="Enter phone number"
                       value={formData.phone}
                       onChange={handleInputChange}
-                      required
                     />
                   </div>
 
                   <div className="um-form-group">
                     <label>User Role *</label>
-
                     <select
                       name="role"
                       value={formData.role}
                       onChange={handleInputChange}
+                      disabled={modalType === 'edit'}
                     >
                       <option value="Student">Student</option>
                       <option value="Faculty">Faculty</option>
                       <option value="HOD">HOD</option>
-                      <option value="Management">Management</option>
+                      <option value="Admin">Admin</option>
                     </select>
                   </div>
 
                   <div className="um-form-group">
-                    <label>Department *</label>
-
+                    <label>Department</label>
                     <select
-                      name="department"
-                      value={formData.department}
+                      name="departmentId"
+                      value={formData.departmentId}
                       onChange={handleInputChange}
+                      disabled={modalType === 'edit' && selectedUser?.backendRole === 'Administrator'}
                     >
-                      <option value="CSE">CSE</option>
-                      <option value="ISE">ISE</option>
-                      <option value="ECE">ECE</option>
-                      <option value="EEE">EEE</option>
-                      <option value="ME">ME</option>
-                      <option value="CIVIL">CIVIL</option>
-                      <option value="Administration">
-                        Administration
-                      </option>
+                      <option value="">Unassigned Department</option>
+                      {departments
+                        .filter((d) => d.is_active)
+                        .map((dept) => (
+                          <option key={dept.id} value={String(dept.id)}>
+                            {dept.department_name}
+                          </option>
+                        ))}
                     </select>
                   </div>
 
                   <div className="um-form-group">
-                    <label>Designation *</label>
-
+                    <label>Designation</label>
                     <input
                       type="text"
                       name="designation"
-                      placeholder="Enter designation"
+                      placeholder="Role designation"
                       value={formData.designation}
                       onChange={handleInputChange}
-                      required
+                      disabled={modalType === 'edit'}
                     />
                   </div>
-
                 </div>
 
                 <div className="um-form-note">
                   <ShieldCheck size={16} />
-
                   <span>
                     {modalType === 'add'
-                      ? 'The new account will be created with Active status.'
-                      : 'Changes will be applied to this user account.'}
+                      ? 'The new Student account will be created with Active status.'
+                      : selectedUser?.backendRole === 'Staff'
+                        ? 'Staff department assignments are validated against active complaints, commitments, and extensions.'
+                        : 'Permitted profile changes will be audited and applied to this account.'}
                   </span>
                 </div>
 
                 <div className="um-modal-footer">
-
                   <button
                     type="button"
                     className="um-cancel-btn"
                     onClick={closeModal}
+                    disabled={saving}
                   >
                     Cancel
                   </button>
@@ -924,26 +935,22 @@ function UserManagement() {
                   <button
                     type="submit"
                     className="um-save-btn"
+                    disabled={saving}
                   >
                     <Check size={16} />
-
-                    {modalType === 'add'
-                      ? 'Add User'
-                      : 'Save Changes'}
+                    {saving
+                      ? 'Saving...'
+                      : modalType === 'add'
+                        ? 'Add User'
+                        : 'Save Changes'}
                   </button>
-
                 </div>
-
               </form>
-
             )}
 
             {/* VIEW MODAL FOOTER */}
-
             {modalType === 'view' && selectedUser && (
-
               <div className="um-modal-footer">
-
                 <button
                   type="button"
                   className="um-cancel-btn"
@@ -960,17 +967,11 @@ function UserManagement() {
                   <Pencil size={15} />
                   Edit User
                 </button>
-
               </div>
-
             )}
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 }

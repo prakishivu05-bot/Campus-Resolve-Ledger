@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useComplaints } from '../context/useComplaints';
 
 import {
   Bell,
@@ -18,89 +19,26 @@ import {
 
 import './Notifications.css';
 
-function FacultyNotifications() {
-  const [activeFilter, setActiveFilter] = useState('All');
+function FacultyNotifications({ onViewComplaint }) {
+  const {
+    notifications: contextNotifications = [],
+    unreadNotificationCount = 0,
+    loadingNotifications = false,
+    fetchNotifications,
+    markNotificationAsRead,
+    markAllNotificationsAsRead,
+  } = useComplaints();
 
-  // SAMPLE FACULTY NOTIFICATIONS
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      type: 'assignment',
-      title: 'New Issue Assigned',
-      message:
-        'A computer laboratory system inspection issue has been assigned to you. Please review the details and begin the required work.',
-      issueId: 'CLR-0024',
-      date: '10 Nov 2026',
-      time: '10:30 AM',
-      read: false,
-    },
-    {
-      id: 2,
-      type: 'reminder',
-      title: 'Deadline Reminder',
-      message:
-        'The deadline for resolving the projector connectivity problem is approaching. Please update the progress.',
-      issueId: 'CLR-0022',
-      date: '10 Nov 2026',
-      time: '09:15 AM',
-      read: false,
-    },
-    {
-      id: 3,
-      type: 'progress',
-      title: 'Issue Status Updated',
-      message:
-        'The laboratory equipment maintenance issue you reported is now being reviewed by the Admin.',
-      issueId: 'CLR-0021',
-      date: '09 Nov 2026',
-      time: '03:00 PM',
-      read: false,
-    },
-    {
-      id: 4,
-      type: 'success',
-      title: 'Resolution Verified',
-      message:
-        'Admin has verified the resolution evidence submitted for an assigned campus issue.',
-      issueId: 'CLR-0019',
-      date: '08 Nov 2026',
-      time: '11:45 AM',
-      read: true,
-    },
-    {
-      id: 5,
-      type: 'warning',
-      title: 'Additional Information Required',
-      message:
-        'Admin has requested additional information regarding one of your reported issues.',
-      issueId: 'CLR-0018',
-      date: '07 Nov 2026',
-      time: '02:20 PM',
-      read: true,
-    },
-    {
-      id: 6,
-      type: 'submission',
-      title: 'Resolution Submitted',
-      message:
-        'Your completed work and resolution evidence have been submitted for Admin verification.',
-      issueId: 'CLR-0017',
-      date: '06 Nov 2026',
-      time: '12:30 PM',
-      read: true,
-    },
-    {
-      id: 7,
-      type: 'assignment',
-      title: 'Issue Reassigned',
-      message:
-        'A classroom maintenance issue has been assigned to your department for necessary action.',
-      issueId: 'CLR-0016',
-      date: '05 Nov 2026',
-      time: '04:10 PM',
-      read: true,
-    },
-  ]);
+  const [activeFilter, setActiveFilter] = useState('All');
+  const [dismissedIds, setDismissedIds] = useState(new Set());
+
+  useEffect(() => {
+    if (typeof fetchNotifications === 'function') {
+      fetchNotifications().catch(() => {});
+    }
+  }, [fetchNotifications]);
+
+  const notifications = contextNotifications.filter((n) => !dismissedIds.has(n.id));
 
   // FILTER NOTIFICATIONS
   const filteredNotifications = notifications.filter((notification) => {
@@ -117,41 +55,35 @@ function FacultyNotifications() {
 
   // NOTIFICATION COUNTS
   const totalCount = notifications.length;
-
-  const unreadCount = notifications.filter(
-    (notification) => !notification.read
-  ).length;
-
-  const readCount = notifications.filter(
-    (notification) => notification.read
-  ).length;
+  const unreadCount = unreadNotificationCount;
+  const readCount = Math.max(0, totalCount - unreadCount);
 
   // MARK INDIVIDUAL NOTIFICATION AS READ
-  const handleMarkAsRead = (id) => {
-    setNotifications((previous) =>
-      previous.map((notification) =>
-        notification.id === id
-          ? { ...notification, read: true }
-          : notification
-      )
-    );
+  const handleMarkAsRead = async (id) => {
+    try {
+      await markNotificationAsRead(id);
+    } catch (err) {
+      console.warn('Failed to mark notification as read:', err);
+    }
   };
 
   // MARK ALL NOTIFICATIONS AS READ
-  const handleMarkAllAsRead = () => {
-    setNotifications((previous) =>
-      previous.map((notification) => ({
-        ...notification,
-        read: true,
-      }))
-    );
+  const handleMarkAllAsRead = async () => {
+    try {
+      await markAllNotificationsAsRead();
+    } catch (err) {
+      console.warn('Failed to mark all notifications as read:', err);
+    }
   };
 
   // DELETE NOTIFICATION
-  const handleDelete = (id) => {
-    setNotifications((previous) =>
-      previous.filter((notification) => notification.id !== id)
-    );
+  const handleDelete = async (id) => {
+    try {
+      await markNotificationAsRead(id);
+    } catch {
+      // ignore
+    }
+    setDismissedIds((prev) => new Set([...prev, id]));
   };
 
   // NOTIFICATION ICON
@@ -328,9 +260,20 @@ function FacultyNotifications() {
 
                 <div className="notification-card-footer">
 
-                  <span className="notification-complaint-id">
-                    {notification.issueId}
-                  </span>
+                  {(notification.issueId || notification.complaintId) && (
+                    <span
+                      className="notification-complaint-id"
+                      style={onViewComplaint ? { cursor: 'pointer', textDecoration: 'underline' } : {}}
+                      onClick={() => {
+                        if (typeof onViewComplaint === 'function') {
+                          handleMarkAsRead(notification.id);
+                          onViewComplaint(notification.complaint_code || notification.issueId || notification.complaintId || notification.complaint_id);
+                        }
+                      }}
+                    >
+                      {notification.issueId || notification.complaintId}
+                    </span>
+                  )}
 
                   <span className="notification-time">
                     {notification.time}
@@ -355,7 +298,7 @@ function FacultyNotifications() {
                       onClick={() => handleDelete(notification.id)}
                     >
                       <Trash2 size={15} />
-                      Delete
+                      Dismiss
                     </button>
 
                   </div>
@@ -367,6 +310,20 @@ function FacultyNotifications() {
             </div>
 
           ))
+
+        ) : loadingNotifications ? (
+
+          <div className="notification-empty">
+
+            <div className="notification-empty-icon">
+              <Clock size={35} />
+            </div>
+
+            <h3>Loading Notifications...</h3>
+
+            <p>Fetching your latest notifications from Campus Resolve Ledger.</p>
+
+          </div>
 
         ) : (
 

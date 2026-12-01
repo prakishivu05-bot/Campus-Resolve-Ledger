@@ -2,6 +2,8 @@ import { createContext } from 'react';
 
 export const ComplaintContext = createContext(null);
 
+export { useComplaints } from './useComplaints.js';
+
 export const initialComplaints = [
     {
       id: 'CLR-0046',

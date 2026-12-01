@@ -1,5 +1,4 @@
-import { useState } from 'react';
-
+import { useState, useEffect, useCallback } from 'react';
 import {
   ClipboardList,
   Search,
@@ -16,300 +15,204 @@ import {
   Filter,
   History,
 } from 'lucide-react';
-
+import api from '../utils/api';
+import { useAuth } from '../context/useAuth';
+import {
+  ADMIN_STATUS_LABELS as STATUS_LABELS,
+  mapAdminComplaintRow,
+} from '../utils/secondary-tabs-helpers.js';
 import '../AllComplaints.css';
 
 function AllComplaints({ globalSearchQuery = '' }) {
-  // =====================================
-  // SAMPLE COMPLAINT DATA
-  // =====================================
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'Administrator';
 
-  const [complaints] = useState([
-    {
-      id: 'CLR-0041',
-      title: 'Computer Lab Systems Not Working',
-      student: 'Rahul Sharma',
-      usn: '1RN23CS045',
-      department: 'CSE',
-      category: 'IT Infrastructure',
-      priority: 'High',
-      date: '13 Nov 2026',
-      location: 'Computer Lab 2',
-      description:
-        'Several computers in Computer Lab 2 are not starting properly. Students are unable to complete their practical assignments.',
-      status: 'Pending Verification',
-      history: [
-        { label: 'Complaint Submitted', date: '13 Nov 2026', completed: true },
-        { label: 'Admin Verification', date: 'Awaiting review', completed: false },
-        { label: 'Assigned to Faculty', date: 'Not started', completed: false },
-        { label: 'Resolution', date: 'Not started', completed: false },
-      ],
-    },
-    {
-      id: 'CLR-0042',
-      title: 'Projector Not Functioning',
-      student: 'Priya Kumar',
-      usn: '1RN23EC032',
-      department: 'ECE',
-      category: 'Classroom Facilities',
-      priority: 'Medium',
-      date: '12 Nov 2026',
-      location: 'ECE Classroom 204',
-      description:
-        'The projector in classroom 204 is not displaying any output. Faculty members are facing difficulties conducting presentations.',
-      status: 'In Progress',
-      history: [
-        { label: 'Complaint Submitted', date: '12 Nov 2026', completed: true },
-        { label: 'Admin Verification', date: '12 Nov 2026', completed: true },
-        { label: 'Assigned to Faculty', date: '13 Nov 2026', completed: true },
-        { label: 'Resolution', date: 'In progress', completed: false },
-      ],
-    },
-    {
-      id: 'CLR-0043',
-      title: 'Internet Connectivity Issue',
-      student: 'Arjun Rao',
-      usn: '1RN23IS018',
-      department: 'ISE',
-      category: 'IT Infrastructure',
-      priority: 'High',
-      date: '12 Nov 2026',
-      location: 'ISE Department',
-      description:
-        'Students are experiencing frequent internet disconnections in the department. This is affecting online learning activities.',
-      status: 'Pending Verification',
-      history: [
-        { label: 'Complaint Submitted', date: '12 Nov 2026', completed: true },
-        { label: 'Admin Verification', date: 'Awaiting review', completed: false },
-        { label: 'Assigned to Faculty', date: 'Not started', completed: false },
-        { label: 'Resolution', date: 'Not started', completed: false },
-      ],
-    },
-    {
-      id: 'CLR-0044',
-      title: 'Classroom Fan Not Working',
-      student: 'Sneha Patel',
-      usn: '1RN23EE027',
-      department: 'EEE',
-      category: 'Electrical Maintenance',
-      priority: 'Low',
-      date: '11 Nov 2026',
-      location: 'EEE Classroom 105',
-      description:
-        'One of the ceiling fans in the classroom is not functioning. Students are experiencing discomfort during lectures.',
-      status: 'Resolved',
-      history: [
-        { label: 'Complaint Submitted', date: '11 Nov 2026', completed: true },
-        { label: 'Admin Verification', date: '11 Nov 2026', completed: true },
-        { label: 'Assigned to Faculty', date: '12 Nov 2026', completed: true },
-        { label: 'Resolution', date: '13 Nov 2026', completed: true },
-      ],
-    },
-    {
-      id: 'CLR-0045',
-      title: 'Laboratory Equipment Issue',
-      student: 'Kiran Kumar',
-      usn: '1RN23ME015',
-      department: 'ME',
-      category: 'Laboratory Equipment',
-      priority: 'Medium',
-      date: '10 Nov 2026',
-      location: 'Mechanical Workshop',
-      description:
-        'A laboratory machine is not operating correctly. Students are unable to perform scheduled practical experiments.',
-      status: 'Verified',
-      history: [
-        { label: 'Complaint Submitted', date: '10 Nov 2026', completed: true },
-        { label: 'Admin Verification', date: '11 Nov 2026', completed: true },
-        { label: 'Assigned to Faculty', date: 'Awaiting assignment', completed: false },
-        { label: 'Resolution', date: 'Not started', completed: false },
-      ],
-    },
-    {
-      id: 'CLR-0046',
-      title: 'Water Leakage in Laboratory',
-      student: 'Meghana Rao',
-      usn: '1RN23CV022',
-      department: 'CIVIL',
-      category: 'Infrastructure',
-      priority: 'High',
-      date: '09 Nov 2026',
-      location: 'Civil Engineering Laboratory',
-      description:
-        'Water is leaking from the ceiling of the laboratory. This may damage equipment and create safety concerns.',
-      status: 'Rejected',
-      history: [
-        { label: 'Complaint Submitted', date: '09 Nov 2026', completed: true },
-        { label: 'Admin Verification', date: '10 Nov 2026', completed: true },
-        { label: 'Complaint Rejected', date: '10 Nov 2026', completed: true },
-      ],
-    },
-  ]);
-
-  // =====================================
-  // STATES
-  // =====================================
+  const [complaints, setComplaints] = useState([]);
+  const [departments, setDepartments] = useState([]);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
 
   const [searchQuery, setSearchQuery] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [selectedComplaint, setSelectedComplaint] = useState(null);
+  const [page, setPage] = useState(1);
 
-  // Prefer the Admin Dashboard search when it has a query; otherwise use
-  // the search field on this page. This avoids synchronizing state in an effect.
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [selectedComplaint, setSelectedComplaint] = useState(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+
   const activeSearchQuery = globalSearchQuery || searchQuery;
 
-  // =====================================
-  // FILTER COMPLAINTS
-  // =====================================
+  // Load departments for filter dropdown
+  useEffect(() => {
+    if (!isAdmin) return;
+    let active = true;
+    api.get('/departments')
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data) ? res.data : res?.data?.departments || [];
+        setDepartments(list);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAdmin]);
 
-  const filteredComplaints = complaints.filter((complaint) => {
-    const search = activeSearchQuery.toLowerCase().trim();
+  const fetchComplaints = useCallback(async () => {
+    if (!isAdmin) {
+      setLoading(false);
+      setComplaints([]);
+      setError('Access denied. Administrator authorization is required to view all complaints.');
+      return;
+    }
 
-    const searchableFields = [
-      complaint.id,
-      complaint.title,
-      complaint.student,
-      complaint.usn,
-      complaint.department,
-      complaint.category,
-      complaint.priority,
-      complaint.status,
-      complaint.location,
-      complaint.description,
-      complaint.date,
-    ];
-    const matchesSearch = searchableFields.some((field) =>
-      String(field ?? '').toLowerCase().includes(search)
-    );
+    setLoading(true);
+    setError(null);
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: '10',
+      });
+      if (activeSearchQuery.trim()) params.set('search', activeSearchQuery.trim());
+      if (departmentFilter !== 'All') params.set('department_id', departmentFilter);
+      if (statusFilter !== 'All') params.set('status', statusFilter);
 
-    const matchesDepartment =
-      departmentFilter === 'All' ||
-      complaint.department === departmentFilter;
+      const res = await api.get(`/complaints?${params.toString()}`);
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      setComplaints(rows.map(mapAdminComplaintRow).filter(Boolean));
+      if (res?.pagination) {
+        setPagination(res.pagination);
+      } else {
+        setPagination({
+          total: rows.length,
+          page,
+          limit: 10,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: page > 1,
+        });
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to load complaints from backend.');
+      setComplaints([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [isAdmin, page, activeSearchQuery, departmentFilter, statusFilter]);
 
-    const matchesPriority =
-      priorityFilter === 'All' ||
-      complaint.priority === priorityFilter;
+  useEffect(() => {
+    fetchComplaints();
+  }, [fetchComplaints]);
 
-    const matchesStatus =
-      statusFilter === 'All' ||
-      complaint.status === statusFilter;
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [activeSearchQuery, departmentFilter, statusFilter]);
 
-    return (
-      matchesSearch &&
-      matchesDepartment &&
-      matchesPriority &&
-      matchesStatus
-    );
+  const handleViewDetails = async (complaint) => {
+    setSelectedComplaint(complaint);
+    if (!complaint?.numericId) return;
+    setDetailLoading(true);
+    try {
+      const res = await api.get(`/complaints/${complaint.numericId}`);
+      const full = res?.data?.complaint;
+      if (full) {
+        setSelectedComplaint(mapAdminComplaintRow(full));
+      }
+    } catch {
+      // Keep summary data visible if detail fetch fails
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const filteredComplaints = complaints.filter((c) => {
+    if (priorityFilter === 'All') return true;
+    return c.priority === priorityFilter;
   });
 
-  // =====================================
-  // SUMMARY COUNTS
-  // =====================================
-
-  const totalCount = complaints.length;
-
-  const pendingCount = complaints.filter(
-    (c) => c.status === 'Pending Verification'
+  const totalCount = pagination.total || complaints.length;
+  const pendingCount = complaints.filter((c) =>
+    ['submitted', 'under_review'].includes(c.rawStatus)
+  ).length;
+  const progressCount = complaints.filter((c) =>
+    ['assigned', 'in_progress', 'awaiting_verification', 'reopened'].includes(c.rawStatus)
+  ).length;
+  const resolvedCount = complaints.filter((c) =>
+    ['resolved', 'closed'].includes(c.rawStatus)
   ).length;
 
-  const progressCount = complaints.filter(
-    (c) => c.status === 'In Progress'
-  ).length;
-
-  const resolvedCount = complaints.filter(
-    (c) => c.status === 'Resolved'
-  ).length;
-
-  // =====================================
-  // STATUS CLASS
-  // =====================================
-
-  const getStatusClass = (status) => {
-    switch (status) {
-      case 'Pending Verification':
+  const getStatusClass = (rawStatus) => {
+    switch (rawStatus) {
+      case 'submitted':
+      case 'under_review':
         return 'ac-status-pending';
-
-      case 'Verified':
+      case 'assigned':
+      case 'awaiting_verification':
         return 'ac-status-verified';
-
-      case 'In Progress':
+      case 'in_progress':
+      case 'reopened':
         return 'ac-status-progress';
-
-      case 'Resolved':
+      case 'resolved':
+      case 'closed':
         return 'ac-status-resolved';
-
-      case 'Rejected':
+      case 'rejected':
         return 'ac-status-rejected';
-
       default:
         return '';
     }
   };
-
-  // =====================================
-  // PRIORITY CLASS
-  // =====================================
 
   const getPriorityClass = (priority) => {
     switch (priority) {
       case 'High':
         return 'ac-priority-high';
-
       case 'Medium':
         return 'ac-priority-medium';
-
       case 'Low':
         return 'ac-priority-low';
-
       default:
         return '';
     }
   };
-
-  // =====================================
-  // RESET FILTERS
-  // =====================================
 
   const resetFilters = () => {
     setSearchQuery('');
     setDepartmentFilter('All');
     setPriorityFilter('All');
     setStatusFilter('All');
+    setPage(1);
   };
-
-  // =====================================
-  // JSX
-  // =====================================
 
   return (
     <div className="ac-page">
-
       {/* PAGE HEADER */}
-
       <section className="ac-page-header">
-
         <div>
           <h1>All Complaints</h1>
-
           <p>
             View and monitor all complaints submitted across
             different departments.
           </p>
         </div>
-
       </section>
 
       {/* SUMMARY CARDS */}
-
       <section className="ac-summary-grid">
-
         <div className="ac-summary-card">
           <div className="ac-summary-icon purple">
             <ClipboardList size={21} />
           </div>
-
           <p>Total Complaints</p>
           <h2>{totalCount}</h2>
           <span>Across all departments</span>
@@ -319,89 +222,69 @@ function AllComplaints({ globalSearchQuery = '' }) {
           <div className="ac-summary-icon orange">
             <Clock size={21} />
           </div>
-
-          <p>Pending Verification</p>
+          <p>Pending Review</p>
           <h2>{pendingCount}</h2>
-          <span>Awaiting admin review</span>
+          <span>On current page</span>
         </div>
 
         <div className="ac-summary-card">
           <div className="ac-summary-icon blue">
             <AlertCircle size={21} />
           </div>
-
           <p>In Progress</p>
           <h2>{progressCount}</h2>
-          <span>Currently being resolved</span>
+          <span>On current page</span>
         </div>
 
         <div className="ac-summary-card">
           <div className="ac-summary-icon green">
             <CheckCircle2 size={21} />
           </div>
-
-          <p>Resolved</p>
+          <p>Resolved / Closed</p>
           <h2>{resolvedCount}</h2>
-          <span>Successfully completed</span>
+          <span>On current page</span>
         </div>
-
       </section>
 
       {/* COMPLAINT LIST */}
-
       <section className="ac-list-section">
-
         <div className="ac-list-header">
-
           <div>
             <h2>Complaint Records</h2>
-
-            <p>
-              Complete complaint records from all user departments.
-            </p>
+            <p>Complete complaint records from all user departments.</p>
           </div>
 
           <span className="ac-total-badge">
-            {filteredComplaints.length} Records
+            {pagination.total} Total Records
           </span>
-
         </div>
 
         {/* FILTER SECTION */}
-
         <div className="ac-filter-section">
-
           <div className="ac-search">
-
             <Search size={18} />
-
             <input
               type="text"
-              placeholder="Search ID, title, student name or USN..."
+              placeholder="Search code, title or location..."
               value={activeSearchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-
           </div>
 
           <div className="ac-filter-control">
-
             <Filter size={17} />
-
             <select
               value={departmentFilter}
               onChange={(e) => setDepartmentFilter(e.target.value)}
               aria-label="Filter by department"
             >
               <option value="All">All Departments</option>
-              <option value="CSE">CSE</option>
-              <option value="ISE">ISE</option>
-              <option value="ECE">ECE</option>
-              <option value="EEE">EEE</option>
-              <option value="ME">ME</option>
-              <option value="CIVIL">CIVIL</option>
+              {departments.map((d) => (
+                <option key={d.id} value={String(d.id)}>
+                  {d.department_name}
+                </option>
+              ))}
             </select>
-
           </div>
 
           <select
@@ -423,11 +306,11 @@ function AllComplaints({ globalSearchQuery = '' }) {
             aria-label="Filter by status"
           >
             <option value="All">All Statuses</option>
-            <option value="Pending Verification">Pending Verification</option>
-            <option value="Verified">Verified</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Resolved">Resolved</option>
-            <option value="Rejected">Rejected</option>
+            {Object.entries(STATUS_LABELS).map(([val, label]) => (
+              <option key={val} value={val}>
+                {label}
+              </option>
+            ))}
           </select>
 
           <button
@@ -437,20 +320,16 @@ function AllComplaints({ globalSearchQuery = '' }) {
           >
             Reset
           </button>
-
         </div>
 
         {/* TABLE */}
-
         <div className="ac-table-wrapper">
-
           <table className="ac-table">
-
             <thead>
               <tr>
                 <th>Complaint ID</th>
                 <th>Complaint Details</th>
-                <th>Student</th>
+                <th>Student ID</th>
                 <th>Department</th>
                 <th>Priority</th>
                 <th>Status</th>
@@ -459,100 +338,109 @@ function AllComplaints({ globalSearchQuery = '' }) {
             </thead>
 
             <tbody>
-
-              {filteredComplaints.length > 0 ? (
-
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="ac-empty">
+                    Loading complaints...
+                  </td>
+                </tr>
+              ) : error ? (
+                <tr>
+                  <td colSpan="7" className="ac-empty">
+                    {error}{' '}
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        className="ac-reset-btn"
+                        onClick={fetchComplaints}
+                        style={{ marginLeft: '10px' }}
+                      >
+                        Retry
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ) : filteredComplaints.length > 0 ? (
                 filteredComplaints.map((complaint) => (
-
-                  <tr key={complaint.id}>
-
-                    <td className="ac-complaint-id">
-                      {complaint.id}
-                    </td>
-
+                  <tr key={complaint.numericId || complaint.id}>
+                    <td className="ac-complaint-id">{complaint.id}</td>
                     <td>
-                      <strong className="ac-title">
-                        {complaint.title}
-                      </strong>
-
-                      <span className="ac-date">
-                        {complaint.date}
-                      </span>
+                      <strong className="ac-title">{complaint.title}</strong>
+                      <span className="ac-date">{complaint.date}</span>
                     </td>
-
-                    <td>{complaint.student}</td>
-
+                    <td>{complaint.usn}</td>
                     <td>
-                      <span className="ac-department">
-                        {complaint.department}
-                      </span>
+                      <span className="ac-department">{complaint.department}</span>
                     </td>
-
                     <td>
                       <span className={getPriorityClass(complaint.priority)}>
                         {complaint.priority}
                       </span>
                     </td>
-
                     <td>
-                      <span className={getStatusClass(complaint.status)}>
+                      <span className={getStatusClass(complaint.rawStatus)}>
                         {complaint.status}
                       </span>
                     </td>
-
                     <td>
                       <button
                         type="button"
                         className="ac-view-btn"
-                        onClick={() => setSelectedComplaint(complaint)}
+                        onClick={() => handleViewDetails(complaint)}
                       >
                         <Eye size={15} />
                         View
                       </button>
                     </td>
-
                   </tr>
-
                 ))
-
               ) : (
-
                 <tr>
                   <td colSpan="7" className="ac-empty">
                     No complaints match your filters.
                   </td>
                 </tr>
-
               )}
-
             </tbody>
-
           </table>
-
         </div>
 
+        {/* PAGINATION */}
+        {!loading && !error && pagination.totalPages > 1 && (
+          <div className="ac-list-header" style={{ marginTop: '14px' }}>
+            <span>
+              Page {pagination.page} of {pagination.totalPages}
+            </span>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <button
+                type="button"
+                className="ac-reset-btn"
+                disabled={!pagination.hasPrevPage}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+              >
+                Previous
+              </button>
+              <button
+                type="button"
+                className="ac-reset-btn"
+                disabled={!pagination.hasNextPage}
+                onClick={() => setPage((p) => p + 1)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* =====================================
-          COMPLAINT DETAILS MODAL
-      ===================================== */}
-
+      {/* COMPLAINT DETAILS MODAL */}
       {selectedComplaint && (
-
         <div
           className="ac-modal-overlay"
           onClick={() => setSelectedComplaint(null)}
         >
-
-          <div
-            className="ac-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
-
-            {/* MODAL HEADER */}
-
+          <div className="ac-modal" onClick={(e) => e.stopPropagation()}>
             <div className="ac-modal-header">
-
               <div>
                 <span>COMPLAINT DETAILS</span>
                 <h2>{selectedComplaint.id}</h2>
@@ -566,142 +454,106 @@ function AllComplaints({ globalSearchQuery = '' }) {
               >
                 <X size={21} />
               </button>
-
             </div>
 
             <div className="ac-modal-body">
-
               <h3>{selectedComplaint.title}</h3>
 
               <div className="ac-modal-badges">
-
                 <span className={getPriorityClass(selectedComplaint.priority)}>
                   {selectedComplaint.priority} Priority
                 </span>
-
-                <span className={getStatusClass(selectedComplaint.status)}>
+                <span className={getStatusClass(selectedComplaint.rawStatus)}>
                   {selectedComplaint.status}
                 </span>
-
               </div>
 
-              {/* STUDENT INFORMATION */}
-
               <div className="ac-detail-section">
-
                 <h4>Student Information</h4>
-
                 <div className="ac-detail-grid">
-
                   <div>
                     <User size={17} />
-
                     <div>
                       <span>Student Name</span>
                       <strong>{selectedComplaint.student}</strong>
                     </div>
                   </div>
-
                   <div>
                     <FileText size={17} />
-
                     <div>
-                      <span>USN</span>
+                      <span>Student ID</span>
                       <strong>{selectedComplaint.usn}</strong>
                     </div>
                   </div>
-
                   <div>
                     <Building2 size={17} />
-
                     <div>
                       <span>Department</span>
                       <strong>{selectedComplaint.department}</strong>
                     </div>
                   </div>
-
                   <div>
                     <CalendarDays size={17} />
-
                     <div>
                       <span>Submission Date</span>
                       <strong>{selectedComplaint.date}</strong>
                     </div>
                   </div>
-
                 </div>
-
               </div>
 
-              {/* COMPLAINT INFORMATION */}
-
               <div className="ac-detail-section">
-
                 <h4>Complaint Information</h4>
-
                 <div className="ac-info-row">
                   <span>Category</span>
                   <strong>{selectedComplaint.category}</strong>
                 </div>
-
+                <div className="ac-info-row">
+                  <span>Assigned Staff</span>
+                  <strong>{selectedComplaint.assignedStaff}</strong>
+                </div>
                 <div className="ac-location">
                   <MapPin size={17} />
                   {selectedComplaint.location}
                 </div>
-
-                <p className="ac-description">
-                  {selectedComplaint.description}
-                </p>
-
+                {detailLoading ? (
+                  <p className="ac-description">Loading full complaint details...</p>
+                ) : (
+                  <p className="ac-description">
+                    {selectedComplaint.description || 'No description provided.'}
+                  </p>
+                )}
               </div>
 
-              {/* COMPLAINT TRACKING */}
-
               <div className="ac-detail-section">
-
                 <h4>
                   <History size={17} />
                   Complaint History
                 </h4>
-
                 <div className="ac-timeline">
-
-                  {selectedComplaint.history.map((step, index) => (
-
-                    <div className="ac-timeline-item" key={index}>
-
-                      <div
-                        className={`ac-timeline-marker ${
-                          step.completed ? 'completed' : ''
-                        }`}
-                      >
-                        {step.completed ? (
+                  {selectedComplaint.history.length > 0 ? (
+                    selectedComplaint.history.map((step, index) => (
+                      <div className="ac-timeline-item" key={index}>
+                        <div className="ac-timeline-marker completed">
                           <CheckCircle2 size={17} />
-                        ) : (
-                          <Clock size={17} />
-                        )}
+                        </div>
+                        <div className="ac-timeline-content">
+                          <strong>{step.label}</strong>
+                          <span>
+                            {step.date}
+                            {step.remarks ? ` — ${step.remarks}` : ''}
+                          </span>
+                        </div>
                       </div>
-
-                      <div className="ac-timeline-content">
-
-                        <strong>{step.label}</strong>
-
-                        <span>{step.date}</span>
-
-                      </div>
-
-                    </div>
-
-                  ))}
-
+                    ))
+                  ) : (
+                    <p className="ac-description">No status transitions recorded yet.</p>
+                  )}
                 </div>
-
               </div>
-
             </div>
 
             <div className="ac-modal-footer">
-
               <button
                 type="button"
                 className="ac-close-footer-btn"
@@ -709,15 +561,10 @@ function AllComplaints({ globalSearchQuery = '' }) {
               >
                 Close
               </button>
-
             </div>
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 }

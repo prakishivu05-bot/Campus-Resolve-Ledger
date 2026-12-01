@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 
 import {
   Building2,
@@ -20,259 +20,140 @@ import {
   GraduationCap,
 } from 'lucide-react';
 
+import { api } from '../utils/api';
 import '../DepartmentManagement.css';
 
+const normalizeDepartment = (d) => ({
+  id: d.id,
+  code: `DEPT-${String(d.id).padStart(2, '0')}`,
+  name: d.department_name,
+  hod: d.department_head_name || 'Unassigned',
+  hodId: d.department_head_id ? String(d.department_head_id) : '',
+  email: d.department_head_email || 'No HOD assigned',
+  phone: d.department_head_phone || 'Not provided',
+  location: 'Campus Academic Block',
+  established: d.created_at ? String(new Date(d.created_at).getFullYear()) : '2026',
+  description: d.description || '',
+  students: Number(d.student_count || 0),
+  faculty: Number(d.staff_count || 0),
+  totalComplaints: Number(d.total_complaints || 0),
+  pendingComplaints: Number(d.pending_complaints || 0),
+  resolvedComplaints: Number(d.resolved_complaints || 0),
+  status: d.is_active ? 'Active' : 'Inactive',
+  isActive: Boolean(d.is_active),
+});
+
 function DepartmentManagement() {
-  // =====================================
-  // SAMPLE DEPARTMENT DATA
-  // =====================================
-
-  const [departments, setDepartments] = useState([
-    {
-      id: 1,
-      code: 'CSE',
-      name: 'Computer Science and Engineering',
-      hod: 'Dr. Rajesh Kumar',
-      email: 'hod.cse@college.edu',
-      phone: '9876543210',
-      location: 'Block A, First Floor',
-      established: '2010',
-      description:
-        'Department focused on computer science, software development and emerging technologies.',
-      students: 120,
-      faculty: 12,
-      totalComplaints: 32,
-      pendingComplaints: 8,
-      resolvedComplaints: 20,
-      status: 'Active',
-    },
-    {
-      id: 2,
-      code: 'ISE',
-      name: 'Information Science and Engineering',
-      hod: 'Dr. Anil Rao',
-      email: 'hod.ise@college.edu',
-      phone: '9876543211',
-      location: 'Block B, Second Floor',
-      established: '2012',
-      description:
-        'Department focused on information systems, data management and software engineering.',
-      students: 100,
-      faculty: 10,
-      totalComplaints: 25,
-      pendingComplaints: 5,
-      resolvedComplaints: 17,
-      status: 'Active',
-    },
-    {
-      id: 3,
-      code: 'ECE',
-      name: 'Electronics and Communication Engineering',
-      hod: 'Dr. Meena Sharma',
-      email: 'hod.ece@college.edu',
-      phone: '9876543212',
-      location: 'Block C, First Floor',
-      established: '2008',
-      description:
-        'Department focused on electronics, communication systems and embedded technologies.',
-      students: 110,
-      faculty: 11,
-      totalComplaints: 28,
-      pendingComplaints: 6,
-      resolvedComplaints: 19,
-      status: 'Active',
-    },
-    {
-      id: 4,
-      code: 'EEE',
-      name: 'Electrical and Electronics Engineering',
-      hod: 'Dr. Priya Nair',
-      email: 'hod.eee@college.edu',
-      phone: '9876543213',
-      location: 'Block D, Ground Floor',
-      established: '2009',
-      description:
-        'Department focused on electrical systems, power electronics and electrical machines.',
-      students: 90,
-      faculty: 9,
-      totalComplaints: 20,
-      pendingComplaints: 4,
-      resolvedComplaints: 14,
-      status: 'Active',
-    },
-    {
-      id: 5,
-      code: 'ME',
-      name: 'Mechanical Engineering',
-      hod: 'Dr. Suresh Kumar',
-      email: 'hod.me@college.edu',
-      phone: '9876543214',
-      location: 'Mechanical Block',
-      established: '2007',
-      description:
-        'Department focused on mechanical systems, manufacturing and engineering design.',
-      students: 85,
-      faculty: 8,
-      totalComplaints: 18,
-      pendingComplaints: 3,
-      resolvedComplaints: 13,
-      status: 'Active',
-    },
-    {
-      id: 6,
-      code: 'CIVIL',
-      name: 'Civil Engineering',
-      hod: 'Dr. Kavitha Rao',
-      email: 'hod.civil@college.edu',
-      phone: '9876543215',
-      location: 'Block E, First Floor',
-      established: '2006',
-      description:
-        'Department focused on construction, structural engineering and infrastructure development.',
-      students: 75,
-      faculty: 7,
-      totalComplaints: 15,
-      pendingComplaints: 2,
-      resolvedComplaints: 11,
-      status: 'Active',
-    },
-  ]);
-
-  // =====================================
-  // STATES
-  // =====================================
+  const [departments, setDepartments] = useState([]);
+  const [hodCandidates, setHodCandidates] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [apiError, setApiError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [selectedDepartment, setSelectedDepartment] = useState(null);
   const [modalType, setModalType] = useState('');
+  const [modalError, setModalError] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const emptyForm = {
-    code: '',
     name: '',
-    hod: '',
-    email: '',
-    phone: '',
-    location: '',
-    established: '',
+    hodId: '',
     description: '',
   };
 
   const [formData, setFormData] = useState(emptyForm);
 
+  const loadData = useCallback(async () => {
+    setLoading(true);
+    setApiError('');
+    try {
+      const [deptRes, hodRes] = await Promise.all([
+        api.get('/departments?include_inactive=true'),
+        api.get('/users?role=Department%20Head&is_active=true&limit=100'),
+      ]);
+      const rawDepts = deptRes?.data?.departments || [];
+      const rawHods = hodRes?.data?.users || [];
+      setDepartments(rawDepts.map(normalizeDepartment));
+      setHodCandidates(rawHods);
+    } catch (err) {
+      setApiError(err.message || 'Failed to load departments from server.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadData();
+  }, [loadData]);
+
   // =====================================
   // SUMMARY COUNTS
   // =====================================
-
   const totalDepartments = departments.length;
-
-  const activeDepartments = departments.filter(
-    (department) => department.status === 'Active'
-  ).length;
-
-  const totalStudents = departments.reduce(
-    (sum, department) => sum + department.students,
-    0
-  );
-
-  const totalFaculty = departments.reduce(
-    (sum, department) => sum + department.faculty,
-    0
-  );
-
-  const totalComplaints = departments.reduce(
-    (sum, department) => sum + department.totalComplaints,
-    0
-  );
-
-  const totalPending = departments.reduce(
-    (sum, department) => sum + department.pendingComplaints,
-    0
-  );
-
-  const totalResolved = departments.reduce(
-    (sum, department) => sum + department.resolvedComplaints,
-    0
-  );
+  const activeDepartments = departments.filter((d) => d.status === 'Active').length;
+  const totalStudents = departments.reduce((sum, d) => sum + d.students, 0);
+  const totalFaculty = departments.reduce((sum, d) => sum + d.faculty, 0);
+  const totalComplaints = departments.reduce((sum, d) => sum + d.totalComplaints, 0);
+  const totalPending = departments.reduce((sum, d) => sum + d.pendingComplaints, 0);
+  const totalResolved = departments.reduce((sum, d) => sum + d.resolvedComplaints, 0);
 
   // =====================================
   // FILTER DEPARTMENTS
   // =====================================
-
   const filteredDepartments = departments.filter((department) => {
     const search = searchQuery.toLowerCase().trim();
 
     const matchesSearch =
+      !search ||
       department.code.toLowerCase().includes(search) ||
       department.name.toLowerCase().includes(search) ||
       department.hod.toLowerCase().includes(search) ||
       department.email.toLowerCase().includes(search);
 
     const matchesStatus =
-      statusFilter === 'All' ||
-      department.status === statusFilter;
+      statusFilter === 'All' || department.status === statusFilter;
 
     return matchesSearch && matchesStatus;
   });
 
   // =====================================
-  // OPEN ADD MODAL
+  // MODAL HANDLERS
   // =====================================
-
   const openAddModal = () => {
+    setModalError('');
     setFormData(emptyForm);
     setSelectedDepartment(null);
     setModalType('add');
   };
 
-  // =====================================
-  // OPEN EDIT MODAL
-  // =====================================
-
   const openEditModal = (department) => {
+    setModalError('');
     setSelectedDepartment(department);
-
     setFormData({
-      code: department.code,
       name: department.name,
-      hod: department.hod,
-      email: department.email,
-      phone: department.phone,
-      location: department.location,
-      established: department.established,
+      hodId: department.hodId,
       description: department.description,
     });
-
     setModalType('edit');
   };
 
-  // =====================================
-  // OPEN VIEW MODAL
-  // =====================================
-
   const openViewModal = (department) => {
+    setModalError('');
     setSelectedDepartment(department);
     setModalType('view');
   };
 
-  // =====================================
-  // CLOSE MODAL
-  // =====================================
-
   const closeModal = () => {
     setModalType('');
     setSelectedDepartment(null);
+    setModalError('');
     setFormData(emptyForm);
   };
 
-  // =====================================
-  // HANDLE FORM INPUT
-  // =====================================
-
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-
     setFormData((previous) => ({
       ...previous,
       [name]: value,
@@ -282,167 +163,76 @@ function DepartmentManagement() {
   // =====================================
   // SAVE DEPARTMENT
   // =====================================
-
-  const handleSaveDepartment = (e) => {
+  const handleSaveDepartment = async (e) => {
     e.preventDefault();
+    setModalError('');
 
-    const code = formData.code.trim().toUpperCase();
-
-    const requiredFields = [
-      formData.code,
-      formData.name,
-      formData.hod,
-      formData.email,
-      formData.phone,
-      formData.location,
-      formData.established,
-    ];
-
-    if (requiredFields.some((field) => !field.trim())) {
-      alert('Please fill in all required fields.');
+    if (!formData.name.trim()) {
+      setModalError('Department name is required.');
       return;
     }
 
-    const duplicateCode = departments.some(
-      (department) =>
-        department.code.toUpperCase() === code &&
-        department.id !== selectedDepartment?.id
-    );
-
-    if (duplicateCode) {
-      alert('A department with this code already exists.');
-      return;
-    }
-
-    const duplicateEmail = departments.some(
-      (department) =>
-        department.email.toLowerCase() ===
-          formData.email.trim().toLowerCase() &&
-        department.id !== selectedDepartment?.id
-    );
-
-    if (duplicateEmail) {
-      alert('This HOD email is already registered.');
-      return;
-    }
-
-    const updatedForm = {
-      ...formData,
-      code,
-      name: formData.name.trim(),
-      hod: formData.hod.trim(),
-      email: formData.email.trim(),
-      phone: formData.phone.trim(),
-      location: formData.location.trim(),
-      established: formData.established.trim(),
-      description: formData.description.trim(),
-    };
-
-    if (modalType === 'add') {
-      const newDepartment = {
-        ...updatedForm,
-        id:
-          departments.length > 0
-            ? Math.max(...departments.map((item) => item.id)) + 1
-            : 1,
-        students: 0,
-        faculty: 0,
-        totalComplaints: 0,
-        pendingComplaints: 0,
-        resolvedComplaints: 0,
-        status: 'Active',
+    setSaving(true);
+    try {
+      const payload = {
+        department_name: formData.name.trim(),
+        description: formData.description.trim() || null,
+        department_head_id: formData.hodId ? Number(formData.hodId) : null,
       };
 
-      setDepartments((previous) => [
-        ...previous,
-        newDepartment,
-      ]);
+      if (modalType === 'add') {
+        await api.post('/departments', payload);
+        alert('Department added successfully!');
+      } else if (selectedDepartment) {
+        await api.patch(`/departments/${selectedDepartment.id}`, payload);
+        alert('Department updated successfully!');
+      }
 
-      alert('Department added successfully!');
-    } else {
-      setDepartments((previous) =>
-        previous.map((department) =>
-          department.id === selectedDepartment.id
-            ? {
-                ...department,
-                ...updatedForm,
-              }
-            : department
-        )
-      );
-
-      alert('Department details updated successfully!');
+      await loadData();
+      closeModal();
+    } catch (err) {
+      setModalError(err.message || 'Failed to save department.');
+    } finally {
+      setSaving(false);
     }
-
-    closeModal();
   };
 
   // =====================================
-  // ACTIVATE / DEACTIVATE
+  // TOGGLE DEPARTMENT STATUS
   // =====================================
-
-  const toggleDepartmentStatus = (departmentId) => {
-    const department = departments.find(
-      (item) => item.id === departmentId
-    );
-
-    if (!department) return;
-
-    const newStatus =
-      department.status === 'Active' ? 'Inactive' : 'Active';
-
-    setDepartments((previous) =>
-      previous.map((item) =>
-        item.id === departmentId
-          ? { ...item, status: newStatus }
-          : item
-      )
-    );
-
-    if (selectedDepartment?.id === departmentId) {
-      setSelectedDepartment((previous) => ({
-        ...previous,
-        status: newStatus,
-      }));
+  const toggleDepartmentStatus = async (department) => {
+    try {
+      await api.patch(`/departments/${department.id}/status`, {
+        is_active: !department.isActive,
+      });
+      await loadData();
+    } catch (err) {
+      alert(err.message || 'Failed to update department status.');
     }
   };
 
   // =====================================
   // RESET FILTERS
   // =====================================
-
   const resetFilters = () => {
     setSearchQuery('');
     setStatusFilter('All');
   };
 
-  // =====================================
-  // STATUS CLASS
-  // =====================================
-
   const getStatusClass = (status) => {
     return status === 'Active'
-      ? 'dm-status-active'
-      : 'dm-status-inactive';
+      ? 'dm-status dm-status-active'
+      : 'dm-status dm-status-inactive';
   };
-
-  // =====================================
-  // JSX
-  // =====================================
 
   return (
     <div className="dm-page">
-
-      {/* PAGE HEADER */}
-
-      <section className="dm-page-header">
-
+      {/* HEADER */}
+      <div className="dm-header">
         <div>
           <h1>Department Management</h1>
-
           <p>
-            Manage departments, HOD information and department-wise
-            complaint statistics.
+            Manage academic departments, heads of department and operational status.
           </p>
         </div>
 
@@ -454,18 +244,20 @@ function DepartmentManagement() {
           <Plus size={17} />
           Add Department
         </button>
+      </div>
 
-      </section>
+      {apiError && (
+        <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px' }}>
+          {apiError}
+        </div>
+      )}
 
       {/* SUMMARY CARDS */}
-
       <section className="dm-summary-grid">
-
         <div className="dm-summary-card">
           <div className="dm-summary-icon purple">
             <Building2 size={21} />
           </div>
-
           <p>Total Departments</p>
           <h2>{totalDepartments}</h2>
           <span>Registered departments</span>
@@ -475,7 +267,6 @@ function DepartmentManagement() {
           <div className="dm-summary-icon green">
             <CheckCircle2 size={21} />
           </div>
-
           <p>Active Departments</p>
           <h2>{activeDepartments}</h2>
           <span>Currently operational</span>
@@ -485,7 +276,6 @@ function DepartmentManagement() {
           <div className="dm-summary-icon blue">
             <GraduationCap size={21} />
           </div>
-
           <p>Total Students</p>
           <h2>{totalStudents}</h2>
           <span>Across all departments</span>
@@ -495,18 +285,14 @@ function DepartmentManagement() {
           <div className="dm-summary-icon orange">
             <Users size={21} />
           </div>
-
           <p>Total Faculty</p>
           <h2>{totalFaculty}</h2>
           <span>Registered faculty members</span>
         </div>
-
       </section>
 
       {/* COMPLAINT OVERVIEW */}
-
       <section className="dm-complaint-overview">
-
         <div>
           <span>Total Complaints</span>
           <strong>{totalComplaints}</strong>
@@ -525,18 +311,13 @@ function DepartmentManagement() {
             {totalResolved}
           </strong>
         </div>
-
       </section>
 
       {/* DEPARTMENT LIST */}
-
       <section className="dm-list-section">
-
         <div className="dm-list-header">
-
           <div>
             <h2>Registered Departments</h2>
-
             <p>
               View and manage all departments in Campus Resolve Ledger.
             </p>
@@ -545,24 +326,18 @@ function DepartmentManagement() {
           <span className="dm-record-count">
             {filteredDepartments.length} Records
           </span>
-
         </div>
 
         {/* SEARCH AND FILTER */}
-
         <div className="dm-filter-section">
-
           <div className="dm-search">
-
             <Search size={18} />
-
             <input
               type="text"
               placeholder="Search department, code or HOD..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
             />
-
           </div>
 
           <select
@@ -582,15 +357,11 @@ function DepartmentManagement() {
             <Filter size={14} />
             Reset
           </button>
-
         </div>
 
         {/* TABLE */}
-
         <div className="dm-table-wrapper">
-
           <table className="dm-table">
-
             <thead>
               <tr>
                 <th>Department</th>
@@ -604,19 +375,20 @@ function DepartmentManagement() {
             </thead>
 
             <tbody>
-
-              {filteredDepartments.length > 0 ? (
-
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="dm-empty">
+                    Loading departments from server...
+                  </td>
+                </tr>
+              ) : filteredDepartments.length > 0 ? (
                 filteredDepartments.map((department) => (
-
                   <tr key={department.id}>
-
                     <td>
                       <div className="dm-department-details">
                         <div className="dm-department-icon">
                           <Building2 size={17} />
                         </div>
-
                         <div>
                           <strong>{department.code}</strong>
                           <span>{department.name}</span>
@@ -634,7 +406,6 @@ function DepartmentManagement() {
                     </td>
 
                     <td>{department.students}</td>
-
                     <td>{department.faculty}</td>
 
                     <td>
@@ -650,9 +421,7 @@ function DepartmentManagement() {
                     </td>
 
                     <td>
-
                       <div className="dm-action-buttons">
-
                         <button
                           type="button"
                           className="dm-view-btn"
@@ -683,62 +452,40 @@ function DepartmentManagement() {
                               ? 'Deactivate department'
                               : 'Activate department'
                           }
-                          onClick={() =>
-                            toggleDepartmentStatus(department.id)
-                          }
+                          onClick={() => toggleDepartmentStatus(department)}
                         >
                           <Power size={15} />
                         </button>
-
                       </div>
-
                     </td>
-
                   </tr>
-
                 ))
-
               ) : (
-
                 <tr>
                   <td colSpan="7" className="dm-empty">
                     No departments found.
                   </td>
                 </tr>
-
               )}
-
             </tbody>
-
           </table>
-
         </div>
-
       </section>
 
-      {/* =====================================
-          ADD / EDIT / VIEW MODAL
-      ===================================== */}
-
+      {/* ADD / EDIT / VIEW MODAL */}
       {modalType && (
-
         <div
           className="dm-modal-overlay"
           onClick={closeModal}
         >
-
           <div
             className="dm-modal"
             onClick={(e) => e.stopPropagation()}
           >
-
             {/* MODAL HEADER */}
-
             <div className="dm-modal-header">
-
               <div>
                 <span>DEPARTMENT MANAGEMENT</span>
-
                 <h2>
                   {modalType === 'add'
                     ? 'Add New Department'
@@ -756,33 +503,23 @@ function DepartmentManagement() {
               >
                 <X size={21} />
               </button>
-
             </div>
 
             {/* VIEW DEPARTMENT */}
-
             {modalType === 'view' && selectedDepartment && (
-
               <div className="dm-modal-body">
-
                 <div className="dm-department-profile">
-
                   <div className="dm-profile-icon">
                     <Building2 size={30} />
                   </div>
-
                   <h3>{selectedDepartment.name}</h3>
-
                   <span>{selectedDepartment.code}</span>
-
                   <span className={getStatusClass(selectedDepartment.status)}>
                     {selectedDepartment.status}
                   </span>
-
                 </div>
 
                 <div className="dm-detail-grid">
-
                   <div>
                     <UserRound size={17} />
                     <div>
@@ -830,7 +567,6 @@ function DepartmentManagement() {
                       <strong>{selectedDepartment.phone}</strong>
                     </div>
                   </div>
-
                 </div>
 
                 <div className="dm-description">
@@ -839,7 +575,6 @@ function DepartmentManagement() {
                 </div>
 
                 <div className="dm-stat-grid">
-
                   <div>
                     <ClipboardList size={19} />
                     <span>Total Complaints</span>
@@ -857,40 +592,25 @@ function DepartmentManagement() {
                     <span>Resolved</span>
                     <strong>{selectedDepartment.resolvedComplaints}</strong>
                   </div>
-
                 </div>
-
               </div>
-
             )}
 
             {/* ADD / EDIT FORM */}
-
             {(modalType === 'add' || modalType === 'edit') && (
-
               <form
                 className="dm-modal-body"
                 onSubmit={handleSaveDepartment}
               >
+                {modalError && (
+                  <div style={{ marginBottom: '14px', padding: '10px 14px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px' }}>
+                    {modalError}
+                  </div>
+                )}
 
                 <div className="dm-form-grid">
-
-                  <div className="dm-form-group">
-                    <label>Department Code *</label>
-
-                    <input
-                      type="text"
-                      name="code"
-                      placeholder="Example: CSE"
-                      value={formData.code}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  <div className="dm-form-group">
+                  <div className="dm-form-group dm-full-width">
                     <label>Department Name *</label>
-
                     <input
                       type="text"
                       name="name"
@@ -901,76 +621,24 @@ function DepartmentManagement() {
                     />
                   </div>
 
-                  <div className="dm-form-group">
-                    <label>HOD Name *</label>
-
-                    <input
-                      type="text"
-                      name="hod"
-                      placeholder="Enter HOD name"
-                      value={formData.hod}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  <div className="dm-form-group">
-                    <label>HOD Email *</label>
-
-                    <input
-                      type="email"
-                      name="email"
-                      placeholder="Enter HOD email"
-                      value={formData.email}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  <div className="dm-form-group">
-                    <label>Contact Number *</label>
-
-                    <input
-                      type="tel"
-                      name="phone"
-                      placeholder="Enter contact number"
-                      value={formData.phone}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
-                  <div className="dm-form-group">
-                    <label>Established Year *</label>
-
-                    <input
-                      type="number"
-                      name="established"
-                      placeholder="Example: 2010"
-                      min="1900"
-                      max={new Date().getFullYear()}
-                      value={formData.established}
-                      onChange={handleInputChange}
-                      required
-                    />
-                  </div>
-
                   <div className="dm-form-group dm-full-width">
-                    <label>Department Location *</label>
-
-                    <input
-                      type="text"
-                      name="location"
-                      placeholder="Enter department location"
-                      value={formData.location}
+                    <label>Head of Department (HOD)</label>
+                    <select
+                      name="hodId"
+                      value={formData.hodId}
                       onChange={handleInputChange}
-                      required
-                    />
+                    >
+                      <option value="">Unassigned</option>
+                      {hodCandidates.map((hod) => (
+                        <option key={hod.id} value={String(hod.id)}>
+                          {hod.full_name} ({hod.email})
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div className="dm-form-group dm-full-width">
                     <label>Department Description</label>
-
                     <textarea
                       name="description"
                       placeholder="Enter department description..."
@@ -979,25 +647,23 @@ function DepartmentManagement() {
                       rows="3"
                     />
                   </div>
-
                 </div>
 
                 <div className="dm-form-note">
                   <Building2 size={16} />
-
                   <span>
                     {modalType === 'add'
                       ? 'The new department will be created with Active status.'
-                      : 'Changes will be applied to this department.'}
+                      : 'Changes will be audited and applied to this department.'}
                   </span>
                 </div>
 
                 <div className="dm-modal-footer">
-
                   <button
                     type="button"
                     className="dm-cancel-btn"
                     onClick={closeModal}
+                    disabled={saving}
                   >
                     Cancel
                   </button>
@@ -1005,26 +671,22 @@ function DepartmentManagement() {
                   <button
                     type="submit"
                     className="dm-save-btn"
+                    disabled={saving}
                   >
                     <Check size={16} />
-
-                    {modalType === 'add'
-                      ? 'Add Department'
-                      : 'Save Changes'}
+                    {saving
+                      ? 'Saving...'
+                      : modalType === 'add'
+                        ? 'Add Department'
+                        : 'Save Changes'}
                   </button>
-
                 </div>
-
               </form>
-
             )}
 
             {/* VIEW MODAL FOOTER */}
-
             {modalType === 'view' && selectedDepartment && (
-
               <div className="dm-modal-footer">
-
                 <button
                   type="button"
                   className="dm-cancel-btn"
@@ -1041,17 +703,11 @@ function DepartmentManagement() {
                   <Pencil size={15} />
                   Edit Department
                 </button>
-
               </div>
-
             )}
-
           </div>
-
         </div>
-
       )}
-
     </div>
   );
 }

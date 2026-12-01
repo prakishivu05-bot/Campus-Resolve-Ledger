@@ -1,4 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth';
+import { useComplaints } from '../context/useComplaints';
+import api from '../utils/api';
 
 import {
   ShieldCheck,
@@ -28,10 +32,65 @@ import MyProfile from './MyProfile';
 import SettingsPage from './Settings';
 
 function StudentDashboard() {
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
+  const {
+    complaints = [],
+    loading,
+    error,
+    fetchComplaints,
+    unreadNotificationCount = 0,
+  } = useComplaints();
+
   const [activeMenu, setActiveMenu] = useState('Dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [selectedComplaint, setSelectedComplaint] = useState(null);
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
+  const [studentAnalytics, setStudentAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setStudentAnalytics(null);
+      return;
+    }
+    if (activeMenu !== 'Dashboard') return;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    api.get('/analytics/student')
+      .then((res) => {
+        if (!cancelled) setStudentAnalytics(res?.data || null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStudentAnalytics(null);
+          setAnalyticsError(err.message || 'Failed to load student analytics.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [activeMenu, user?.id]);
+
+  // Keep selected complaint synchronized with backend complaint state
+  useEffect(() => {
+    if (selectedComplaint && complaints) {
+      const updated = complaints.find(
+        (c) => c.id === selectedComplaint.id || c.numericId === selectedComplaint.numericId
+      );
+      if (updated && (updated.rawStatus !== selectedComplaint.rawStatus || updated.status !== selectedComplaint.status)) {
+        setSelectedComplaint(updated);
+      }
+    }
+  }, [complaints]);
+
+  const handleLogout = async () => {
+    await logout();
+    navigate('/login', { replace: true });
+  };
 
   // Sidebar menu items
   const menuItems = [
@@ -42,64 +101,51 @@ function StudentDashboard() {
     { name: 'Notifications', icon: Bell },
   ];
 
-  // Sample complaint data
-  const complaints = [
-    {
-      id: 'CLR-0012',
-      title: 'Classroom projector not working',
-      category: 'Infrastructure',
-      date: '08 Nov 2026',
-      status: 'In Progress',
-    },
-    {
-      id: 'CLR-0011',
-      title: 'Water cooler maintenance',
-      category: 'Facilities',
-      date: '05 Nov 2026',
-      status: 'Pending',
-    },
-    {
-      id: 'CLR-0010',
-      title: 'Library Wi-Fi connectivity issue',
-      category: 'IT Support',
-      date: '02 Nov 2026',
-      status: 'Resolved',
-    },
-    {
-      id: 'CLR-0009',
-      title: 'Broken classroom furniture',
-      category: 'Infrastructure',
-      date: '30 Oct 2026',
-      status: 'Resolved',
-    },
-  ];
+  // Dynamic status counts from live /analytics/student
+  const formatStuVal = (val) =>
+    analyticsLoading ? '…' : analyticsError ? '—' : String(val ?? 0).padStart(2, '0');
+
+  const totalCount = studentAnalytics?.total;
+
+  const pendingCount = studentAnalytics?.by_status
+    ? (studentAnalytics.by_status.submitted || 0) + (studentAnalytics.by_status.under_review || 0)
+    : undefined;
+
+  const progressCount = studentAnalytics?.by_status
+    ? (studentAnalytics.by_status.assigned || 0) +
+      (studentAnalytics.by_status.in_progress || 0) +
+      (studentAnalytics.by_status.awaiting_verification || 0) +
+      (studentAnalytics.by_status.reopened || 0)
+    : undefined;
+
+  const resolvedCount = studentAnalytics?.resolved_or_closed;
 
   // Dashboard statistics
   const statistics = [
     {
       title: 'Total Complaints',
-      count: '12',
+      count: formatStuVal(totalCount),
       description: 'Complaints submitted so far',
       icon: ClipboardList,
       type: 'total-icon',
     },
     {
       title: 'Pending',
-      count: '04',
+      count: formatStuVal(pendingCount),
       description: 'Awaiting action',
       icon: History,
       type: 'pending-icon',
     },
     {
       title: 'In Progress',
-      count: '03',
+      count: formatStuVal(progressCount),
       description: 'Currently being addressed',
       icon: SettingsIcon,
       type: 'progress-icon',
     },
     {
       title: 'Resolved',
-      count: '05',
+      count: formatStuVal(resolvedCount),
       description: 'Successfully resolved',
       icon: CheckCircle2,
       type: 'resolved-icon',
@@ -131,19 +177,12 @@ function StudentDashboard() {
 
   // Status badge styling
   const getStatusClass = (status) => {
-    switch (status) {
-      case 'Pending':
-        return 'status-pending';
-
-      case 'In Progress':
-        return 'status-progress';
-
-      case 'Resolved':
-        return 'status-resolved';
-
-      default:
-        return '';
-    }
+    if (!status) return '';
+    const s = String(status).toLowerCase();
+    if (s.includes('pending') || s.includes('submitted') || s.includes('review')) return 'status-pending';
+    if (s.includes('progress') || s.includes('assigned') || s.includes('verification') || s.includes('reopen')) return 'status-progress';
+    if (s.includes('resolved') || s.includes('closed')) return 'status-resolved';
+    return '';
   };
 
   return (
@@ -237,7 +276,7 @@ function StudentDashboard() {
           {/* LOGOUT */}
           <button
             className="student-nav-item logout-item"
-            onClick={() => (window.location.href = '/login')}
+            onClick={handleLogout}
           >
             <LogOut size={19} />
             <span>Logout</span>
@@ -249,12 +288,18 @@ function StudentDashboard() {
         <div className="student-sidebar-profile">
 
           <div className="student-avatar">
-            AK
+            {(user?.full_name || 'Amulya K A')
+              .split(' ')
+              .filter(Boolean)
+              .map((n) => n[0])
+              .slice(0, 2)
+              .join('')
+              .toUpperCase()}
           </div>
 
           <div className="student-profile-info">
-            <strong>Amulya K A</strong>
-            <span>Student</span>
+            <strong>{user?.full_name || 'Amulya K A'}</strong>
+            <span>{user?.student_identifier || user?.role || 'Student'}</span>
           </div>
 
           <ChevronDown size={17} />
@@ -313,10 +358,10 @@ function StudentDashboard() {
             <button
               className="student-notification-button"
               onClick={() => handleNavigation('Notifications')}
-              aria-label="Notifications"
+              aria-label={`Notifications, ${unreadNotificationCount} unread`}
             >
               <Bell size={20} />
-              <span></span>
+              {unreadNotificationCount > 0 && <span />}
             </button>
 
             <button
@@ -339,7 +384,7 @@ function StudentDashboard() {
           {/* SUBMIT COMPLAINT */}
           {activeMenu === 'Submit Complaint' ? (
 
-            <SubmitComplaint />
+            <SubmitComplaint onSuccess={() => setActiveMenu('My Complaints')} />
 
           ) : activeMenu === 'My Complaints' ? (
 
@@ -359,7 +404,16 @@ function StudentDashboard() {
           ) : activeMenu === 'Notifications' ? (
 
             /* NOTIFICATIONS */
-            <Notifications />
+            <Notifications
+              onViewComplaint={(codeOrId) => {
+                const found = complaints.find(
+                  (c) => c.id === codeOrId || c.complaint_code === codeOrId || c.numericId === Number(codeOrId)
+                );
+                if (found) {
+                  handleViewDetails(found);
+                }
+              }}
+            />
 
           ) : activeMenu === 'Profile' ? (
 
@@ -378,11 +432,11 @@ function StudentDashboard() {
               issue={selectedComplaint}
               role="Student"
               onBack={() => handleNavigation('My Complaints')}
-              onVerifyResolution={(issue) => {
-                alert(`Resolution verified for ${issue.id}`);
+              onVerifyResolution={async () => {
+                await fetchComplaints();
               }}
-              onReopenIssue={(issue) => {
-                alert(`Issue ${issue.id} reopened successfully!`);
+              onReopenIssue={async () => {
+                await fetchComplaints();
               }}
             />
 
@@ -484,33 +538,53 @@ function StudentDashboard() {
 
                     <tbody>
 
-                      {complaints.map((complaint) => (
-
-                        <tr key={complaint.id}>
-
-                          <td className="complaint-id">
-                            {complaint.id}
+                      {loading && complaints.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                            Loading complaints from ledger...
                           </td>
-
-                          <td>{complaint.title}</td>
-
-                          <td>{complaint.category}</td>
-
-                          <td>{complaint.date}</td>
-
-                          <td>
-                            <span
-                              className={`status-badge ${getStatusClass(
-                                complaint.status
-                              )}`}
-                            >
-                              {complaint.status}
-                            </span>
-                          </td>
-
                         </tr>
+                      ) : error && complaints.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#dc2626' }}>
+                            {error}
+                          </td>
+                        </tr>
+                      ) : complaints.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" style={{ textAlign: 'center', padding: '24px', color: '#64748b' }}>
+                            No complaints submitted yet. Use "Submit Complaint" to report an issue.
+                          </td>
+                        </tr>
+                      ) : (
+                        complaints.slice(0, 5).map((complaint) => (
+                          <tr
+                            key={complaint.id}
+                            onClick={() => handleViewDetails(complaint)}
+                            style={{ cursor: 'pointer' }}
+                          >
+                            <td className="complaint-id">
+                              {complaint.id}
+                            </td>
 
-                      ))}
+                            <td>{complaint.title}</td>
+
+                            <td>{complaint.category}</td>
+
+                            <td>{complaint.date || complaint.submittedDate}</td>
+
+                            <td>
+                              <span
+                                className={`status-badge ${getStatusClass(
+                                  complaint.status
+                                )}`}
+                              >
+                                {complaint.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
 
                     </tbody>
 

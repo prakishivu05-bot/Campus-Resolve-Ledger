@@ -1,6 +1,12 @@
 import { applyPortalAppearance, getPortalAppearancePreference } from '../utils/portalAppearance';
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
+import api from '../utils/api';
+import {
+  ADMIN_STATUS_LABELS,
+  mapHodComplaintRow,
+} from '../utils/secondary-tabs-helpers.js';
 
 import {
   ShieldCheck,
@@ -42,7 +48,94 @@ import {
 import '../HODDashboard.css';
 
 function HODDashboard() {
-  const { complaints, setComplaints, updateComplaint } = useComplaints();
+  const { user } = useAuth();
+  const {
+    complaints = [],
+    setComplaints,
+    updateComplaint,
+    fetchExtensionQueue,
+    approveDeadlineExtension,
+    rejectDeadlineExtension,
+    notifications: contextNotifications = [],
+    unreadNotificationCount = 0,
+    loadingNotifications = false,
+    fetchNotifications,
+    markNotificationAsRead: contextMarkNotificationAsRead,
+    markAllNotificationsAsRead: contextMarkAllNotificationsAsRead,
+  } = useComplaints();
+
+  // Extension queue state
+  const [extensionRequests, setExtensionRequests] = useState([]);
+  const [loadingExtensions, setLoadingExtensions] = useState(false);
+  const [extensionError, setExtensionError] = useState(null);
+  const [selectedExtension, setSelectedExtension] = useState(null);
+  const [extensionReviewRemarks, setExtensionReviewRemarks] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const loadExtensionQueue = useCallback(async () => {
+    if (typeof fetchExtensionQueue !== 'function') return;
+    setLoadingExtensions(true);
+    setExtensionError(null);
+    try {
+      const res = await fetchExtensionQueue({ status: 'pending' });
+      setExtensionRequests(res.extensions || []);
+    } catch (err) {
+      setExtensionError(err.message || 'Failed to load deadline extension requests.');
+    } finally {
+      setLoadingExtensions(false);
+    }
+  }, [fetchExtensionQueue]);
+
+  useEffect(() => {
+    loadExtensionQueue();
+  }, [loadExtensionQueue]);
+
+  const handleApproveExtension = async (ext) => {
+    setSubmittingReview(true);
+    try {
+      await approveDeadlineExtension(ext.id, {
+        remarks: extensionReviewRemarks.trim() || undefined,
+      });
+      alert('Deadline extension approved successfully.');
+      setSelectedExtension(null);
+      setExtensionReviewRemarks('');
+      await loadExtensionQueue();
+    } catch (err) {
+      alert(`Approval failed: ${err.message || 'Server error'}`);
+      if (err.status === 409) {
+        setSelectedExtension(null);
+        await loadExtensionQueue();
+      }
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleRejectExtension = async (ext) => {
+    if (!extensionReviewRemarks.trim() || extensionReviewRemarks.trim().length < 5) {
+      alert('Rejection remarks are mandatory and must be at least 5 characters long.');
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      await rejectDeadlineExtension(ext.id, {
+        remarks: extensionReviewRemarks.trim(),
+      });
+      alert('Deadline extension rejected.');
+      setSelectedExtension(null);
+      setExtensionReviewRemarks('');
+      await loadExtensionQueue();
+    } catch (err) {
+      alert(`Rejection failed: ${err.message || 'Server error'}`);
+      if (err.status === 409) {
+        setSelectedExtension(null);
+        await loadExtensionQueue();
+      }
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
   const departmentFilterStyle = {
     width: '100%',
     minWidth: 0,
@@ -59,6 +152,39 @@ function HODDashboard() {
   const [activeMenu, setActiveMenu] = useState('Dashboard');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [globalSearch, setGlobalSearch] = useState('');
+
+  // =====================================
+  // LIVE ANALYTICS STATE
+  // =====================================
+
+  const [analytics, setAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setAnalytics(null);
+      return;
+    }
+    if (activeMenu !== 'Dashboard') return;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    api.get('/analytics/hod')
+      .then((res) => {
+        if (!cancelled) setAnalytics(res?.data || null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAnalytics(null);
+          setAnalyticsError(err.message || 'Failed to load department analytics.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [activeMenu, user?.id]);
 
   // =====================================
   // SETTINGS
@@ -215,176 +341,97 @@ function HODDashboard() {
   const [selectedComplaint, setSelectedComplaint] = useState(null);
 
   // =====================================
-  // RESOLUTION VERIFICATION DATA
+  // DEPARTMENT COMPLAINTS DATA (LIVE API)
   // =====================================
 
-  const [resolutionComplaints, setResolutionComplaints] = useState([
-    {
-      id: 'CLR-0031',
-      title: 'Computer Lab Systems Not Working',
-      submittedBy: 'Rahul Sharma',
-      facultyName: 'Dr. Suresh Kumar',
-      category: 'Infrastructure',
-      priority: 'High',
-      date: '12 Nov 2026',
-      resolutionDate: '13 Nov 2026',
-      description:
-        'Several computers in the computer laboratory were not functioning properly.',
-      resolutionDescription:
-        'The faulty RAM modules were replaced, the affected systems were tested, and all computers are now functioning properly.',
-      evidence: 'computer_lab_repair.jpg',
-      facultyRemarks:
-        'Repaired and tested the affected computers. All systems are operational.',
-      status: 'Pending HOD Verification',
-    },
-    {
-      id: 'CLR-0034',
-      title: 'Projector Not Functioning',
-      submittedBy: 'Priya Kumar',
-      facultyName: 'Prof. Anil Rao',
-      category: 'Equipment',
-      priority: 'Medium',
-      date: '11 Nov 2026',
-      resolutionDate: '13 Nov 2026',
-      description:
-        'The projector in the department seminar hall was not displaying any output.',
-      resolutionDescription:
-        'The HDMI connection was replaced and the projector display was tested successfully.',
-      evidence: 'projector_repair.pdf',
-      facultyRemarks:
-        'The projector is now working properly.',
-      status: 'Pending HOD Verification',
-    },
-    {
-      id: 'CLR-0036',
-      title: 'Internet Connectivity Issue',
-      submittedBy: 'Arjun Rao',
-      facultyName: 'Dr. Meena',
-      category: 'Network',
-      priority: 'High',
-      date: '10 Nov 2026',
-      resolutionDate: '12 Nov 2026',
-      description:
-        'Internet connectivity was frequently interrupted in the department.',
-      resolutionDescription:
-        'The network switch was checked and the damaged network cable was replaced.',
-      evidence: 'network_repair.jpg',
-      facultyRemarks:
-        'Network connectivity has been restored.',
-      status: 'Pending HOD Verification',
-    },
-  ]);
-
-  const [selectedResolution, setSelectedResolution] = useState(null);
-
-  // =====================================
-  // DEPARTMENT COMPLAINTS DATA
-  // =====================================
-
-  const [departmentComplaints, setDepartmentComplaints] = useState([
-    {
-      id: 'CLR-0021',
-      title: 'Computer Lab Systems Not Working',
-      submittedBy: 'Rahul Sharma',
-      category: 'Infrastructure',
-      priority: 'High',
-      date: '10 Nov 2026',
-      status: 'Approved',
-      assignedTo: 'Dr. Suresh Kumar',
-      description:
-        'Several computers in the computer laboratory are not functioning properly. Students are unable to complete their practical sessions.',
-      adminRemarks: 'Please verify this complaint before assignment.',
-      hodRemarks: 'Complaint reviewed and approved for assignment.',
-      resolutionDescription:
-        'The faulty RAM modules were replaced and the affected systems were tested.',
-      facultyRemarks: 'The laboratory systems are now operational.',
-    },
-    {
-      id: 'CLR-0025',
-      title: 'Projector Not Functioning',
-      submittedBy: 'Priya Kumar',
-      category: 'Equipment',
-      priority: 'Medium',
-      date: '11 Nov 2026',
-      status: 'Pending Approval',
-      assignedTo: 'Not Assigned',
-      description:
-        'The projector in the department seminar hall is not displaying any output.',
-      adminRemarks: 'HOD verification is required.',
-      hodRemarks: 'Awaiting HOD review.',
-    },
-    {
-      id: 'CLR-0028',
-      title: 'Internet Connectivity Issue',
-      submittedBy: 'Arjun Rao',
-      category: 'Network',
-      priority: 'High',
-      date: '12 Nov 2026',
-      status: 'In Progress',
-      assignedTo: 'Network Support Team',
-      description:
-        'Internet connectivity is frequently interrupted in the department.',
-      adminRemarks: 'Assigned to the network support team.',
-      hodRemarks: 'Complaint reviewed.',
-    },
-    {
-      id: 'CLR-0018',
-      title: 'Classroom Lighting Problem',
-      submittedBy: 'Sneha R',
-      category: 'Electrical',
-      priority: 'Low',
-      date: '08 Nov 2026',
-      status: 'Resolved',
-      assignedTo: 'Maintenance Team',
-      description:
-        'Some lights in the department classroom were not working.',
-      adminRemarks: 'Assigned to the maintenance team.',
-      hodRemarks: 'No additional remarks.',
-      resolutionDescription: 'The faulty lights were replaced.',
-      facultyRemarks: 'Lighting has been restored.',
-    },
-    {
-      id: 'CLR-0031',
-      title: 'Computer Lab Systems Not Working',
-      submittedBy: 'Rahul Sharma',
-      category: 'Infrastructure',
-      priority: 'High',
-      date: '12 Nov 2026',
-      status: 'Pending HOD Verification',
-      assignedTo: 'Dr. Suresh Kumar',
-      description:
-        'Several computers in the computer laboratory were not functioning properly.',
-      adminRemarks: 'Assigned to faculty for resolution.',
-      hodRemarks: 'Resolution evidence is awaiting verification.',
-      resolutionDescription:
-        'The faulty RAM modules were replaced and the affected systems were tested.',
-      facultyRemarks:
-        'Repaired and tested the affected computers. All systems are operational.',
-    },
-    {
-      id: 'CLR-0034',
-      title: 'Projector Not Functioning',
-      submittedBy: 'Priya Kumar',
-      category: 'Equipment',
-      priority: 'Medium',
-      date: '11 Nov 2026',
-      status: 'Forwarded to Admin',
-      assignedTo: 'Prof. Anil Rao',
-      description:
-        'The projector in the department seminar hall was not displaying any output.',
-      adminRemarks: 'Forwarded for final verification.',
-      hodRemarks: 'Resolution verified and forwarded to Admin.',
-      resolutionDescription:
-        'The HDMI connection was replaced and the projector display was tested successfully.',
-      facultyRemarks: 'The projector is now working properly.',
-    },
-  ]);
+  const [deptComplaintsList, setDeptComplaintsList] = useState([]);
+  const [deptComplaintsPagination, setDeptComplaintsPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 10,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+  const [deptComplaintsPage, setDeptComplaintsPage] = useState(1);
+  const [deptComplaintsLoading, setDeptComplaintsLoading] = useState(false);
+  const [deptComplaintsError, setDeptComplaintsError] = useState(null);
+  const [deptDetailLoading, setDeptDetailLoading] = useState(false);
 
   const [selectedDepartmentComplaint, setSelectedDepartmentComplaint] =
     useState(null);
 
   const [departmentSearch, setDepartmentSearch] = useState('');
   const [departmentStatusFilter, setDepartmentStatusFilter] = useState('All');
+
+  const fetchDepartmentComplaints = useCallback(async () => {
+    if (user?.role !== 'Department Head') {
+      setDeptComplaintsList([]);
+      setDeptComplaintsError('Access denied. Department Head authorization required.');
+      return;
+    }
+
+    setDeptComplaintsLoading(true);
+    setDeptComplaintsError(null);
+    try {
+      const params = new URLSearchParams({
+        page: String(deptComplaintsPage),
+        limit: '10',
+      });
+      if (departmentSearch.trim()) {
+        params.set('search', departmentSearch.trim());
+      }
+      if (departmentStatusFilter !== 'All') {
+        params.set('status', departmentStatusFilter);
+      }
+
+      const res = await api.get(`/complaints?${params.toString()}`);
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      setDeptComplaintsList(rows.map(mapHodComplaintRow).filter(Boolean));
+      if (res?.pagination) {
+        setDeptComplaintsPagination(res.pagination);
+      } else {
+        setDeptComplaintsPagination({
+          total: rows.length,
+          page: deptComplaintsPage,
+          limit: 10,
+          totalPages: 1,
+          hasNextPage: false,
+          hasPrevPage: deptComplaintsPage > 1,
+        });
+      }
+    } catch (err) {
+      setDeptComplaintsError(err?.message || 'Failed to load department complaints.');
+      setDeptComplaintsList([]);
+    } finally {
+      setDeptComplaintsLoading(false);
+    }
+  }, [user?.role, deptComplaintsPage, departmentSearch, departmentStatusFilter]);
+
+  useEffect(() => {
+    fetchDepartmentComplaints();
+  }, [fetchDepartmentComplaints]);
+
+  useEffect(() => {
+    setDeptComplaintsPage(1);
+  }, [departmentSearch, departmentStatusFilter]);
+
+  const handleViewDepartmentComplaint = async (complaint) => {
+    setSelectedDepartmentComplaint(complaint);
+    if (!complaint?.numericId) return;
+    setDeptDetailLoading(true);
+    try {
+      const res = await api.get(`/complaints/${complaint.numericId}`);
+      const full = res?.data?.complaint;
+      if (full) {
+        setSelectedDepartmentComplaint(mapHodComplaintRow(full));
+      }
+    } catch {
+      // Keep summary details visible if detail fetch fails
+    } finally {
+      setDeptDetailLoading(false);
+    }
+  };
 
   const [departmentCategoryFilter, setDepartmentCategoryFilter] =
     useState('All');
@@ -393,68 +440,18 @@ function HODDashboard() {
     useState('All');
 
   // =====================================
-  // NOTIFICATIONS DATA
+  // NOTIFICATIONS DATA (Real Backend Integration)
   // =====================================
 
-  const [notifications, setNotifications] = useState([
-    {
-      id: 1,
-      title: 'New Complaint Received',
-      message:
-        'A new complaint CLR-0041 has been forwarded by Admin for your approval.',
-      date: '13 Nov 2026',
-      time: '10:30 AM',
-      type: 'Complaint',
-      read: false,
-    },
-    {
-      id: 2,
-      title: 'Complaint Awaiting Approval',
-      message:
-        'Complaint CLR-0025 is waiting for your verification and approval.',
-      date: '13 Nov 2026',
-      time: '09:45 AM',
-      type: 'Approval',
-      read: false,
-    },
-    {
-      id: 3,
-      title: 'Resolution Submitted',
-      message:
-        'Dr. Suresh Kumar has submitted resolution evidence for complaint CLR-0031.',
-      date: '13 Nov 2026',
-      time: '09:15 AM',
-      type: 'Resolution',
-      read: false,
-    },
-    {
-      id: 4,
-      title: 'Resolution Returned to Faculty',
-      message:
-        'The resolution for complaint CLR-0036 was returned for necessary corrections.',
-      date: '12 Nov 2026',
-      time: '04:30 PM',
-      type: 'Update',
-      read: true,
-    },
-    {
-      id: 5,
-      title: 'Admin Verification Update',
-      message:
-        'Admin has updated the final verification status of complaint CLR-0018.',
-      date: '12 Nov 2026',
-      time: '02:15 PM',
-      type: 'Admin',
-      read: true,
-    },
-  ]);
-
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState(new Set());
+  const notifications = contextNotifications.filter((n) => !dismissedNotificationIds.has(n.id));
   const [notificationFilter, setNotificationFilter] = useState('All');
 
-  // Count unread notifications
-  const unreadNotificationCount = notifications.filter(
-    (notification) => !notification.read
-  ).length;
+  useEffect(() => {
+    if (activeMenu === 'Notifications' && typeof fetchNotifications === 'function') {
+      fetchNotifications().catch(() => {});
+    }
+  }, [activeMenu, fetchNotifications]);
 
   // Filter notifications
   const filteredNotifications = notifications.filter((notification) => {
@@ -470,24 +467,21 @@ function HODDashboard() {
   });
 
   // Mark individual notification as read
-  const markNotificationAsRead = (notificationId) => {
-    setNotifications((previousNotifications) =>
-      previousNotifications.map((notification) =>
-        notification.id === notificationId
-          ? { ...notification, read: true }
-          : notification
-      )
-    );
+  const markNotificationAsRead = async (notificationId) => {
+    try {
+      await contextMarkNotificationAsRead(notificationId);
+    } catch (err) {
+      console.warn('Failed to mark notification as read:', err);
+    }
   };
 
   // Mark all notifications as read
-  const markAllNotificationsAsRead = () => {
-    setNotifications((previousNotifications) =>
-      previousNotifications.map((notification) => ({
-        ...notification,
-        read: true,
-      }))
-    );
+  const markAllNotificationsAsRead = async () => {
+    try {
+      await contextMarkAllNotificationsAsRead();
+    } catch (err) {
+      console.warn('Failed to mark all notifications as read:', err);
+    }
   };
 
   // =====================================
@@ -498,54 +492,57 @@ function HODDashboard() {
     { name: 'Dashboard', icon: LayoutDashboard },
     { name: 'Raise Complaint', icon: PlusCircle },
     { name: 'Pending Verification', icon: Search },
-    { name: 'Resolution Verification', icon: ClipboardCheck },
     { name: 'Department Complaints', icon: ClipboardList },
     { name: 'Notifications', icon: Bell },
   ];
 
   // =====================================
-  // DASHBOARD SUMMARY CARDS
+  // DASHBOARD SUMMARY CARDS (live data)
   // =====================================
+
+  const hodByStatus = analytics?.by_status || {};
+  const formatHodVal = (val) =>
+    analyticsLoading ? '…' : analyticsError ? '—' : String(val ?? 0).padStart(2, '0');
 
   const summaryCards = [
     {
       title: 'Total Complaints',
-      value: '48',
+      value: formatHodVal(analytics?.total),
       description: 'Complaints reported in your department',
       icon: ClipboardList,
       color: 'blue',
     },
     {
       title: 'Pending Approvals',
-      value: '08',
+      value: formatHodVal((hodByStatus.submitted || 0) + (hodByStatus.under_review || 0)),
       description: 'Require your verification',
       icon: Clock,
       color: 'orange',
     },
     {
       title: 'Approved Complaints',
-      value: '25',
+      value: formatHodVal(hodByStatus.approved),
       description: 'Successfully approved',
       icon: CheckCircle2,
       color: 'green',
     },
     {
       title: 'Rejected Complaints',
-      value: '03',
+      value: formatHodVal(hodByStatus.rejected),
       description: 'Returned with remarks',
       icon: AlertCircle,
       color: 'red',
     },
     {
       title: 'Pending Resolution Verification',
-      value: '05',
+      value: formatHodVal(hodByStatus.awaiting_verification),
       description: 'Resolution evidence needs review',
       icon: FileText,
       color: 'purple',
     },
     {
       title: 'Resolved Complaints',
-      value: '12',
+      value: formatHodVal(analytics?.resolved_or_closed),
       description: 'Successfully completed',
       icon: CheckCircle2,
       color: 'teal',
@@ -553,39 +550,16 @@ function HODDashboard() {
   ];
 
   // =====================================
-  // RECENT COMPLAINTS
+  // RECENT COMPLAINTS (live from ComplaintContext)
   // =====================================
 
-  const recentComplaints = [
-    {
-      id: 'CLR-0021',
-      title: 'Computer Lab Systems Not Working',
-      submittedBy: 'Rahul Sharma',
-      category: 'Infrastructure',
-      status: 'Pending Approval',
-    },
-    {
-      id: 'CLR-0018',
-      title: 'Projector Not Functioning',
-      submittedBy: 'Priya Kumar',
-      category: 'Equipment',
-      status: 'Approved',
-    },
-    {
-      id: 'CLR-0015',
-      title: 'Internet Connectivity Issue',
-      submittedBy: 'Arjun Rao',
-      category: 'Network',
-      status: 'Pending Approval',
-    },
-    {
-      id: 'CLR-0012',
-      title: 'Classroom Lighting Problem',
-      submittedBy: 'Sneha R',
-      category: 'Electrical',
-      status: 'Resolved',
-    },
-  ];
+  const recentComplaints = (complaints || []).slice(0, 5).map((c) => ({
+    id: c.complaint_code || c.id || '',
+    title: c.title || '',
+    submittedBy: c.submittedBy || c.student || c.submitterName || 'N/A',
+    category: c.category || 'General',
+    status: c.status || '',
+  }));
 
   // =====================================
   // RAISE COMPLAINT HANDLERS
@@ -679,7 +653,6 @@ function HODDashboard() {
     setActiveMenu(menuName);
     setSidebarOpen(false);
     setSelectedComplaint(null);
-    setSelectedResolution(null);
     setSelectedDepartmentComplaint(null);
   };
 
@@ -752,16 +725,8 @@ function HODDashboard() {
 
     if (complaints.some((complaint) => String(complaint.id) === String(complaintId))) {
       updateComplaint(complaintId, verificationUpdate);
-    } else {
-      // Preserve and update the built-in sample complaint in local demo data.
-      setDepartmentComplaints((previous) =>
-        previous.map((complaint) =>
-          String(complaint.id) === String(complaintId)
-            ? { ...complaint, ...verificationUpdate }
-            : complaint
-        )
-      );
     }
+    fetchDepartmentComplaints();
 
     setSelectedComplaint(null);
 
@@ -807,15 +772,8 @@ function HODDashboard() {
 
     if (complaints.some((complaint) => String(complaint.id) === String(complaintId))) {
       updateComplaint(complaintId, verificationUpdate);
-    } else {
-      setDepartmentComplaints((previous) =>
-        previous.map((complaint) =>
-          String(complaint.id) === String(complaintId)
-            ? { ...complaint, ...verificationUpdate }
-            : complaint
-        )
-      );
     }
+    fetchDepartmentComplaints();
 
     setSelectedComplaint(null);
 
@@ -853,90 +811,18 @@ function HODDashboard() {
       isSample: false,
     }));
 
-  // Keep the original demo verification item visible alongside live Admin referrals.
-  const samplePendingApprovalList = departmentComplaints
-    .filter(
-      (complaint) =>
-        complaint.status === 'Pending Approval' ||
-        (complaint.status === 'Pending HOD Verification' &&
-          !complaints.some((live) => String(live.id) === String(complaint.id)))
-    )
-    .map((complaint) => ({
-      ...complaint,
-      status: 'Pending HOD Verification',
-      verificationRoute: 'HOD Verification Required',
-      hodVerification: 'Required',
-      isSample: true,
-    }));
-
-  const pendingApprovalList = [
-    ...livePendingApprovalList,
-    ...samplePendingApprovalList.filter(
-      (sample) => !livePendingApprovalList.some((live) => String(live.id) === String(sample.id))
-    ),
-  ];
+  const pendingApprovalList = livePendingApprovalList;
 
   // =====================================
-  // RESOLUTION VERIFICATION FILTER
+  // DEPARTMENT COMPLAINTS FILTERS (LIVE)
   // =====================================
 
-  const pendingResolutionList = resolutionComplaints.filter(
-    (complaint) =>
-      complaint.status === 'Pending HOD Verification'
+  const departmentCategoryOptions = Array.from(
+    new Set(deptComplaintsList.map((c) => c.category).filter(Boolean))
   );
 
-  // =====================================
-  // DEPARTMENT COMPLAINTS FILTERS
-  // =====================================
-
-  const sharedDepartmentComplaints = complaints
-    .filter(
-      (complaint) =>
-        normalizeDepartment(complaint.department || complaint.departmentName || '') ===
-        normalizeDepartment(hodDepartmentCode)
-    )
-    .map((complaint) => ({
-      ...complaint,
-      submittedBy:
-        complaint.student ||
-        complaint.submitterName ||
-        complaint.submittedBy ||
-        'Unknown',
-    }));
-
-  const allDepartmentComplaints = [
-    ...sharedDepartmentComplaints,
-    ...departmentComplaints.filter(
-      (sample) => !sharedDepartmentComplaints.some((item) => item.id === sample.id)
-    ),
-  ];
-
-  const filteredDepartmentComplaints = allDepartmentComplaints.filter(
+  const filteredDepartmentComplaints = deptComplaintsList.filter(
     (complaint) => {
-      const searchText = departmentSearch.trim().toLowerCase();
-
-      const searchableComplaintText = [
-        complaint.id,
-        complaint.title,
-        complaint.submittedBy,
-        complaint.category,
-        complaint.priority,
-        complaint.status,
-        complaint.description,
-        complaint.location,
-        complaint.assignedTo,
-        complaint.department,
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
-
-      const matchesSearch = searchableComplaintText.includes(searchText);
-
-      const matchesStatus =
-        departmentStatusFilter === 'All' ||
-        complaint.status === departmentStatusFilter;
-
       const matchesCategory =
         departmentCategoryFilter === 'All' ||
         complaint.category === departmentCategoryFilter;
@@ -945,12 +831,7 @@ function HODDashboard() {
         departmentPriorityFilter === 'All' ||
         complaint.priority === departmentPriorityFilter;
 
-      return (
-        matchesSearch &&
-        matchesStatus &&
-        matchesCategory &&
-        matchesPriority
-      );
+      return matchesCategory && matchesPriority;
     }
   );
 
@@ -968,7 +849,6 @@ function HODDashboard() {
       'Dashboard',
       'Raise Complaint',
       'Pending Verification',
-      'Resolution Verification',
       'Department Complaints',
       'Notifications',
       'My Profile',
@@ -986,8 +866,7 @@ function HODDashboard() {
 
     const complaintRecords = [
       ...complaints,
-      ...departmentComplaints,
-      ...resolutionComplaints,
+      ...deptComplaintsList,
     ];
     const matchingComplaint = complaintRecords.some((complaint) => {
       const searchableText = [
@@ -1041,71 +920,6 @@ function HODDashboard() {
     setDepartmentPriorityFilter('All');
     handleNavigation('Department Complaints');
     setGlobalSearch('');
-  };
-
-  // =====================================
-  // APPROVE RESOLUTION
-  // =====================================
-
-  const handleResolutionApprove = (complaintId) => {
-    const remarks = window.prompt(
-      'Enter your resolution verification remarks (optional):'
-    );
-
-    if (remarks === null) return;
-
-    setResolutionComplaints((previousComplaints) =>
-      previousComplaints.map((complaint) =>
-        complaint.id === complaintId
-          ? {
-              ...complaint,
-              status: 'Forwarded to Admin',
-              hodResolutionRemarks: remarks.trim(),
-            }
-          : complaint
-      )
-    );
-
-    setSelectedResolution(null);
-
-    window.alert(
-      'Resolution verified successfully! Forwarded to Admin for final verification.'
-    );
-  };
-
-  // =====================================
-  // REJECT RESOLUTION
-  // =====================================
-
-  const handleResolutionReject = (complaintId) => {
-    const remarks = window.prompt(
-      'Enter the reason for rejecting this resolution:'
-    );
-
-    if (remarks === null) return;
-
-    if (!remarks.trim()) {
-      window.alert('Rejection remarks are mandatory.');
-      return;
-    }
-
-    setResolutionComplaints((previousComplaints) =>
-      previousComplaints.map((complaint) =>
-        complaint.id === complaintId
-          ? {
-              ...complaint,
-              status: 'Returned to Faculty',
-              hodResolutionRemarks: remarks.trim(),
-            }
-          : complaint
-      )
-    );
-
-    setSelectedResolution(null);
-
-    window.alert(
-      'Resolution rejected and returned to faculty for correction.'
-    );
   };
 
   // =====================================
@@ -1935,270 +1749,162 @@ function HODDashboard() {
 
             )}
 
-          </div>
-
-        ) : activeMenu === 'Resolution Verification' ? (
-
-          /* =====================================
-             RESOLUTION VERIFICATION PAGE
-          ===================================== */
-
-          <div className="hod-content">
-
-            <section className="hod-welcome">
-
-              <div>
-                <h1>Resolution Verification</h1>
-
-                <p>
-                  Review resolution details and evidence submitted
-                  by faculty members.
-                </p>
-              </div>
-
-            </section>
-
-            <section className="hod-recent-section">
-
+            {/* DEADLINE EXTENSION REQUESTS SECTION */}
+            <section className="hod-recent-section" style={{ marginTop: '24px' }}>
               <div className="hod-section-heading">
-
                 <div>
-                  <h2>Resolutions Awaiting Verification</h2>
-
-                  <p>
-                    Verify the work completed by faculty before
-                    forwarding it to Admin.
-                  </p>
+                  <h2>Deadline Extension Requests</h2>
+                  <p>Review faculty extension requests awaiting departmental decision.</p>
                 </div>
-
                 <span className="hod-pending-count">
-                  {pendingResolutionList.length} Pending
+                  {extensionRequests.length} Pending
                 </span>
-
               </div>
 
-              {pendingResolutionList.length === 0 ? (
-
+              {loadingExtensions ? (
+                <p style={{ padding: '16px', color: '#64748b' }}>Loading extension requests...</p>
+              ) : extensionError ? (
+                <p style={{ padding: '16px', color: '#ef4444' }}>{extensionError}</p>
+              ) : extensionRequests.length === 0 ? (
                 <div className="hod-empty-state">
-
                   <CheckCircle2 size={40} />
-
                   <h3>All caught up!</h3>
-
-                  <p>
-                    There are no resolutions awaiting verification.
-                  </p>
-
+                  <p>There are no deadline extension requests awaiting review.</p>
                 </div>
-
               ) : (
-
                 <div className="hod-table-container">
-
                   <table className="hod-complaints-table">
-
                     <thead>
                       <tr>
-                        <th>Complaint ID</th>
-                        <th>Complaint Title</th>
-                        <th>Assigned Faculty</th>
-                        <th>Category</th>
-                        <th>Resolution Date</th>
+                        <th>Complaint</th>
+                        <th>Requested By</th>
+                        <th>Current Deadline</th>
+                        <th>Requested Deadline</th>
+                        <th>Reason</th>
                         <th>Action</th>
                       </tr>
                     </thead>
-
                     <tbody>
-
-                      {pendingResolutionList.map((complaint) => (
-
-                        <tr key={complaint.id}>
-
-                          <td>{complaint.id}</td>
-                          <td>{complaint.title}</td>
-                          <td>{complaint.facultyName}</td>
-                          <td>{complaint.category}</td>
-                          <td>{complaint.resolutionDate}</td>
-
+                      {extensionRequests.map((ext) => (
+                        <tr key={ext.id}>
+                          <td>
+                            <strong>{ext.complaint_code || `CMP-${ext.complaint_id}`}</strong>
+                            <div style={{ fontSize: '12px', color: '#64748b' }}>{ext.complaint_title}</div>
+                          </td>
+                          <td>{ext.requested_by_name || ext.responsible_user_name || 'Staff Member'}</td>
+                          <td>{ext.previous_deadline ? new Date(ext.previous_deadline).toLocaleString('en-GB') : 'N/A'}</td>
+                          <td style={{ fontWeight: 600, color: '#2563eb' }}>
+                            {new Date(ext.requested_deadline).toLocaleString('en-GB')}
+                          </td>
+                          <td style={{ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {ext.reason}
+                          </td>
                           <td>
                             <button
+                              type="button"
                               className="hod-view-all-btn"
-                              onClick={() =>
-                                setSelectedResolution(complaint)
-                              }
+                              onClick={() => {
+                                setSelectedExtension(ext);
+                                setExtensionReviewRemarks('');
+                              }}
                             >
-                              View Details
+                              Review
                             </button>
                           </td>
-
                         </tr>
-
                       ))}
-
                     </tbody>
-
                   </table>
-
                 </div>
-
               )}
-
             </section>
 
-            {/* RESOLUTION DETAILS MODAL */}
-
-            {selectedResolution && (
-
+            {/* EXTENSION REVIEW MODAL */}
+            {selectedExtension && (
               <div
                 className="hod-detail-modal-overlay"
-                onClick={() => setSelectedResolution(null)}
+                onClick={() => setSelectedExtension(null)}
               >
-
                 <div
                   className="hod-detail-modal"
                   onClick={(event) => event.stopPropagation()}
                 >
-
                   <div className="hod-modal-heading">
-
                     <div>
-                      <h2>Resolution Details</h2>
-                      <p>{selectedResolution.id}</p>
+                      <h2>Deadline Extension Request</h2>
+                      <p>{selectedExtension.complaint_code || `CMP-${selectedExtension.complaint_id}`}</p>
                     </div>
-
                     <button
+                      type="button"
                       className="hod-modal-close"
-                      onClick={() => setSelectedResolution(null)}
+                      onClick={() => setSelectedExtension(null)}
                       aria-label="Close modal"
                     >
                       <X size={21} />
                     </button>
-
                   </div>
 
                   <div className="hod-modal-body">
-
-                    <h3>{selectedResolution.title}</h3>
-
-                    <p className="hod-modal-description">
-                      {selectedResolution.description}
+                    <h3>{selectedExtension.complaint_title}</h3>
+                    <p className="hod-modal-description" style={{ marginTop: '8px' }}>
+                      <strong>Reason for Extension:</strong> {selectedExtension.reason}
                     </p>
 
                     <div className="hod-detail-grid">
-
                       <div>
-                        <span>Submitted By</span>
-                        <strong>
-                          {selectedResolution.submittedBy}
-                        </strong>
+                        <span>Requested By</span>
+                        <strong>{selectedExtension.requested_by_name || selectedExtension.responsible_user_name || 'Staff Member'}</strong>
                       </div>
-
                       <div>
-                        <span>Assigned Faculty</span>
-                        <strong>
-                          {selectedResolution.facultyName}
-                        </strong>
+                        <span>Department</span>
+                        <strong>{selectedExtension.responsible_department_name || 'Department'}</strong>
                       </div>
-
                       <div>
-                        <span>Category</span>
-                        <strong>
-                          {selectedResolution.category}
-                        </strong>
+                        <span>Current Deadline</span>
+                        <strong>{selectedExtension.previous_deadline ? new Date(selectedExtension.previous_deadline).toLocaleString('en-GB') : 'N/A'}</strong>
                       </div>
-
                       <div>
-                        <span>Priority</span>
-                        <strong>
-                          {selectedResolution.priority}
-                        </strong>
+                        <span>Requested Deadline</span>
+                        <strong style={{ color: '#2563eb' }}>{new Date(selectedExtension.requested_deadline).toLocaleString('en-GB')}</strong>
                       </div>
-
-                      <div>
-                        <span>Resolution Date</span>
-                        <strong>
-                          {selectedResolution.resolutionDate}
-                        </strong>
-                      </div>
-
                     </div>
 
-                    <div className="hod-admin-remarks">
-
-                      <strong>Faculty Resolution Description</strong>
-
-                      <p>
-                        {selectedResolution.resolutionDescription}
-                      </p>
-
+                    <div style={{ marginTop: '16px' }}>
+                      <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                        Review Remarks
+                      </label>
+                      <textarea
+                        rows="3"
+                        value={extensionReviewRemarks}
+                        onChange={(e) => setExtensionReviewRemarks(e.target.value)}
+                        placeholder="Enter remarks (optional for approval, minimum 5 characters for rejection)..."
+                        style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
+                      />
                     </div>
 
-                    <div className="hod-resolution-remarks">
-
-                      <strong>Faculty Remarks</strong>
-
-                      <p>
-                        {selectedResolution.facultyRemarks}
-                      </p>
-
-                    </div>
-
-                    <div className="hod-evidence-box">
-
-                      <div className="hod-evidence-icon">
-                        <FileText size={23} />
-                      </div>
-
-                      <div className="hod-evidence-info">
-
-                        <strong>Resolution Evidence</strong>
-
-                        <span>
-                          {selectedResolution.evidence}
-                        </span>
-
-                      </div>
-
-                      <span className="hod-evidence-label">
-                        Sample File
-                      </span>
-
-                    </div>
-
-                    <div className="hod-modal-actions">
-
+                    <div className="hod-modal-actions" style={{ marginTop: '20px' }}>
                       <button
+                        type="button"
                         className="hod-approve-btn"
-                        onClick={() =>
-                          handleResolutionApprove(
-                            selectedResolution.id
-                          )
-                        }
+                        disabled={submittingReview}
+                        onClick={() => handleApproveExtension(selectedExtension)}
                       >
                         <CheckCircle2 size={17} />
-                        Verify Resolution
+                        {submittingReview ? 'Approving...' : 'Approve Extension'}
                       </button>
-
                       <button
+                        type="button"
                         className="hod-reject-btn"
-                        onClick={() =>
-                          handleResolutionReject(
-                            selectedResolution.id
-                          )
-                        }
+                        disabled={submittingReview}
+                        onClick={() => handleRejectExtension(selectedExtension)}
                       >
                         <AlertCircle size={17} />
-                        Reject Resolution
+                        {submittingReview ? 'Rejecting...' : 'Reject Extension'}
                       </button>
-
                     </div>
-
                   </div>
-
                 </div>
-
               </div>
-
             )}
 
           </div>
@@ -2236,7 +1942,7 @@ function HODDashboard() {
                 </div>
 
                 <span className="hod-pending-count">
-                  {filteredDepartmentComplaints.length} Complaints
+                  {deptComplaintsPagination.total} Complaints
                 </span>
 
               </div>
@@ -2280,21 +1986,11 @@ function HODDashboard() {
                   style={departmentFilterStyle}
                 >
                   <option value="All">All Statuses</option>
-                  <option value="Pending Approval">Pending Approval</option>
-                  <option value="Approved">Approved</option>
-                  <option value="Rejected">Rejected</option>
-                  <option value="In Progress">In Progress</option>
-                  <option value="Pending HOD Verification">
-                    Pending HOD Verification
-                  </option>
-                  <option value="Forwarded to Admin">
-                    Forwarded to Admin
-                  </option>
-                  <option value="Returned to Faculty">
-                    Returned to Faculty
-                  </option>
-                  <option value="Resolved">Resolved</option>
-                  <option value="Closed">Closed</option>
+                  {Object.entries(ADMIN_STATUS_LABELS).map(([val, label]) => (
+                    <option key={val} value={val}>
+                      {label}
+                    </option>
+                  ))}
                 </select>
 
                 <select
@@ -2306,10 +2002,11 @@ function HODDashboard() {
                   style={departmentFilterStyle}
                 >
                   <option value="All">All Categories</option>
-                  <option value="Infrastructure">Infrastructure</option>
-                  <option value="Equipment">Equipment</option>
-                  <option value="Network">Network</option>
-                  <option value="Electrical">Electrical</option>
+                  {departmentCategoryOptions.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
                 </select>
 
                 <select
@@ -2330,7 +2027,40 @@ function HODDashboard() {
 
               {/* COMPLAINTS TABLE */}
 
-              {filteredDepartmentComplaints.length === 0 ? (
+              {deptComplaintsLoading ? (
+
+                <div className="hod-empty-state">
+
+                  <Clock size={40} />
+
+                  <h3>Loading department complaints...</h3>
+
+                  <p>Fetching authorized records for your department.</p>
+
+                </div>
+
+              ) : deptComplaintsError ? (
+
+                <div className="hod-empty-state">
+
+                  <AlertCircle size={40} />
+
+                  <h3>Unable to load department complaints</h3>
+
+                  <p>{deptComplaintsError}</p>
+
+                  {user?.role === 'Department Head' && (
+                    <button
+                      className="hod-view-all-btn"
+                      onClick={fetchDepartmentComplaints}
+                    >
+                      Retry
+                    </button>
+                  )}
+
+                </div>
+
+              ) : filteredDepartmentComplaints.length === 0 ? (
 
                 <div className="hod-empty-state">
 
@@ -2413,7 +2143,7 @@ function HODDashboard() {
                             <button
                               className="hod-view-all-btn"
                               onClick={() =>
-                                setSelectedDepartmentComplaint(complaint)
+                                handleViewDepartmentComplaint(complaint)
                               }
                             >
                               View Details
@@ -2430,6 +2160,32 @@ function HODDashboard() {
 
                 </div>
 
+              )}
+
+              {!deptComplaintsLoading && !deptComplaintsError && deptComplaintsPagination.totalPages > 1 && (
+                <div className="hod-section-header" style={{ marginTop: '14px' }}>
+                  <span>
+                    Page {deptComplaintsPagination.page} of {deptComplaintsPagination.totalPages}
+                  </span>
+                  <div style={{ display: 'flex', gap: '8px' }}>
+                    <button
+                      type="button"
+                      className="hod-view-all-btn"
+                      disabled={!deptComplaintsPagination.hasPrevPage}
+                      onClick={() => setDeptComplaintsPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </button>
+                    <button
+                      type="button"
+                      className="hod-view-all-btn"
+                      disabled={!deptComplaintsPagination.hasNextPage}
+                      onClick={() => setDeptComplaintsPage((p) => p + 1)}
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
               )}
 
             </section>
@@ -2470,7 +2226,9 @@ function HODDashboard() {
                     <h3>{selectedDepartmentComplaint.title}</h3>
 
                     <p className="hod-modal-description">
-                      {selectedDepartmentComplaint.description}
+                      {deptDetailLoading
+                        ? 'Loading full complaint details...'
+                        : selectedDepartmentComplaint.description || 'No description provided.'}
                     </p>
 
                     <div className="hod-detail-grid">

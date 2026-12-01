@@ -12,10 +12,12 @@ import './IssueCard.css';
 function IssueCard({ issue, onViewDetails }) {
 
   const getStatusClass = (status) => {
-    if (status === 'Pending') return 'issue-status-pending';
-    if (status === 'In Progress') return 'issue-status-progress';
-    if (status === 'Resolved') return 'issue-status-resolved';
-    if (status === 'Rejected') return 'issue-status-rejected';
+    if (!status) return '';
+    const s = String(status).toLowerCase();
+    if (s.includes('pending') || s.includes('submitted') || s.includes('review')) return 'issue-status-pending';
+    if (s.includes('progress') || s.includes('assigned') || s.includes('verification') || s.includes('reopen')) return 'issue-status-progress';
+    if (s.includes('resolved') || s.includes('closed')) return 'issue-status-resolved';
+    if (s.includes('reject')) return 'issue-status-rejected';
 
     return '';
   };

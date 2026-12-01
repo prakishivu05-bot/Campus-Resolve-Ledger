@@ -1,5 +1,5 @@
 import './ComplaintHistory.css';
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import {
   Search,
   Filter,
@@ -10,92 +10,82 @@ import {
   CalendarDays,
   MapPin,
   Eye,
+  AlertCircle,
 } from 'lucide-react';
+import api from '../utils/api';
+import { useAuth } from '../context/useAuth';
+import { filterHistoricalComplaints } from '../utils/secondary-tabs-helpers.js';
 
 function ComplaintHistory({ onViewDetails }) {
+  const { user } = useAuth();
+  const [historyComplaints, setHistoryComplaints] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
 
-  // Sample historical complaint records for frontend demonstration
-  const historyComplaints = [
-    {
-      id: 'CLR-0010',
-      title: 'Library Wi-Fi connectivity issue',
-      category: 'IT Support',
-      location: 'Central Library',
-      date: '02 Nov 2026',
-      status: 'Resolved',
-      priority: 'Medium',
-    },
-    {
-      id: 'CLR-0009',
-      title: 'Broken classroom furniture',
-      category: 'Infrastructure',
-      location: 'Block B Room 105',
-      date: '30 Oct 2026',
-      status: 'Resolved',
-      priority: 'Low',
-    },
-    {
-      id: 'CLR-0007',
-      title: 'Laboratory equipment maintenance',
-      category: 'Academics',
-      location: 'Computer Laboratory',
-      date: '22 Oct 2026',
-      status: 'Resolved',
-      priority: 'Medium',
-    },
-    {
-      id: 'CLR-0006',
-      title: 'Classroom lighting issue',
-      category: 'Infrastructure',
-      location: 'Block A Room 102',
-      date: '18 Oct 2026',
-      status: 'Closed',
-      priority: 'Low',
-    },
-    {
-      id: 'CLR-0005',
-      title: 'Library seating arrangement',
-      category: 'Library',
-      location: 'Central Library',
-      date: '12 Oct 2026',
-      status: 'Rejected',
-      priority: 'Low',
-    },
-  ];
+  const isStudent = user?.role === 'Student';
+
+  const loadHistory = useCallback(async () => {
+    if (!isStudent) {
+      setLoading(false);
+      setHistoryComplaints([]);
+      setError('Access denied. Complaint history is only available to authenticated students.');
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.get('/complaints?page=1&limit=50');
+      const rows = Array.isArray(res?.data) ? res.data : [];
+      setHistoryComplaints(filterHistoricalComplaints(rows));
+    } catch (err) {
+      setError(err?.message || 'Failed to load complaint history.');
+      setHistoryComplaints([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [isStudent]);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
 
   const filteredComplaints = historyComplaints.filter((complaint) => {
+    const q = searchTerm.trim().toLowerCase();
     const matchesSearch =
-      complaint.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      complaint.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      complaint.category.toLowerCase().includes(searchTerm.toLowerCase());
+      !q ||
+      complaint.id.toLowerCase().includes(q) ||
+      complaint.title.toLowerCase().includes(q) ||
+      complaint.category.toLowerCase().includes(q) ||
+      complaint.location.toLowerCase().includes(q);
 
     const matchesStatus =
-      statusFilter === 'All' || complaint.status === statusFilter;
+      statusFilter === 'All' ||
+      complaint.rawStatus === statusFilter.toLowerCase();
 
     return matchesSearch && matchesStatus;
   });
 
-  const resolvedCount = historyComplaints.filter(
-    (complaint) => complaint.status === 'Resolved'
-  ).length;
+  const resolvedCount = historyComplaints.filter((c) => c.rawStatus === 'resolved').length;
+  const closedCount = historyComplaints.filter((c) => c.rawStatus === 'closed').length;
+  const rejectedCount = historyComplaints.filter((c) => c.rawStatus === 'rejected').length;
 
-  const closedCount = historyComplaints.filter(
-    (complaint) => complaint.status === 'Closed'
-  ).length;
+  const getStatusLabel = (rawStatus) => {
+    if (rawStatus === 'resolved') return 'Resolved';
+    if (rawStatus === 'closed') return 'Closed';
+    if (rawStatus === 'rejected') return 'Rejected';
+    return rawStatus;
+  };
 
-  const rejectedCount = historyComplaints.filter(
-    (complaint) => complaint.status === 'Rejected'
-  ).length;
-
-  const getStatusClass = (status) => {
-    switch (status) {
-      case 'Resolved':
+  const getStatusClass = (rawStatus) => {
+    switch (rawStatus) {
+      case 'resolved':
         return 'history-status-resolved';
-      case 'Closed':
+      case 'closed':
         return 'history-status-closed';
-      case 'Rejected':
+      case 'rejected':
         return 'history-status-rejected';
       default:
         return '';
@@ -103,12 +93,11 @@ function ComplaintHistory({ onViewDetails }) {
   };
 
   const getPriorityClass = (priority) => {
-    return `history-priority-${priority.toLowerCase()}`;
+    return `history-priority-${(priority || 'medium').toLowerCase()}`;
   };
 
   return (
     <div className="complaint-history-page">
-
       {/* Page Introduction */}
       <div className="history-intro">
         <div>
@@ -129,7 +118,6 @@ function ComplaintHistory({ onViewDetails }) {
 
       {/* Summary Cards */}
       <div className="history-stats">
-
         <div className="history-stat-card">
           <div className="history-stat-icon history-total-icon">
             <FileText size={21} />
@@ -169,15 +157,12 @@ function ComplaintHistory({ onViewDetails }) {
             <span>Rejected</span>
           </div>
         </div>
-
       </div>
 
       {/* Search and Filter */}
       <div className="history-toolbar">
-
         <div className="history-search">
           <Search size={18} />
-
           <input
             type="text"
             placeholder="Search by complaint ID, title or category..."
@@ -188,7 +173,6 @@ function ComplaintHistory({ onViewDetails }) {
 
         <div className="history-filter">
           <Filter size={17} />
-
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
@@ -199,54 +183,58 @@ function ComplaintHistory({ onViewDetails }) {
             <option value="Rejected">Rejected</option>
           </select>
         </div>
-
       </div>
 
       {/* History Records */}
       <div className="history-records">
-
         <div className="history-list-heading">
           <h2>Historical Records</h2>
           <span>{filteredComplaints.length} records found</span>
         </div>
 
-        {filteredComplaints.length > 0 ? (
+        {loading ? (
+          <div className="history-empty">
+            <History size={35} />
+            <h3>Loading complaint history...</h3>
+            <p>Fetching your historical records from the ledger.</p>
+          </div>
+        ) : error ? (
+          <div className="history-empty">
+            <AlertCircle size={35} />
+            <h3>Unable to load complaint history</h3>
+            <p>{error}</p>
+            {isStudent && (
+              <button
+                type="button"
+                className="history-view-button"
+                onClick={loadHistory}
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        ) : filteredComplaints.length > 0 ? (
           filteredComplaints.map((complaint) => (
-
-            <div className="history-card" key={complaint.id}>
-
+            <div className="history-card" key={complaint.numericId || complaint.id}>
               <div className="history-card-top">
-
                 <div className="history-main-info">
-
-                  <span className="history-complaint-id">
-                    {complaint.id}
-                  </span>
-
+                  <span className="history-complaint-id">{complaint.id}</span>
                   <h3>{complaint.title}</h3>
-
-                  <span className="history-category">
-                    {complaint.category}
-                  </span>
-
+                  <span className="history-category">{complaint.category}</span>
                 </div>
 
                 <div className="history-badges">
-
-                  <span className={`history-status ${getStatusClass(complaint.status)}`}>
-                    {complaint.status}
+                  <span className={`history-status ${getStatusClass(complaint.rawStatus)}`}>
+                    {getStatusLabel(complaint.rawStatus)}
                   </span>
 
                   <span className={`history-priority ${getPriorityClass(complaint.priority)}`}>
                     {complaint.priority} Priority
                   </span>
-
                 </div>
-
               </div>
 
               <div className="history-details">
-
                 <div>
                   <MapPin size={16} />
                   <span>{complaint.location}</span>
@@ -256,15 +244,13 @@ function ComplaintHistory({ onViewDetails }) {
                   <CalendarDays size={16} />
                   <span>Submitted: {complaint.date}</span>
                 </div>
-
               </div>
 
               <div className="history-card-bottom">
-
                 <span className="history-outcome">
-                  {complaint.status === 'Resolved'
+                  {complaint.rawStatus === 'resolved'
                     ? 'Complaint successfully resolved'
-                    : complaint.status === 'Closed'
+                    : complaint.rawStatus === 'closed'
                       ? 'Complaint formally closed'
                       : 'Complaint was rejected'}
                 </span>
@@ -277,24 +263,21 @@ function ComplaintHistory({ onViewDetails }) {
                   <Eye size={16} />
                   View Details
                 </button>
-
               </div>
-
             </div>
-
           ))
         ) : (
-
           <div className="history-empty">
             <History size={35} />
             <h3>No historical records found</h3>
-            <p>Try changing your search or status filter.</p>
+            <p>
+              {historyComplaints.length === 0
+                ? 'You have no resolved, closed, or rejected complaints yet.'
+                : 'Try changing your search or status filter.'}
+            </p>
           </div>
-
         )}
-
       </div>
-
     </div>
   );
 }

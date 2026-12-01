@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useComplaints } from '../context/useComplaints';
+import api from '../utils/api';
 
 import {
   UserCheck,
@@ -24,53 +25,49 @@ import '../AssignComplaints.css';
 
 function AssignComplaints() {
   // =====================================
-  // SAMPLE FACULTY DATA
+  // REAL STAFF DIRECTORY DATA
   // =====================================
 
-  const facultyMembers = [
-    {
-      id: 'FAC001',
-      name: 'Dr. Anil Kumar',
-      department: 'CSE',
-      designation: 'Professor',
-    },
-    {
-      id: 'FAC002',
-      name: 'Prof. Meera Rao',
-      department: 'CSE',
-      designation: 'Assistant Professor',
-    },
-    {
-      id: 'FAC003',
-      name: 'Dr. Priya Sharma',
-      department: 'ECE',
-      designation: 'Associate Professor',
-    },
-    {
-      id: 'FAC004',
-      name: 'Prof. Rajesh Kumar',
-      department: 'ISE',
-      designation: 'Assistant Professor',
-    },
-    {
-      id: 'FAC005',
-      name: 'Dr. Sneha Patel',
-      department: 'EEE',
-      designation: 'Professor',
-    },
-    {
-      id: 'FAC006',
-      name: 'Prof. Kiran Rao',
-      department: 'ME',
-      designation: 'Assistant Professor',
-    },
-    {
-      id: 'FAC007',
-      name: 'Dr. Divya Shetty',
-      department: 'CIVIL',
-      designation: 'Associate Professor',
-    },
-  ];
+  const [facultyMembers, setFacultyMembers] = useState([]);
+  const [loadingFaculty, setLoadingFaculty] = useState(false);
+  const [facultyError, setFacultyError] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadDirectory() {
+      setLoadingFaculty(true);
+      setFacultyError(null);
+      try {
+        const response = await api.get('/staff');
+        const staffList = response?.data?.staff || response?.staff || [];
+        if (isMounted) {
+          setFacultyMembers(
+            staffList.map((s) => ({
+              id: s.id,
+              name: s.full_name,
+              department: s.department_name,
+              department_id: s.department_id,
+              email: s.email,
+              designation: 'Faculty / Staff',
+            }))
+          );
+        }
+      } catch (err) {
+        if (isMounted) {
+          setFacultyError(err.message || 'Failed to load faculty directory.');
+        }
+      } finally {
+        if (isMounted) {
+          setLoadingFaculty(false);
+        }
+      }
+    }
+
+    loadDirectory();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   // Complaints are shared with the other portals through ComplaintContext.
   const complaintContext = useComplaints();
@@ -78,6 +75,8 @@ function AssignComplaints() {
     ? complaintContext.complaints
     : [];
   const updateComplaint = complaintContext?.updateComplaint;
+  const assignComplaint = complaintContext?.assignComplaint;
+  const [submittingAssign, setSubmittingAssign] = useState(false);
 
   // =====================================
   // STATES
@@ -154,11 +153,18 @@ function AssignComplaints() {
   // =====================================
 
   const availableFaculty = selectedComplaint
-    ? facultyMembers.filter(
-        (faculty) =>
-          faculty.department === selectedComplaint.department
-      )
-    : [];
+    ? facultyMembers.filter((faculty) => {
+        if (faculty.department_id && selectedComplaint.department_id) {
+          return Number(faculty.department_id) === Number(selectedComplaint.department_id);
+        }
+        if (faculty.department && selectedComplaint.department) {
+          const facDept = faculty.department.toLowerCase();
+          const compDept = selectedComplaint.department.toLowerCase();
+          return facDept.includes(compDept) || compDept.includes(facDept);
+        }
+        return true;
+      })
+    : facultyMembers;
 
   // =====================================
   // OPEN ASSIGNMENT MODAL
@@ -190,44 +196,61 @@ function AssignComplaints() {
   // ASSIGN COMPLAINT
   // =====================================
 
-  const handleAssign = () => {
+  const handleAssign = async () => {
     if (!selectedFaculty) {
       alert('Please select a faculty member.');
       return;
     }
 
     const faculty = facultyMembers.find(
-      (member) => member.id === selectedFaculty
+      (member) => String(member.id) === String(selectedFaculty)
     );
 
-    if (!faculty) return;
-
-    if (typeof updateComplaint !== 'function') {
-      alert('Complaint sharing is unavailable. Please check ComplaintProvider setup.');
+    if (!faculty) {
+      alert('Selected faculty member not found in directory.');
       return;
     }
 
-    const timestamp = new Date().toISOString();
-    updateComplaint(selectedComplaint.id, {
-      assignedTo: faculty.name,
-      facultyId: faculty.id,
-      assignedToRole: 'Faculty',
-      remarks: assignmentRemarks.trim(),
-      status: 'Assigned',
-      updatedAt: timestamp,
-      history: [
-        ...(Array.isArray(selectedComplaint.history) ? selectedComplaint.history : []),
-        {
-          action: 'Complaint Assigned',
-          description: `Assigned to ${faculty.name}.`,
-          performedBy: 'Administrator',
-          role: 'Admin',
-          date: timestamp,
-        },
-      ],
-    });
+    setSubmittingAssign(true);
+    try {
+      if (typeof assignComplaint === 'function') {
+        await assignComplaint(selectedComplaint, {
+          assigned_to: Number(faculty.id),
+          department_id: selectedComplaint.department_id || faculty.department_id || undefined,
+          assignment_notes: assignmentRemarks.trim() || undefined,
+        });
 
-    closeModal();
+        alert(
+          `Complaint ${selectedComplaint.id || selectedComplaint.complaint_code} successfully assigned to ${faculty.name}!`
+        );
+      } else if (typeof updateComplaint === 'function') {
+        const timestamp = new Date().toISOString();
+        updateComplaint(selectedComplaint.id, {
+          assignedTo: faculty.name,
+          facultyId: faculty.id,
+          assignedToRole: 'Faculty',
+          remarks: assignmentRemarks.trim(),
+          status: 'Assigned',
+          updatedAt: timestamp,
+          history: [
+            ...(Array.isArray(selectedComplaint.history) ? selectedComplaint.history : []),
+            {
+              action: 'Complaint Assigned',
+              description: `Assigned to ${faculty.name}.`,
+              performedBy: 'Administrator',
+              role: 'Admin',
+              date: timestamp,
+            },
+          ],
+        });
+      }
+
+      closeModal();
+    } catch (err) {
+      alert(`Assignment failed:\n${err.message || 'Unable to complete assignment.'}`);
+    } finally {
+      setSubmittingAssign(false);
+    }
   };
 
   // Forward a complaint to the shared Management queue.
@@ -671,11 +694,11 @@ function AssignComplaints() {
                 <select
                   value={selectedFaculty}
                   onChange={(e) => setSelectedFaculty(e.target.value)}
-                  disabled={selectedComplaint.status !== 'Verified' && selectedComplaint.status !== 'Pending Verification'}
+                  disabled={submittingAssign || loadingFaculty}
                 >
 
                   <option value="">
-                    Select faculty member
+                    {loadingFaculty ? 'Loading faculty directory...' : 'Select faculty member'}
                   </option>
 
                   {availableFaculty.map((faculty) => (
@@ -684,14 +707,20 @@ function AssignComplaints() {
                       key={faculty.id}
                       value={faculty.id}
                     >
-                      {faculty.name} - {faculty.designation}
+                      {faculty.name} ({faculty.department || 'Staff'})
                     </option>
 
                   ))}
 
                 </select>
 
-                {availableFaculty.length === 0 && (
+                {facultyError && (
+                  <span className="as-no-faculty" style={{ color: '#ef4444' }}>
+                    {facultyError}
+                  </span>
+                )}
+
+                {!loadingFaculty && availableFaculty.length === 0 && (
                   <span className="as-no-faculty">
                     No faculty members are available for this department.
                   </span>

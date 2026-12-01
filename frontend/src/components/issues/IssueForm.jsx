@@ -1,5 +1,5 @@
 import './IssueForm.css';
-import { useState } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import {
   MapPin,
   Tag,
@@ -9,8 +9,16 @@ import {
   Send,
   X,
 } from 'lucide-react';
+import { ComplaintContext } from '../../context/complaintContext';
 
 function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
+  const complaintCtx = useContext(ComplaintContext);
+  const contextCategories = complaintCtx?.categories || [];
+  const categoriesLoading = Boolean(complaintCtx?.categoriesLoading);
+  const categoriesError = complaintCtx?.categoriesError || null;
+  const categoriesLoaded = Boolean(complaintCtx?.categoriesLoaded);
+  const fetchCategories = complaintCtx?.fetchCategories;
+
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
@@ -18,6 +26,18 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
   const [priority, setPriority] = useState('Medium');
   const [isConfidential, setIsConfidential] = useState(false);
   const [files, setFiles] = useState([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (typeof fetchCategories === 'function' && !categoriesLoaded && !categoriesLoading && !categoriesError) {
+      fetchCategories().catch(() => {});
+    }
+  }, [fetchCategories, categoriesLoaded, categoriesLoading, categoriesError]);
+
+  const categoryOptions = contextCategories.map((c) => ({
+    id: c.id,
+    name: c.category_name,
+  }));
 
   // Handle file selection
   const handleFileChange = (e) => {
@@ -39,7 +59,7 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
   };
 
   // Handle form submission
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (
@@ -52,10 +72,23 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
       return;
     }
 
+    if (title.trim().length < 5) {
+      alert('Title must be at least 5 characters.');
+      return;
+    }
+
+    if (description.trim().length < 10) {
+      alert('Description must be at least 10 characters.');
+      return;
+    }
+
+    const selectedCategory = categoryOptions.find((cat) => String(cat.id) === String(category));
+
     const issueData = {
       title: title.trim(),
       description: description.trim(),
-      category,
+      category: selectedCategory ? selectedCategory.name : category,
+      category_id: Number(category),
       location: location.trim(),
       priority,
       isConfidential,
@@ -63,7 +96,20 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
     };
 
     if (onSubmit) {
-      onSubmit(issueData);
+      setIsSubmitting(true);
+      try {
+        await onSubmit(issueData);
+        // Reset form inputs after successful submission
+        setTitle('');
+        setDescription('');
+        setCategory('');
+        setLocation('');
+        setPriority('Medium');
+        setIsConfidential(false);
+        setFiles([]);
+      } finally {
+        setIsSubmitting(false);
+      }
     } else {
       alert('Issue submitted successfully!');
     }
@@ -128,19 +174,41 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
             <select
               value={category}
               onChange={(e) => setCategory(e.target.value)}
+              disabled={categoriesLoading || Boolean(categoriesError) || (categoriesLoaded && categoryOptions.length === 0)}
               required
             >
-              <option value="">Select a category</option>
-              <option value="Infrastructure">Infrastructure</option>
-              <option value="Facilities">Facilities</option>
-              <option value="Academics">Academics</option>
-              <option value="IT Support">IT Support</option>
-              <option value="Hostel">Hostel</option>
-              <option value="Library">Library</option>
-              <option value="Cleanliness">Cleanliness</option>
-              <option value="Electrical">Electrical</option>
-              <option value="Other">Other</option>
+              {categoriesLoading ? (
+                <option value="">Loading categories...</option>
+              ) : categoriesError ? (
+                <option value="">Unable to load categories</option>
+              ) : categoriesLoaded && categoryOptions.length === 0 ? (
+                <option value="">No active categories available</option>
+              ) : (
+                <>
+                  <option value="">Select a category</option>
+                  {categoryOptions.map((cat) => (
+                    <option key={cat.id} value={String(cat.id)}>
+                      {cat.name}
+                    </option>
+                  ))}
+                </>
+              )}
             </select>
+
+            {categoriesError && (
+              <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', padding: '8px 10px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '12px' }}>
+                <span>{categoriesError}</span>
+                {typeof fetchCategories === 'function' && (
+                  <button
+                    type="button"
+                    onClick={() => fetchCategories().catch(() => {})}
+                    style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #fca5a5', background: '#ffffff', color: '#b91c1c', cursor: 'pointer', fontSize: '12px', fontWeight: 600 }}
+                  >
+                    Retry
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="complaint-field">
@@ -256,9 +324,13 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
 
           <p>Please review your issue before submitting.</p>
 
-          <button type="submit" className="complaint-submit-btn">
+          <button
+            type="submit"
+            className="complaint-submit-btn"
+            disabled={isSubmitting}
+          >
             <Send size={17} />
-            {submitButtonText}
+            {isSubmitting ? 'Submitting...' : submitButtonText}
           </button>
 
         </div>

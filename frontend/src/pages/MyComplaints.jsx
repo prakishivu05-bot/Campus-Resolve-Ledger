@@ -9,97 +9,63 @@ import {
 } from 'lucide-react';
 
 import IssueCard from '../components/issues/IssueCard';
+import { useComplaints } from '../context/useComplaints';
 
 import './MyComplaints.css';
 
 function MyComplaints({ onViewDetails, initialSearchTerm = '' }) {
+  const { complaints = [], loading, error, fetchComplaints } = useComplaints();
   const [searchTerm, setSearchTerm] = useState(initialSearchTerm);
   const [statusFilter, setStatusFilter] = useState('All');
 
-  // Sample issue data
-  const complaints = [
-    {
-      id: 'CLR-0012',
-      title: 'Classroom projector not working',
-      category: 'Infrastructure',
-      location: 'Block A Room 204',
-      date: '08 Nov 2026',
-      status: 'In Progress',
-      priority: 'High',
-      assignedTo: 'Infrastructure Department',
-      deadline: '15 Nov 2026',
-    },
-    {
-      id: 'CLR-0011',
-      title: 'Water cooler maintenance',
-      category: 'Facilities',
-      location: 'Main Block Ground Floor',
-      date: '05 Nov 2026',
-      status: 'Pending',
-      priority: 'Medium',
-      assignedTo: 'Facilities Department',
-      deadline: '18 Nov 2026',
-    },
-    {
-      id: 'CLR-0010',
-      title: 'Library Wi-Fi connectivity issue',
-      category: 'IT Support',
-      location: 'Central Library',
-      date: '02 Nov 2026',
-      status: 'Resolved',
-      priority: 'Medium',
-      assignedTo: 'IT Support Department',
-      deadline: '06 Nov 2026',
-    },
-    {
-      id: 'CLR-0009',
-      title: 'Broken classroom furniture',
-      category: 'Infrastructure',
-      location: 'Block B Room 105',
-      date: '30 Oct 2026',
-      status: 'Resolved',
-      priority: 'Low',
-      assignedTo: 'Infrastructure Department',
-      deadline: '04 Nov 2026',
-    },
-    {
-      id: 'CLR-0008',
-      title: 'Washroom cleanliness issue',
-      category: 'Cleanliness',
-      location: 'Block C First Floor',
-      date: '27 Oct 2026',
-      status: 'Pending',
-      priority: 'High',
-      assignedTo: 'Facilities Department',
-      deadline: '12 Nov 2026',
-    },
-  ];
-
-  // Search and filter
-  const filteredComplaints = complaints.filter((complaint) => {
-    const matchesSearch =
-      complaint.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      complaint.id.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      complaint.category.toLowerCase().includes(searchTerm.toLowerCase());
-
-    const matchesStatus =
-      statusFilter === 'All' || complaint.status === statusFilter;
-
-    return matchesSearch && matchesStatus;
-  });
-
-  // Summary counts
+  // Dynamic summary counts based on real complaint records
   const pendingCount = complaints.filter(
-    (complaint) => complaint.status === 'Pending'
+    (complaint) =>
+      complaint.status === 'Pending' ||
+      complaint.rawStatus === 'submitted' ||
+      complaint.rawStatus === 'under_review'
   ).length;
 
   const progressCount = complaints.filter(
-    (complaint) => complaint.status === 'In Progress'
+    (complaint) =>
+      complaint.status === 'In Progress' ||
+      ['assigned', 'in_progress', 'awaiting_verification', 'reopened'].includes(complaint.rawStatus)
   ).length;
 
   const resolvedCount = complaints.filter(
-    (complaint) => complaint.status === 'Resolved'
+    (complaint) =>
+      complaint.status === 'Resolved' ||
+      ['resolved', 'closed'].includes(complaint.rawStatus)
   ).length;
+
+  // Search and filter across real database fields
+  const filteredComplaints = complaints.filter((complaint) => {
+    const search = searchTerm.toLowerCase().trim();
+    const matchesSearch =
+      !search ||
+      (complaint.title || '').toLowerCase().includes(search) ||
+      (complaint.id || '').toLowerCase().includes(search) ||
+      (complaint.category || '').toLowerCase().includes(search) ||
+      (complaint.location || '').toLowerCase().includes(search);
+
+    let matchesStatus = true;
+    if (statusFilter === 'Pending') {
+      matchesStatus =
+        complaint.status === 'Pending' ||
+        complaint.rawStatus === 'submitted' ||
+        complaint.rawStatus === 'under_review';
+    } else if (statusFilter === 'In Progress') {
+      matchesStatus =
+        complaint.status === 'In Progress' ||
+        ['assigned', 'in_progress', 'awaiting_verification', 'reopened'].includes(complaint.rawStatus);
+    } else if (statusFilter === 'Resolved') {
+      matchesStatus =
+        complaint.status === 'Resolved' ||
+        ['resolved', 'closed'].includes(complaint.rawStatus);
+    }
+
+    return matchesSearch && matchesStatus;
+  });
 
   return (
     <div className="my-complaints-page">
@@ -210,7 +176,27 @@ function MyComplaints({ onViewDetails, initialSearchTerm = '' }) {
           <span>{filteredComplaints.length} issues found</span>
         </div>
 
-        {filteredComplaints.length > 0 ? (
+        {loading && complaints.length === 0 ? (
+          <div className="my-complaints-empty">
+            <FileText size={35} />
+            <h3>Loading your issues...</h3>
+            <p>Retrieving real-time complaint records from campus ledger.</p>
+          </div>
+        ) : error && complaints.length === 0 ? (
+          <div className="my-complaints-empty">
+            <AlertCircle size={35} style={{ color: '#dc2626' }} />
+            <h3 style={{ color: '#dc2626' }}>Failed to load complaints</h3>
+            <p>{error}</p>
+            <button
+              type="button"
+              className="view-all-btn"
+              onClick={() => fetchComplaints()}
+              style={{ marginTop: '12px' }}
+            >
+              Retry Connection
+            </button>
+          </div>
+        ) : filteredComplaints.length > 0 ? (
 
           filteredComplaints.map((complaint) => (
             <IssueCard
@@ -225,7 +211,11 @@ function MyComplaints({ onViewDetails, initialSearchTerm = '' }) {
           <div className="my-complaints-empty">
             <FileText size={35} />
             <h3>No issues found</h3>
-            <p>Try changing your search or status filter.</p>
+            <p>
+              {complaints.length === 0
+                ? 'You have not submitted any complaints yet.'
+                : 'Try changing your search or status filter.'}
+            </p>
           </div>
 
         )}

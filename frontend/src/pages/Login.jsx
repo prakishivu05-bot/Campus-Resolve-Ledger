@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth.js';
+import { getDashboardRouteForRole } from '../utils/auth-roles.js';
 
 import {
   ShieldCheck,
@@ -18,6 +20,7 @@ import './Login.css';
 
 function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
   const [selectedRole, setSelectedRole] = useState('Student');
 
   // Form input values
@@ -27,17 +30,19 @@ function Login() {
   // Password visibility
   const [showPassword, setShowPassword] = useState(false);
 
-  // Validation messages
+  // Validation messages & submission state
   const [loginIdError, setLoginIdError] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   // Validation patterns
   const usnPattern = /^1BI\d{2}[A-Z]{2}\d{3}$/;
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-  // Login ID validation
+  // Login ID validation: allows valid USN or email for Student, email for other roles
   const isLoginIdValid =
     selectedRole === 'Student'
-      ? usnPattern.test(loginId.trim().toUpperCase())
+      ? usnPattern.test(loginId.trim().toUpperCase()) || emailPattern.test(loginId.trim())
       : emailPattern.test(loginId.trim());
 
   // Password validation
@@ -58,66 +63,70 @@ function Login() {
     setLoginId('');
     setPassword('');
     setLoginIdError('');
+    setLoginError('');
     setShowPassword(false);
   };
 
   // Handle login submission
-  const handleLogin = (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
+    setLoginError('');
 
     const enteredLoginId = loginId.trim();
 
-    // Student USN validation
-    if (
-      selectedRole === 'Student' &&
-      !usnPattern.test(enteredLoginId.toUpperCase())
-    ) {
-      alert('Invalid USN! Example: 1BI24CS001');
-      return;
-    }
-
-    // Staff email validation
-    if (
-      selectedRole !== 'Student' &&
-      !emailPattern.test(enteredLoginId)
-    ) {
-      alert('Please enter a valid email address!');
-      return;
+    // Student USN or Email validation
+    if (selectedRole === 'Student') {
+      if (
+        !usnPattern.test(enteredLoginId.toUpperCase()) &&
+        !emailPattern.test(enteredLoginId)
+      ) {
+        setLoginIdError('Invalid USN format (e.g. 1BI24CS001) or email address.');
+        return;
+      }
+    } else {
+      if (!emailPattern.test(enteredLoginId)) {
+        setLoginIdError('Please enter a valid email address.');
+        return;
+      }
     }
 
     // Password validation
     if (!password.trim()) {
-      alert('Please enter your password!');
+      setLoginError('Please enter your password.');
       return;
     }
 
-    // FRONTEND DEMO LOGIN ONLY:
-    // This performs format validation and role-based navigation.
-    // Real credential verification and protected routes must be added
-    // when the backend authentication API is implemented.
-    const dashboardRoutes = {
-      Student: '/student-dashboard',
-      Faculty: '/faculty-dashboard',
-      HOD: '/hod-dashboard',
-      Management: '/management-dashboard',
-      Admin: '/admin-dashboard',
-    };
+    // Resolve email for student if USN was provided
+    let loginEmail = enteredLoginId;
+    if (selectedRole === 'Student' && !enteredLoginId.includes('@')) {
+      const storedEmail = localStorage.getItem(`crl_usn_email_${enteredLoginId.toUpperCase()}`);
+      if (storedEmail) {
+        loginEmail = storedEmail;
+      } else {
+        loginEmail = `${enteredLoginId.toLowerCase()}@campus.edu`;
+      }
+    }
 
-    const normalizedLoginId =
-      selectedRole === 'Student'
-        ? enteredLoginId.toUpperCase()
-        : enteredLoginId.toLowerCase();
-
-    sessionStorage.setItem(
-      'campusResolveDemoSession',
-      JSON.stringify({
-        role: selectedRole,
-        loginId: normalizedLoginId,
-        loginTime: new Date().toISOString(),
-      })
-    );
-
-    navigate(dashboardRoutes[selectedRole], { replace: true });
+    setSubmitting(true);
+    try {
+      const authenticatedUser = await login(loginEmail, password);
+      // Map authenticated role to canonical dashboard route
+      const targetRoute = getDashboardRouteForRole(authenticatedUser.role);
+      navigate(targetRoute, { replace: true });
+    } catch (err) {
+      const msg =
+        err.message ||
+        (err.status === 401
+          ? 'Invalid credentials. Please verify your email/USN and password.'
+          : err.status === 403
+            ? 'Your account has been deactivated. Please contact campus administration.'
+            : err.status === 429
+              ? 'Too many login attempts. Please try again after 15 minutes.'
+              : 'Login failed. Please check your network connection.');
+      setLoginError(msg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -344,14 +353,21 @@ function Login() {
 
             </div>
 
+            {/* ERROR DISPLAY */}
+            {loginError && (
+              <p className="login-error" style={{ marginBottom: '14px', textAlign: 'center' }}>
+                {loginError}
+              </p>
+            )}
+
             {/* SIGN IN BUTTON */}
 
             <button
               type="submit"
               className="login-submit"
-              disabled={!isLoginIdValid || !isPasswordValid}
+              disabled={submitting || !isLoginIdValid || !isPasswordValid}
             >
-              Sign In as {selectedRole}
+              {submitting ? 'Signing in...' : `Sign In as ${selectedRole}`}
             </button>
 
           </form>

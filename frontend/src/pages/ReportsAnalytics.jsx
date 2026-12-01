@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import api from '../utils/api';
 
 import {
   TrendingUp,
@@ -18,169 +19,99 @@ import {
 
 import '../ReportsAnalytics.css';
 
-// Static sample data is kept outside the component so its reference
-// remains stable and does not need to be listed as a useMemo dependency.
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-// =====================================
-// SAMPLE REPORT DATA
-// =====================================
-
-const reportData = [
-  {
-    id: 'CLR-0041',
-    department: 'CSE',
-    priority: 'High',
-    status: 'Pending Verification',
-    month: '2026-06',
-  },
-  {
-    id: 'CLR-0042',
-    department: 'ECE',
-    priority: 'Medium',
-    status: 'In Progress',
-    month: '2026-06',
-  },
-  {
-    id: 'CLR-0043',
-    department: 'ISE',
-    priority: 'High',
-    status: 'Resolved',
-    month: '2026-07',
-  },
-  {
-    id: 'CLR-0044',
-    department: 'EEE',
-    priority: 'Low',
-    status: 'Resolved',
-    month: '2026-07',
-  },
-  {
-    id: 'CLR-0045',
-    department: 'ME',
-    priority: 'Medium',
-    status: 'In Progress',
-    month: '2026-08',
-  },
-  {
-    id: 'CLR-0046',
-    department: 'CSE',
-    priority: 'High',
-    status: 'Pending Verification',
-    month: '2026-08',
-  },
-  {
-    id: 'CLR-0047',
-    department: 'ECE',
-    priority: 'Low',
-    status: 'Resolved',
-    month: '2026-09',
-  },
-  {
-    id: 'CLR-0048',
-    department: 'ISE',
-    priority: 'Medium',
-    status: 'In Progress',
-    month: '2026-09',
-  },
-  {
-    id: 'CLR-0049',
-    department: 'CIVIL',
-    priority: 'High',
-    status: 'Pending Verification',
-    month: '2026-10',
-  },
-  {
-    id: 'CLR-0050',
-    department: 'CSE',
-    priority: 'Medium',
-    status: 'Resolved',
-    month: '2026-10',
-  },
-  {
-    id: 'CLR-0051',
-    department: 'EEE',
-    priority: 'Low',
-    status: 'In Progress',
-    month: '2026-11',
-  },
-  {
-    id: 'CLR-0052',
-    department: 'ECE',
-    priority: 'High',
-    status: 'Resolved',
-    month: '2026-11',
-  },
-];
-
-const departments = [
-  'All Departments',
-  'CSE',
-  'ISE',
-  'ECE',
-  'EEE',
-  'ME',
-  'CIVIL',
-];
+function formatMonthLabel(ym) {
+  const parts = String(ym || '').split('-');
+  if (parts.length !== 2) return ym;
+  const idx = Number(parts[1]) - 1;
+  return MONTH_NAMES[idx] || ym;
+}
 
 function ReportsAnalytics() {
-
-
   const [departmentFilter, setDepartmentFilter] =
     useState('All Departments');
 
   const [periodFilter, setPeriodFilter] = useState('All Time');
+  const [analytics, setAnalytics] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
-  // =====================================
-  // FILTER REPORT DATA
-  // =====================================
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
 
-  const filteredData = useMemo(() => {
-    let data = reportData;
-
-    if (departmentFilter !== 'All Departments') {
-      data = data.filter(
-        (item) => item.department === departmentFilter
-      );
-    }
-
+    let endpoint = '/analytics/admin';
     if (periodFilter !== 'All Time') {
       const months = Number(periodFilter);
-
-      const filteredMonths = reportData
-        .map((item) => item.month)
-        .filter((month, index, array) => array.indexOf(month) === index)
-        .sort()
-        .slice(-months);
-
-      data = data.filter((item) =>
-        filteredMonths.includes(item.month)
-      );
+      const now = new Date();
+      const from = new Date(now.getFullYear(), now.getMonth() - months, now.getDate());
+      const dateFrom = from.toISOString().slice(0, 10);
+      const dateTo = now.toISOString().slice(0, 10);
+      endpoint = `/analytics/admin?date_from=${encodeURIComponent(dateFrom)}&date_to=${encodeURIComponent(dateTo)}`;
     }
 
-    return data;
-  }, [departmentFilter, periodFilter]);
+    api.get(endpoint)
+      .then((res) => {
+        if (!cancelled) setAnalytics(res?.data || null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setAnalytics(null);
+          setError(err.message || 'Failed to load analytics.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [periodFilter, reloadKey]);
+
+  const departments = useMemo(() => {
+    const deptNames = (analytics?.department_breakdown || []).map((d) => d.department_name);
+    return ['All Departments', ...deptNames];
+  }, [analytics]);
 
   // =====================================
-  // SUMMARY COUNTS
+  // SUMMARY COUNTS (live from /analytics/admin)
   // =====================================
 
-  const totalComplaints = filteredData.length;
+  const ct = analytics?.complaint_totals || {};
+  const byStatus = ct.by_status || {};
+  const bySeverity = ct.by_severity || {};
 
-  const pendingCount = filteredData.filter(
-    (item) => item.status === 'Pending Verification'
-  ).length;
+  const selectedDeptRow = useMemo(() => {
+    if (departmentFilter === 'All Departments') return null;
+    return (analytics?.department_breakdown || []).find(
+      (d) => d.department_name === departmentFilter
+    ) || null;
+  }, [analytics, departmentFilter]);
 
-  const progressCount = filteredData.filter(
-    (item) => item.status === 'In Progress'
-  ).length;
+  const totalComplaints = selectedDeptRow
+    ? Number(selectedDeptRow.total) || 0
+    : Number(ct.total) || 0;
 
-  const resolvedCount = filteredData.filter(
-    (item) => item.status === 'Resolved'
-  ).length;
+  const pendingCount = selectedDeptRow
+    ? Number(selectedDeptRow.pending) || 0
+    : (Number(byStatus.submitted) || 0) + (Number(byStatus.under_review) || 0);
 
-  const highPriorityCount = filteredData.filter(
-    (item) => item.priority === 'High'
-  ).length;
+  const resolvedCount = selectedDeptRow
+    ? Number(selectedDeptRow.resolved_or_closed) || 0
+    : Number(ct.resolved_or_closed) || 0;
+
+  const progressCount = selectedDeptRow
+    ? Math.max(0, totalComplaints - pendingCount - resolvedCount)
+    : (Number(byStatus.assigned) || 0) +
+      (Number(byStatus.in_progress) || 0) +
+      (Number(byStatus.awaiting_verification) || 0) +
+      (Number(byStatus.reopened) || 0);
+
+  const highPriorityCount = selectedDeptRow
+    ? Number(selectedDeptRow.high_severity) || 0
+    : Number(bySeverity.high) || 0;
 
   const resolutionRate =
     totalComplaints > 0
@@ -191,25 +122,18 @@ function ReportsAnalytics() {
   // DEPARTMENT ANALYSIS
   // =====================================
 
-  const departmentStats = departments
-    .filter((department) => department !== 'All Departments')
-    .map((department) => {
-      const complaints = filteredData.filter(
-        (item) => item.department === department
-      );
-
-      return {
-        name: department,
-        total: complaints.length,
-        resolved: complaints.filter(
-          (item) => item.status === 'Resolved'
-        ).length,
-        pending: complaints.filter(
-          (item) => item.status === 'Pending Verification'
-        ).length,
-      };
-    })
-    .filter((item) => item.total > 0);
+  const departmentStats = useMemo(() => {
+    const rows = (analytics?.department_breakdown || []).map((d) => ({
+      name: d.department_name,
+      total: Number(d.total) || 0,
+      resolved: Number(d.resolved_or_closed) || 0,
+      pending: Number(d.pending) || 0,
+    }));
+    if (departmentFilter !== 'All Departments') {
+      return rows.filter((r) => r.name === departmentFilter);
+    }
+    return rows;
+  }, [analytics, departmentFilter]);
 
   const maxDepartmentCount = Math.max(
     1,
@@ -223,23 +147,17 @@ function ReportsAnalytics() {
   const priorityStats = [
     {
       name: 'High',
-      count: filteredData.filter(
-        (item) => item.priority === 'High'
-      ).length,
+      count: highPriorityCount,
       className: 'ra-high',
     },
     {
       name: 'Medium',
-      count: filteredData.filter(
-        (item) => item.priority === 'Medium'
-      ).length,
+      count: selectedDeptRow ? '—' : Number(bySeverity.medium) || 0,
       className: 'ra-medium',
     },
     {
       name: 'Low',
-      count: filteredData.filter(
-        (item) => item.priority === 'Low'
-      ).length,
+      count: selectedDeptRow ? '—' : Number(bySeverity.low) || 0,
       className: 'ra-low',
     },
   ];
@@ -270,19 +188,13 @@ function ReportsAnalytics() {
   // MONTHLY TREND
   // =====================================
 
-  const monthlyStats = [
-    { month: 'Jun', key: '2026-06' },
-    { month: 'Jul', key: '2026-07' },
-    { month: 'Aug', key: '2026-08' },
-    { month: 'Sep', key: '2026-09' },
-    { month: 'Oct', key: '2026-10' },
-    { month: 'Nov', key: '2026-11' },
-  ].map((item) => ({
-    ...item,
-    total: filteredData.filter(
-      (complaint) => complaint.month === item.key
-    ).length,
-  }));
+  const monthlyStats = useMemo(() => {
+    return (analytics?.monthly_trend || []).map((item) => ({
+      month: formatMonthLabel(item.month),
+      key: item.month,
+      total: Number(item.count) || 0,
+    }));
+  }, [analytics]);
 
   const maxMonthlyCount = Math.max(
     1,
@@ -294,25 +206,23 @@ function ReportsAnalytics() {
   // =====================================
 
   const exportReport = () => {
-    if (filteredData.length === 0) {
+    if (departmentStats.length === 0) {
       alert('There is no report data to export.');
       return;
     }
 
     const headers = [
-      'Complaint ID',
       'Department',
-      'Priority',
-      'Status',
-      'Month',
+      'Total Complaints',
+      'Pending',
+      'Resolved',
     ];
 
-    const rows = filteredData.map((item) => [
-      item.id,
-      item.department,
-      item.priority,
-      item.status,
-      item.month,
+    const rows = departmentStats.map((item) => [
+      item.name,
+      item.total,
+      item.pending,
+      item.resolved,
     ]);
 
     const csvContent = [
@@ -470,6 +380,19 @@ function ReportsAnalytics() {
 
       {/* SUMMARY CARDS */}
 
+      {error && (
+        <div style={{ marginBottom: '16px', padding: '12px 16px', borderRadius: '10px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px' }}>
+          <span>{error}</span>
+          <button
+            type="button"
+            className="ra-reset-btn"
+            onClick={() => setReloadKey((k) => k + 1)}
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <section className="ra-summary-grid">
 
         <div className="ra-summary-card">
@@ -480,7 +403,7 @@ function ReportsAnalytics() {
 
           <p>Total Complaints</p>
 
-          <h2>{totalComplaints}</h2>
+          <h2>{loading ? '…' : error ? '—' : totalComplaints}</h2>
 
           <span>Complaints in selected period</span>
 
@@ -494,7 +417,7 @@ function ReportsAnalytics() {
 
           <p>Pending Verification</p>
 
-          <h2>{pendingCount}</h2>
+          <h2>{loading ? '…' : error ? '—' : pendingCount}</h2>
 
           <span>Awaiting admin review</span>
 
@@ -508,7 +431,7 @@ function ReportsAnalytics() {
 
           <p>In Progress</p>
 
-          <h2>{progressCount}</h2>
+          <h2>{loading ? '…' : error ? '—' : progressCount}</h2>
 
           <span>Currently being resolved</span>
 
@@ -522,7 +445,7 @@ function ReportsAnalytics() {
 
           <p>Resolved Complaints</p>
 
-          <h2>{resolvedCount}</h2>
+          <h2>{loading ? '…' : error ? '—' : resolvedCount}</h2>
 
           <span>Successfully completed</span>
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   FileText,
@@ -17,6 +18,7 @@ import {
   XCircle,
 } from 'lucide-react';
 
+import { useComplaints } from '../../context/useComplaints';
 import './IssueDetails.css';
 
 function IssueDetails({
@@ -32,6 +34,41 @@ function IssueDetails({
   onHodVerify,
   onAssignIssue,
 }) {
+  const {
+    fetchResolutionsForComplaint,
+    downloadEvidenceAttachment,
+    verifyResolution: submitVerification,
+    fetchComplaints,
+  } = useComplaints();
+
+  const [resolutions, setResolutions] = useState([]);
+  const [loadingResolutions, setLoadingResolutions] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const [downloadingId, setDownloadingId] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (selectedIssue && typeof fetchResolutionsForComplaint === 'function') {
+      setLoadingResolutions(true);
+      fetchResolutionsForComplaint(selectedIssue)
+        .then((list) => {
+          if (isMounted) setResolutions(list || []);
+        })
+        .catch((err) => {
+          console.warn('Could not load resolutions for complaint:', err);
+          if (isMounted) setResolutions([]);
+        })
+        .finally(() => {
+          if (isMounted) setLoadingResolutions(false);
+        });
+    } else {
+      setResolutions([]);
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedIssue?.id, selectedIssue?.numericId]);
+
   const defaultDetails = {
     id: 'Not available',
     title: 'Issue details unavailable',
@@ -98,11 +135,31 @@ function IssueDetails({
         : undefined),
   };
 
-  // Both Resolved and Closed mean that the issue has been resolved.
-  const isResolved =
-    issue.status === 'Resolved' || issue.status === 'Closed';
+  // Resolution and status derivation
+  const activeResolution =
+    resolutions.find((r) => r.status === 'submitted') || resolutions[0];
 
-  const isClosed = issue.status === 'Closed';
+  const isClosed =
+    issue.status === 'Closed' ||
+    issue.rawStatus === 'closed' ||
+    (resolutions && resolutions.some((r) => r.status === 'accepted'));
+
+  const isAwaitingVerification =
+    issue.rawStatus === 'awaiting_verification' ||
+    (resolutions && resolutions.some((r) => r.status === 'submitted')) ||
+    (issue.status === 'Resolved' && !isClosed);
+
+  const isResolved =
+    issue.status === 'Resolved' || isClosed || isAwaitingVerification;
+
+  const backendEvidence = resolutions.flatMap((r) =>
+    (r.evidence || []).map((e) => ({ ...e, resolutionId: r.id }))
+  );
+  const allEvidence = [
+    ...backendEvidence,
+    ...(issue.resolutionEvidence || []),
+  ];
+  const hasEvidence = allEvidence.length > 0;
 
   const normalizedRole = role.toLowerCase();
 
@@ -183,11 +240,13 @@ function IssueDetails({
       title: 'Resolution',
       description: isClosed
         ? 'The reporter has verified the resolution and the issue is closed.'
-        : isResolved
-          ? 'The issue has been marked as resolved.'
-          : 'Waiting for the issue to be resolved.',
-      date: issue.resolvedDate || `Expected by ${issue.deadline}`,
-      completed: isResolved,
+        : isAwaitingVerification
+          ? 'Staff submitted resolution work and evidence. Awaiting student verification.'
+          : isResolved
+            ? 'The issue has been marked as resolved.'
+            : 'Waiting for the issue to be resolved.',
+      date: issue.resolvedDate || (activeResolution?.submitted_at ? new Date(activeResolution.submitted_at).toLocaleDateString('en-GB') : `Expected by ${issue.deadline}`),
+      completed: isAwaitingVerification || isResolved || isClosed,
     },
   ];
 
@@ -197,6 +256,100 @@ function IssueDetails({
       callback(issue);
     } else {
       alert(message);
+    }
+  };
+
+  const handleVerifyAccept = async () => {
+    if (!activeResolution) {
+      handleAction(onVerifyResolution, 'Resolution verified successfully!');
+      return;
+    }
+    const confirmed = window.confirm(
+      'Are you satisfied that this issue has been resolved properly? This will accept the resolution and mark the complaint as Closed.'
+    );
+    if (!confirmed) return;
+
+    setVerifying(true);
+    try {
+      await submitVerification(activeResolution.id, {
+        decision: 'accepted',
+        remarks: 'Resolution accepted by student.'
+      });
+      alert('Resolution accepted successfully! Complaint is now closed.');
+      if (typeof onVerifyResolution === 'function') {
+        onVerifyResolution(issue);
+      }
+      const updated = await fetchResolutionsForComplaint(issue);
+      setResolutions(updated || []);
+      if (typeof fetchComplaints === 'function') {
+        await fetchComplaints();
+      }
+    } catch (err) {
+      alert(`Failed to verify resolution: ${err.message || 'Server error'}`);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleVerifyDispute = async () => {
+    if (!activeResolution) {
+      handleAction(onReopenIssue, 'Issue reopened successfully!');
+      return;
+    }
+    const reason = window.prompt(
+      'Please describe why the resolution is incomplete or unsatisfactory (minimum 15 characters):'
+    );
+    if (reason === null) return;
+
+    const trimmedReason = reason.trim();
+    if (trimmedReason.length < 15) {
+      alert('Dispute remarks are mandatory and must contain at least 15 characters explaining the issue.');
+      return;
+    }
+
+    setVerifying(true);
+    try {
+      await submitVerification(activeResolution.id, {
+        decision: 'disputed',
+        remarks: trimmedReason
+      });
+      alert('Resolution disputed. The complaint has been reopened for staff investigation.');
+      if (typeof onReopenIssue === 'function') {
+        onReopenIssue(issue);
+      }
+      const updated = await fetchResolutionsForComplaint(issue);
+      setResolutions(updated || []);
+      if (typeof fetchComplaints === 'function') {
+        await fetchComplaints();
+      }
+    } catch (err) {
+      alert(`Failed to dispute resolution: ${err.message || 'Server error'}`);
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  const handleDownloadAttachment = async (resId, attachment) => {
+    const targetResId = resId || activeResolution?.id;
+    if (!targetResId || !attachment?.id) {
+      alert('Evidence download is not available for this file.');
+      return;
+    }
+    setDownloadingId(attachment.id);
+    try {
+      const blob = await downloadEvidenceAttachment(targetResId, attachment.id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = attachment.original_filename || 'evidence-file';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`Failed to download attachment: ${err.message || 'Server error'}`);
+    } finally {
+      setDownloadingId(null);
     }
   };
 
@@ -213,7 +366,7 @@ function IssueDetails({
           <p className="details-action-description">
             {isClosed
               ? 'You have verified this resolution. The issue is now closed.'
-              : isResolved
+              : isAwaitingVerification
                 ? 'Please verify whether the issue has actually been fixed or reopen it if the problem still exists.'
                 : 'You can verify the resolution or reopen this issue after it has been marked as resolved.'}
           </p>
@@ -221,39 +374,29 @@ function IssueDetails({
           <button
             type="button"
             className={
-              isResolved && !isClosed
+              isAwaitingVerification && !isClosed
                 ? 'details-action-button'
                 : 'details-disabled-button'
             }
-            disabled={!isResolved || isClosed}
-            onClick={() =>
-              handleAction(
-                onVerifyResolution,
-                'Resolution verified successfully!'
-              )
-            }
+            disabled={!isAwaitingVerification || isClosed || verifying}
+            onClick={handleVerifyAccept}
           >
             <CheckCircle2 size={17} />
-            {isClosed ? 'Resolution Verified' : 'Verify Resolution'}
+            {isClosed ? 'Resolution Verified' : (verifying ? 'Verifying...' : 'Verify Resolution')}
           </button>
 
           <button
             type="button"
             className={
-              isResolved && !isClosed
+              isAwaitingVerification && !isClosed
                 ? 'details-action-button details-reopen-button'
                 : 'details-disabled-button'
             }
-            disabled={!isResolved || isClosed}
-            onClick={() =>
-              handleAction(
-                onReopenIssue,
-                'Issue reopened successfully!'
-              )
-            }
+            disabled={!isAwaitingVerification || isClosed || verifying}
+            onClick={handleVerifyDispute}
           >
             <RefreshCcw size={17} />
-            Reopen Issue
+            {verifying ? 'Updating...' : 'Reopen Issue'}
           </button>
         </>
       );
@@ -604,6 +747,67 @@ function IssueDetails({
             </div>
           </div>
 
+          {/* RESOLUTION DETAILS (if resolution exists) */}
+          {resolutions && resolutions.length > 0 && (
+            <div className="details-card">
+              <div className="details-card-heading">
+                <CheckCircle2 size={21} />
+                <h2>Resolution Details</h2>
+              </div>
+
+              {resolutions.map((res) => (
+                <div
+                  key={res.id}
+                  style={{
+                    marginBottom: '14px',
+                    borderBottom: resolutions.length > 1 ? '1px solid #f1f5f9' : 'none',
+                    paddingBottom: resolutions.length > 1 ? '12px' : '0',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      marginBottom: '6px',
+                    }}
+                  >
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>
+                      Submitted {res.submitted_at ? new Date(res.submitted_at).toLocaleDateString('en-GB') : ''}
+                      {res.submitted_by?.full_name ? ` by ${res.submitted_by.full_name}` : ''}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '11px',
+                        fontWeight: 600,
+                        padding: '2px 8px',
+                        borderRadius: '4px',
+                        textTransform: 'capitalize',
+                        background:
+                          res.status === 'accepted'
+                            ? '#dcfce7'
+                            : res.status === 'disputed'
+                              ? '#fee2e2'
+                              : '#fef3c7',
+                        color:
+                          res.status === 'accepted'
+                            ? '#166534'
+                            : res.status === 'disputed'
+                              ? '#991b1b'
+                              : '#92400e',
+                      }}
+                    >
+                      {res.status === 'submitted' ? 'Awaiting Verification' : res.status}
+                    </span>
+                  </div>
+                  <p style={{ fontSize: '13px', color: '#334155', lineHeight: 1.6, margin: 0 }}>
+                    {res.resolution_description}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+
           {/* RESOLUTION EVIDENCE */}
           <div className="details-card">
             <div className="details-card-heading">
@@ -611,12 +815,57 @@ function IssueDetails({
               <h2>Resolution Evidence</h2>
             </div>
 
-            {issue.resolutionEvidence?.length > 0 ? (
+            {hasEvidence ? (
               <div className="details-evidence-list">
-                {issue.resolutionEvidence.map((file, index) => (
-                  <div key={index}>
-                    <FileText size={18} />
-                    <span>{file.name || file}</span>
+                {allEvidence.map((file, index) => (
+                  <div
+                    key={file.id || index}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '8px 10px',
+                      background: '#f8fafc',
+                      borderRadius: '6px',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+                      <FileText size={18} style={{ flexShrink: 0 }} />
+                      <div style={{ minWidth: 0 }}>
+                        <div style={{ fontWeight: 500, fontSize: '13px', overflowWrap: 'anywhere' }}>
+                          {file.original_filename || file.name || 'Evidence Attachment'}
+                        </div>
+                        <small style={{ color: '#94a3b8', fontSize: '11px' }}>
+                          {file.file_size
+                            ? `${Math.max(1, Math.round(file.file_size / 1024))} KB`
+                            : file.size
+                              ? `${Math.max(1, Math.round(file.size / 1024))} KB`
+                              : ''}
+                          {file.mime_type ? ` · ${file.mime_type}` : ''}
+                        </small>
+                      </div>
+                    </div>
+                    {file.id && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleDownloadAttachment(file.resolutionId || activeResolution?.id, file)
+                        }
+                        disabled={downloadingId === file.id}
+                        style={{
+                          background: 'none',
+                          border: '1px solid #cbd5e1',
+                          borderRadius: '4px',
+                          padding: '4px 8px',
+                          fontSize: '11px',
+                          cursor: 'pointer',
+                          color: '#2563eb',
+                          flexShrink: 0,
+                        }}
+                      >
+                        {downloadingId === file.id ? 'Downloading...' : 'Download'}
+                      </button>
+                    )}
                   </div>
                 ))}
               </div>

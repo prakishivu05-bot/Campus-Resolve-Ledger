@@ -1,6 +1,7 @@
 import { applyPortalAppearance } from '../utils/portalAppearance';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth';
 import {
   ShieldCheck, LayoutDashboard, ClipboardList, AlertTriangle, History,
   BarChart3, Bell, Settings, LogOut, Menu, X, Search, ChevronRight,
@@ -278,7 +279,11 @@ function ManagementDashboard() {
     { name: 'Reports & Analytics', icon: BarChart3 }, { name: 'Notifications', icon: Bell },
   ];
   const go = (name) => { setActiveMenu(name); setSidebarOpen(false); setSearch(''); setListSearch(''); setStatusFilter('All'); setPriorityFilter('All'); setSelected(null); setSearchFocused(false); };
-  const logout = () => navigate('/login');
+  const { logout: authLogout } = useAuth();
+  const logout = async () => {
+    await authLogout();
+    navigate('/login', { replace: true });
+  };
   const openDetails = (item) => { setManagementRemark(''); setEscalationDecision(''); setSelectedMode('view'); setSelected(item); };
   const openManagementActions = (item) => { setManagementRemark(''); setEscalationDecision(''); setSelectedMode('action'); setSelected(item); };
   const openProgressUpdate = (item) => { setManagementRemark(''); setProgressStatus(item.managementProgressStatus || 'In Progress'); setSelectedMode('progress'); setSelected(item); };

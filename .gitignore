@@ -1,4 +1,3 @@
-@'
 node_modules/
 **/node_modules/
 dist/
@@ -6,6 +5,17 @@ dist/
 .env
 .env.*
 !.env.example
+uploads/
+**/uploads/*
+!**/uploads/.gitkeep
+*.log
+*.tmp
+*.bak
+*.dump
+*.sql.gz
+*.pem
+*.key
+scratch_*.mjs
 __pycache__/
 *.py[cod]
 .venv/
@@ -13,4 +23,3 @@ venv/
 .vscode/
 .DS_Store
 Thumbs.db
-'@ | Set-Content .gitignore

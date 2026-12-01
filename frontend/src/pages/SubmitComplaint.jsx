@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   ArrowLeft,
   FileText,
@@ -8,64 +9,34 @@ import { useComplaints } from '../context/useComplaints';
 
 import './SubmitComplaint.css';
 
-function SubmitComplaint() {
-
+function SubmitComplaint({ onSuccess }) {
   const { addComplaint } = useComplaints();
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Handle complaint submission
-  const handleIssueSubmit = (issueData) => {
+  // Handle genuine backend complaint submission
+  const handleIssueSubmit = async (issueData) => {
+    setSubmitting(true);
+    setErrorMessage('');
 
-    // Convert uploaded files into filenames
-    // File objects themselves should not be stored in localStorage.
-    const attachmentNames = issueData.files.map(
-      (file) => file.name
-    );
+    try {
+      // addComplaint strictly extracts and maps backend-authorized fields
+      const newComplaint = await addComplaint(issueData);
 
-    // Prepare complaint in the format expected by Admin
-    const complaintData = {
+      alert(
+        `Complaint submitted successfully!\n\nYour Complaint ID: ${newComplaint.complaint_code || newComplaint.id}\n\nYou can track its progress under My Complaints.`
+      );
 
-      title: issueData.title,
-
-      description: issueData.description,
-
-      student: 'Amulya K A',
-
-      usn: '1BI23CS111',
-
-      department: 'CSE',
-
-      category: issueData.category,
-
-      priority: issueData.priority,
-
-      location: issueData.location,
-
-      date: new Date().toLocaleDateString('en-GB', {
-        day: '2-digit',
-        month: 'short',
-        year: 'numeric',
-      }),
-
-      attachment: attachmentNames.length > 0
-        ? attachmentNames.join(', ')
-        : 'No attachment',
-
-      attachments: attachmentNames,
-
-      isConfidential: issueData.isConfidential,
-
-      submitterRole: 'Student',
-
-      submitterId: '1BI23CS111',
-
-    };
-
-    // Add complaint to centralized context
-    const newComplaint = addComplaint(complaintData);
-
-    alert(
-      `Complaint submitted successfully!\n\nYour Complaint ID: ${newComplaint.id}\n\nYou can track its progress under My Complaints.`
-    );
+      if (typeof onSuccess === 'function') {
+        onSuccess(newComplaint);
+      }
+    } catch (err) {
+      const msg = err.message || 'Failed to submit complaint. Please check your network and try again.';
+      setErrorMessage(msg);
+      alert(`Submission failed:\n\n${msg}`);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (

@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/useAuth';
 
 import {
   ShieldCheck,
@@ -18,6 +20,8 @@ import {
 import './Register.css';
 
 function Register() {
+  const navigate = useNavigate();
+  const { register } = useAuth();
   
   const [selectedRole, setSelectedRole] = useState('Student');
 
@@ -33,6 +37,11 @@ function Register() {
   const [phone, setPhone] = useState('');
   const [usn, setUsn] = useState('');
   const [email, setEmail] = useState('');
+
+  // Submission & feedback states
+  const [submitting, setSubmitting] = useState(false);
+  const [registerError, setRegisterError] = useState('');
+  const [successMessage, setSuccessMessage] = useState('');
 
   // Validation messages
   const [usnError, setUsnError] = useState('');
@@ -75,11 +84,22 @@ function Register() {
   const handleRoleChange = (role) => {
     setSelectedRole(role);
     setDepartment('');
+    setRegisterError('');
+    setSuccessMessage('');
   };
 
   // Registration validation
-  const handleRegister = (e) => {
+  const handleRegister = async (e) => {
     e.preventDefault();
+    setRegisterError('');
+    setSuccessMessage('');
+
+    if (selectedRole !== 'Student') {
+      setRegisterError(
+        `${selectedRole} accounts are provisioned directly by the College Administration. Please sign in or contact the administrator.`
+      );
+      return;
+    }
 
     const formData = new FormData(e.target);
 
@@ -99,58 +119,75 @@ function Register() {
 
     // Full Name validation
     if (!enteredFullName) {
-      alert('Please enter your full name!');
+      setRegisterError('Please enter your full name.');
       return;
     }
 
     // Department validation
     if (!enteredDepartment) {
-      alert('Please select your department!');
-      return;
-    }
-
-    // Email validation
-    if (
-      selectedRole !== 'Student' &&
-      !emailPattern.test(enteredEmail)
-    ) {
-      alert('Please enter a valid official email address!');
+      setRegisterError('Please select your department.');
       return;
     }
 
     // USN validation
-    if (
-      selectedRole === 'Student' &&
-      !usnPattern.test(enteredUSN)
-    ) {
-      alert(
-        'Invalid USN! Please enter your USN in the format 1BI24CS001.'
-      );
+    if (!usnPattern.test(enteredUSN)) {
+      setRegisterError('Invalid USN! Please enter your USN in the format 1BI24CS001.');
       return;
     }
 
     // Phone number validation
     if (enteredPhone && !/^[0-9]{10}$/.test(enteredPhone)) {
-      alert('Please enter a valid 10-digit phone number!');
+      setRegisterError('Please enter a valid 10-digit phone number.');
       return;
     }
 
     // Password matching validation
     if (enteredPassword !== enteredConfirmPassword) {
-      alert('Passwords do not match. Please try again!');
+      setRegisterError('Passwords do not match. Please try again.');
       return;
     }
 
     // Password length validation
     if (enteredPassword.length < 8) {
-      alert('Password must contain at least 8 characters!');
+      setRegisterError('Password must contain at least 8 characters.');
       return;
     }
 
-    alert('All validations successful!');
+    // Derive canonical student email for backend authentication
+    const studentEmail = enteredEmail || `${enteredUSN.toLowerCase()}@campus.edu`;
 
-    // Actual account creation will be implemented
-    // when we connect the backend and database.
+    setSubmitting(true);
+    try {
+      await register({
+        full_name: enteredFullName,
+        email: studentEmail,
+        password: enteredPassword,
+        student_identifier: enteredUSN,
+      });
+
+      // Cache mapping for seamless student login by USN
+      localStorage.setItem(`crl_usn_email_${enteredUSN}`, studentEmail);
+
+      setSuccessMessage('Student account registered successfully! Redirecting to login...');
+      setTimeout(() => {
+        navigate('/login', {
+          replace: true,
+          state: {
+            registeredLoginId: enteredUSN,
+            successMessage: 'Account created successfully! Please sign in with your credentials.',
+          },
+        });
+      }, 1200);
+    } catch (err) {
+      const errorMsg =
+        err.message ||
+        (err.status === 409
+          ? 'An account with this USN or email already exists.'
+          : 'Registration failed. Please check your details and try again.');
+      setRegisterError(errorMsg);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -627,12 +664,26 @@ function Register() {
 
           </div>
 
+          {/* Status Feedback Messages */}
+          {registerError && (
+            <p className="usn-error" style={{ marginBottom: '14px', textAlign: 'center' }}>
+              {registerError}
+            </p>
+          )}
+
+          {successMessage && (
+            <p className="password-valid" style={{ marginBottom: '14px', textAlign: 'center' }}>
+              {successMessage}
+            </p>
+          )}
+
           {/* Create Account Button */}
 
           <button
             type="submit"
             className="register-submit"
             disabled={
+              submitting ||
               !isFullNameValid ||
               !isDepartmentValid ||
               !isPasswordValid ||
@@ -642,7 +693,7 @@ function Register() {
               !isEmailValid
             }
           >
-            Create {selectedRole} Account
+            {submitting ? 'Creating Account...' : `Create ${selectedRole} Account`}
           </button>
 
         </form>

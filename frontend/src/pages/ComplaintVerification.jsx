@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useComplaints } from '../context/useComplaints';
 
 import {
@@ -22,7 +22,85 @@ import {
 import '../ComplaintVerification.css';
 
 function ComplaintVerification() {
-  const { complaints, updateComplaint } = useComplaints();
+  const {
+    complaints = [],
+    updateComplaint,
+    fetchExtensionQueue,
+    approveDeadlineExtension,
+    rejectDeadlineExtension,
+  } = useComplaints();
+
+  // Extension queue state
+  const [extensionRequests, setExtensionRequests] = useState([]);
+  const [loadingExtensions, setLoadingExtensions] = useState(false);
+  const [extensionError, setExtensionError] = useState(null);
+  const [selectedExtension, setSelectedExtension] = useState(null);
+  const [extensionReviewRemarks, setExtensionReviewRemarks] = useState('');
+  const [submittingReview, setSubmittingReview] = useState(false);
+
+  const loadExtensionQueue = useCallback(async () => {
+    if (typeof fetchExtensionQueue !== 'function') return;
+    setLoadingExtensions(true);
+    setExtensionError(null);
+    try {
+      const res = await fetchExtensionQueue({ status: 'pending' });
+      setExtensionRequests(res.extensions || []);
+    } catch (err) {
+      setExtensionError(err.message || 'Failed to load deadline extension requests.');
+    } finally {
+      setLoadingExtensions(false);
+    }
+  }, [fetchExtensionQueue]);
+
+  useEffect(() => {
+    loadExtensionQueue();
+  }, [loadExtensionQueue]);
+
+  const handleApproveExtension = async (ext) => {
+    setSubmittingReview(true);
+    try {
+      await approveDeadlineExtension(ext.id, {
+        remarks: extensionReviewRemarks.trim() || undefined,
+      });
+      alert('Deadline extension approved successfully.');
+      setSelectedExtension(null);
+      setExtensionReviewRemarks('');
+      await loadExtensionQueue();
+    } catch (err) {
+      alert(`Approval failed: ${err.message || 'Server error'}`);
+      if (err.status === 409) {
+        setSelectedExtension(null);
+        await loadExtensionQueue();
+      }
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
+
+  const handleRejectExtension = async (ext) => {
+    if (!extensionReviewRemarks.trim() || extensionReviewRemarks.trim().length < 5) {
+      alert('Rejection remarks are mandatory and must be at least 5 characters long.');
+      return;
+    }
+    setSubmittingReview(true);
+    try {
+      await rejectDeadlineExtension(ext.id, {
+        remarks: extensionReviewRemarks.trim(),
+      });
+      alert('Deadline extension rejected.');
+      setSelectedExtension(null);
+      setExtensionReviewRemarks('');
+      await loadExtensionQueue();
+    } catch (err) {
+      alert(`Rejection failed: ${err.message || 'Server error'}`);
+      if (err.status === 409) {
+        setSelectedExtension(null);
+        await loadExtensionQueue();
+      }
+    } finally {
+      setSubmittingReview(false);
+    }
+  };
 
   // =====================================
   // COMPONENT STATES
@@ -455,6 +533,168 @@ function ComplaintVerification() {
         </div>
 
       </section>
+
+      {/* =====================================
+          DEADLINE EXTENSION REQUESTS SECTION
+      ===================================== */}
+      <section className="cv-list-section" style={{ marginTop: '24px' }}>
+        <div className="cv-list-header">
+          <div>
+            <h2>Deadline Extension Requests</h2>
+            <p>Review commitment deadline extensions requested by staff members across departments.</p>
+          </div>
+          <span className="cv-total-badge">
+            {extensionRequests.length} Pending
+          </span>
+        </div>
+
+        {loadingExtensions ? (
+          <p style={{ padding: '20px', color: '#64748b' }}>Loading extension requests...</p>
+        ) : extensionError ? (
+          <p style={{ padding: '20px', color: '#ef4444' }}>{extensionError}</p>
+        ) : extensionRequests.length === 0 ? (
+          <div style={{ padding: '32px', textAlign: 'center', color: '#64748b' }}>
+            <CheckCircle2 size={36} style={{ margin: '0 auto 8px', color: '#16a34a' }} />
+            <p>No pending deadline extension requests.</p>
+          </div>
+        ) : (
+          <div className="cv-table-wrapper">
+            <table className="cv-table">
+              <thead>
+                <tr>
+                  <th>Complaint</th>
+                  <th>Staff Member</th>
+                  <th>Department</th>
+                  <th>Current Deadline</th>
+                  <th>Requested Deadline</th>
+                  <th>Reason</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {extensionRequests.map((ext) => (
+                  <tr key={ext.id}>
+                    <td>
+                      <strong className="cv-complaint-title">
+                        {ext.complaint_code || `CMP-${ext.complaint_id}`}
+                      </strong>
+                      <span className="cv-complaint-date">{ext.complaint_title}</span>
+                    </td>
+                    <td>{ext.requested_by_name || ext.responsible_user_name || 'Staff Member'}</td>
+                    <td>
+                      <span className="cv-department">
+                        {ext.responsible_department_name || 'Department'}
+                      </span>
+                    </td>
+                    <td>{ext.previous_deadline ? new Date(ext.previous_deadline).toLocaleString('en-GB') : 'N/A'}</td>
+                    <td style={{ fontWeight: 600, color: '#2563eb' }}>
+                      {new Date(ext.requested_deadline).toLocaleString('en-GB')}
+                    </td>
+                    <td style={{ maxWidth: '240px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                      {ext.reason}
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="cv-view-btn"
+                        onClick={() => {
+                          setSelectedExtension(ext);
+                          setExtensionReviewRemarks('');
+                        }}
+                      >
+                        <Eye size={15} />
+                        Review
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {/* EXTENSION REVIEW MODAL */}
+      {selectedExtension && (
+        <div className="cv-modal-overlay" onClick={() => setSelectedExtension(null)}>
+          <div className="cv-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="cv-modal-header">
+              <div>
+                <h2>Deadline Extension Review</h2>
+                <p>{selectedExtension.complaint_code || `CMP-${selectedExtension.complaint_id}`}</p>
+              </div>
+              <button
+                type="button"
+                className="cv-modal-close"
+                onClick={() => setSelectedExtension(null)}
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="cv-modal-body">
+              <div className="cv-modal-section">
+                <h3>Complaint Information</h3>
+                <p><strong>Title:</strong> {selectedExtension.complaint_title}</p>
+                <p style={{ marginTop: '6px' }}><strong>Reason for Extension:</strong> {selectedExtension.reason}</p>
+              </div>
+
+              <div className="cv-modal-grid">
+                <div>
+                  <small>Staff Member</small>
+                  <span>{selectedExtension.requested_by_name || selectedExtension.responsible_user_name || 'Staff Member'}</span>
+                </div>
+                <div>
+                  <small>Department</small>
+                  <span>{selectedExtension.responsible_department_name || 'Department'}</span>
+                </div>
+                <div>
+                  <small>Current Deadline</small>
+                  <span>{selectedExtension.previous_deadline ? new Date(selectedExtension.previous_deadline).toLocaleString('en-GB') : 'N/A'}</span>
+                </div>
+                <div>
+                  <small>Requested Deadline</small>
+                  <span style={{ color: '#2563eb', fontWeight: 600 }}>{new Date(selectedExtension.requested_deadline).toLocaleString('en-GB')}</span>
+                </div>
+              </div>
+
+              <div style={{ marginTop: '16px' }}>
+                <label style={{ display: 'block', fontSize: '13px', fontWeight: 600, color: '#334155', marginBottom: '6px' }}>
+                  Review Remarks
+                </label>
+                <textarea
+                  rows="3"
+                  value={extensionReviewRemarks}
+                  onChange={(e) => setExtensionReviewRemarks(e.target.value)}
+                  placeholder="Enter remarks (optional for approval, minimum 5 characters for rejection)..."
+                  style={{ width: '100%', padding: '8px 12px', border: '1px solid #cbd5e1', borderRadius: '8px', fontSize: '13px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div className="cv-modal-actions" style={{ marginTop: '20px', display: 'flex', gap: '10px', justifyContent: 'flex-end' }}>
+                <button
+                  type="button"
+                  className="cv-btn-approve"
+                  disabled={submittingReview}
+                  onClick={() => handleApproveExtension(selectedExtension)}
+                >
+                  <CheckCircle2 size={16} />
+                  {submittingReview ? 'Approving...' : 'Approve Extension'}
+                </button>
+                <button
+                  type="button"
+                  className="cv-btn-reject"
+                  disabled={submittingReview}
+                  onClick={() => handleRejectExtension(selectedExtension)}
+                >
+                  <XCircle size={16} />
+                  {submittingReview ? 'Rejecting...' : 'Reject Extension'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* =====================================
           COMPLAINT DETAILS MODAL

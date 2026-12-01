@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { loadPortalAppearance } from '../utils/portalAppearance';
+import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
+import api from '../utils/api';
 
 import {
   ShieldCheck,
@@ -35,7 +37,23 @@ import FacultyMyProfile from './FacultyMyProfile';
 import FacultySettings from './FacultySettings';
 
 function FacultyDashboard() {
-  const { complaints, setComplaints, updateComplaint } = useComplaints();
+  const { user } = useAuth();
+  const {
+    complaints = [],
+    loading,
+    error,
+    fetchComplaints,
+    updateComplaint,
+    fetchCommitmentsForComplaint,
+    createCommitment,
+    updateCommitmentStatus,
+    requestDeadlineExtension,
+    fetchCommitmentExtensions,
+    submitResolution,
+    fetchResolutionsForComplaint,
+    downloadEvidenceAttachment,
+    unreadNotificationCount = 0,
+  } = useComplaints();
   const [activeMenu, setActiveMenu] = useState('Dashboard');
   const [globalSearchTerm, setGlobalSearchTerm] = useState('');
 
@@ -50,90 +68,12 @@ function FacultyDashboard() {
   const [statusFilter, setStatusFilter] = useState('All');
 
   // FACULTY REPORTED ISSUES
-  const [sampleReportedIssues, setSampleReportedIssues] = useState([
-    {
-      id: 'CLR-0021',
-      title: 'Laboratory equipment maintenance',
-      description:
-        'Some laboratory equipment requires inspection and maintenance.',
-      category: 'Infrastructure',
-      location: 'Computer Science Laboratory',
-      priority: 'High',
-      date: '09 Nov 2026',
-      submittedDate: '09 Nov 2026',
-      status: 'Pending',
-      assignedDepartment: 'Not assigned yet',
-      assignedPerson: 'Not assigned yet',
-      deadline: 'Not assigned yet',
-      commitment: 'An official commitment has not yet been recorded.',
-      adminVerification: 'Pending',
-      hodVerification: 'Not Required',
-      resolutionEvidence: [],
-    },
-    {
-      id: 'CLR-0018',
-      title: 'Classroom smart board connectivity',
-      description:
-        'The smart board in the classroom frequently loses its network connection.',
-      category: 'IT Support',
-      location: 'Classroom 204',
-      priority: 'Medium',
-      date: '07 Nov 2026',
-      submittedDate: '07 Nov 2026',
-      status: 'In Progress',
-      assignedDepartment: 'IT Support',
-      assignedPerson: 'IT Support Team',
-      deadline: '15 Nov 2026',
-      commitment: 'Inspect and restore smart board connectivity.',
-      adminVerification: 'Verified',
-      hodVerification: 'Not Required',
-      resolutionEvidence: [],
-    },
-    {
-      id: 'CLR-0015',
-      title: 'Department corridor lighting',
-      description:
-        'Several lights in the department corridor are not functioning.',
-      category: 'Electrical',
-      location: 'Department Corridor',
-      priority: 'Low',
-      date: '04 Nov 2026',
-      submittedDate: '04 Nov 2026',
-      status: 'Resolved',
-      assignedDepartment: 'Electrical Department',
-      assignedPerson: 'Maintenance Team',
-      deadline: '10 Nov 2026',
-      commitment: 'Repair the damaged corridor lighting.',
-      adminVerification: 'Verified',
-      hodVerification: 'Not Required',
-      resolutionEvidence: [],
-    },
-    {
-      id: 'CLR-0013',
-      title: 'Library Wi-Fi connectivity',
-      description:
-        'The Wi-Fi connection in the library is frequently interrupted.',
-      category: 'IT Support',
-      location: 'Central Library',
-      priority: 'High',
-      date: '02 Nov 2026',
-      submittedDate: '02 Nov 2026',
-      status: 'Pending',
-      assignedDepartment: 'Not assigned yet',
-      assignedPerson: 'Not assigned yet',
-      deadline: 'Not assigned yet',
-      commitment: 'An official commitment has not yet been recorded.',
-      adminVerification: 'Pending',
-      hodVerification: 'Not Required',
-      resolutionEvidence: [],
-    },
-  ]);
+  const [sampleReportedIssues, setSampleReportedIssues] = useState([]);
 
-  // Combine preserved prototype samples with live complaints submitted by Faculty.
-  // Live complaints come from the shared store so Admin/HOD status changes are reflected here.
+  // Combine live complaints submitted by Faculty with any local submissions.
   const reportedIssues = [
     ...complaints.filter(
-      (complaint) => complaint.submitterRole === 'Faculty'
+      (complaint) => complaint.submitterRole === 'Faculty' || complaint.submitterRole === 'Staff'
     ),
     ...sampleReportedIssues,
   ];
@@ -145,39 +85,22 @@ function FacultyDashboard() {
     (issue) => String(issue.id) === String(selectedIssueId)
   ) || null;
 
-  // SAMPLE ISSUES ASSIGNED TO FACULTY
-  const [assignedIssues, setAssignedIssues] = useState([
-    {
-      id: 'CLR-0024',
-      title: 'Computer laboratory system inspection',
-      description:
-        'The systems in the computer laboratory require inspection due to performance issues.',
-      category: 'IT Support',
-      location: 'Computer Science Laboratory',
-      department: 'Computer Science',
-      deadline: '15 Nov 2026',
-      priority: 'High',
-      status: 'In Progress',
-      assignedDate: '08 Nov 2026',
-      progressNotes: [],
-      resolutionEvidence: [],
-    },
-    {
-      id: 'CLR-0022',
-      title: 'Projector connectivity problem',
-      description:
-        'The classroom projector is experiencing connectivity problems.',
-      category: 'IT Support',
-      location: 'Classroom 202',
-      department: 'Computer Science',
-      deadline: '17 Nov 2026',
-      priority: 'Medium',
-      status: 'Pending',
-      assignedDate: '09 Nov 2026',
-      progressNotes: [],
-      resolutionEvidence: [],
-    },
-  ]);
+  // ISSUES ASSIGNED TO FACULTY (from real backend complaints)
+  const [assignedIssues, setAssignedIssues] = useState([]);
+
+  useEffect(() => {
+    if (complaints) {
+      setAssignedIssues(
+        complaints.map((c) => ({
+          ...c,
+          assignedPerson: c.assignedTo || 'Assigned to Me',
+          deadline: c.deadline || 'Not assigned yet',
+          progressNotes: c.progressNotes || [],
+          resolutionEvidence: c.resolutionEvidence || [],
+        }))
+      );
+    }
+  }, [complaints]);
 
   // ASSIGNED ISSUE PAGE STATE
   const [assignedSearchTerm, setAssignedSearchTerm] = useState('');
@@ -185,32 +108,320 @@ function FacultyDashboard() {
   const [selectedAssignedIssue, setSelectedAssignedIssue] = useState(null);
   const [progressNote, setProgressNote] = useState('');
 
+  // COMMITMENTS STATE
+  const [allAssignedCommitments, setAllAssignedCommitments] = useState([]);
+  const [issueCommitments, setIssueCommitments] = useState([]);
+  const [loadingCommitments, setLoadingCommitments] = useState(false);
+  const [commitmentError, setCommitmentError] = useState(null);
+
+  // New commitment form state
+  const [commitmentAction, setCommitmentAction] = useState('');
+  const [commitmentOutcome, setCommitmentOutcome] = useState('');
+  const [commitmentDeadline, setCommitmentDeadline] = useState('');
+  const [submittingCommitment, setSubmittingCommitment] = useState(false);
+
+  // Extension request state
+  const [commitmentExtensions, setCommitmentExtensions] = useState({});
+  const [requestingExtensionCommitmentId, setRequestingExtensionCommitmentId] = useState(null);
+  const [extensionDeadline, setExtensionDeadline] = useState('');
+  const [extensionReason, setExtensionReason] = useState('');
+  const [submittingExtension, setSubmittingExtension] = useState(false);
+
+  // RESOLUTION STATE
+  const [issueResolutions, setIssueResolutions] = useState([]);
+  const [loadingResolutions, setLoadingResolutions] = useState(false);
+  const [resolutionDescription, setResolutionDescription] = useState('');
+  const [selectedCommitmentId, setSelectedCommitmentId] = useState('');
+  const [evidenceFiles, setEvidenceFiles] = useState([]);
+  const [submittingResolution, setSubmittingResolution] = useState(false);
+  const [downloadingAttachmentId, setDownloadingAttachmentId] = useState(null);
+
+  // Load all commitments across assigned issues for dashboard metrics
+  useEffect(() => {
+    let isMounted = true;
+    async function loadAll() {
+      if (!complaints || complaints.length === 0 || typeof fetchCommitmentsForComplaint !== 'function') return;
+      try {
+        const promises = complaints.map((c) =>
+          fetchCommitmentsForComplaint(c).catch(() => [])
+        );
+        const results = await Promise.all(promises);
+        if (isMounted) {
+          const map = new Map();
+          results.flat().forEach((comm) => {
+            if (comm && comm.id) {
+              map.set(comm.id, comm);
+            }
+          });
+          setAllAssignedCommitments(Array.from(map.values()));
+        }
+      } catch (err) {
+        console.warn('Could not load all commitments:', err);
+      }
+    }
+
+    loadAll();
+    return () => {
+      isMounted = false;
+    };
+  }, [complaints]);
+
+  // Load commitments and extensions for the actively selected assigned issue
+  useEffect(() => {
+    let isMounted = true;
+    if (selectedAssignedIssue && typeof fetchCommitmentsForComplaint === 'function') {
+      setLoadingCommitments(true);
+      setCommitmentError(null);
+      fetchCommitmentsForComplaint(selectedAssignedIssue)
+        .then(async (list) => {
+          if (!isMounted) return;
+          const commList = list || [];
+          setIssueCommitments(commList);
+
+          if (commList.length > 0 && typeof fetchCommitmentExtensions === 'function') {
+            const extPairs = await Promise.all(
+              commList.map(async (c) => {
+                try {
+                  const exts = await fetchCommitmentExtensions(c.id);
+                  return [c.id, exts || []];
+                } catch (e) {
+                  return [c.id, []];
+                }
+              })
+            );
+            if (isMounted) {
+              setCommitmentExtensions(Object.fromEntries(extPairs));
+            }
+          }
+        })
+        .catch((err) => {
+          if (isMounted) setCommitmentError(err.message || 'Failed to load commitments');
+        })
+        .finally(() => {
+          if (isMounted) setLoadingCommitments(false);
+        });
+    } else {
+      setIssueCommitments([]);
+      setCommitmentExtensions({});
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedAssignedIssue?.id, selectedAssignedIssue?.numericId]);
+
+  // Load resolutions for the actively selected assigned issue
+  useEffect(() => {
+    let isMounted = true;
+    if (selectedAssignedIssue && typeof fetchResolutionsForComplaint === 'function') {
+      setLoadingResolutions(true);
+      fetchResolutionsForComplaint(selectedAssignedIssue)
+        .then((list) => {
+          if (isMounted) setIssueResolutions(list || []);
+        })
+        .catch((err) => {
+          console.warn('Failed to load resolutions for issue:', err);
+          if (isMounted) setIssueResolutions([]);
+        })
+        .finally(() => {
+          if (isMounted) setLoadingResolutions(false);
+        });
+    } else {
+      setIssueResolutions([]);
+    }
+    return () => {
+      isMounted = false;
+    };
+  }, [selectedAssignedIssue?.id, selectedAssignedIssue?.numericId]);
+
+  // Sync selectedAssignedIssue with updated complaint records
+  useEffect(() => {
+    if (selectedAssignedIssue && complaints) {
+      const updated = complaints.find(
+        (c) => c.id === selectedAssignedIssue.id || c.numericId === selectedAssignedIssue.numericId
+      );
+      if (updated && (updated.rawStatus !== selectedAssignedIssue.rawStatus || updated.status !== selectedAssignedIssue.status)) {
+        setSelectedAssignedIssue((prev) => ({ ...prev, ...updated }));
+      }
+    }
+  }, [complaints]);
+
+  const activeCommitmentsCount = allAssignedCommitments.filter(
+    (c) => c.status === 'active' && new Date(c.current_deadline).getTime() >= Date.now()
+  ).length;
+
+  const fulfilledCommitmentsCount = allAssignedCommitments.filter(
+    (c) => c.status === 'fulfilled'
+  ).length;
+
+  const overdueCommitmentsCount = allAssignedCommitments.filter(
+    (c) => c.status === 'overdue' || (c.status === 'active' && new Date(c.current_deadline).getTime() < Date.now())
+  ).length;
+
+  const handleCreateCommitment = async (e) => {
+    e.preventDefault();
+    if (!commitmentAction.trim() || commitmentAction.trim().length < 5) {
+      alert('Action statement must be at least 5 characters.');
+      return;
+    }
+    if (!commitmentOutcome.trim() || commitmentOutcome.trim().length < 5) {
+      alert('Expected outcome must be at least 5 characters.');
+      return;
+    }
+    if (!commitmentDeadline) {
+      alert('Please specify a target deadline.');
+      return;
+    }
+    const deadlineTime = new Date(commitmentDeadline).getTime();
+    if (isNaN(deadlineTime) || deadlineTime <= Date.now()) {
+      alert('Commitment deadline must be a future date and time.');
+      return;
+    }
+
+    setSubmittingCommitment(true);
+    try {
+      await createCommitment(selectedAssignedIssue, {
+        action_statement: commitmentAction.trim(),
+        expected_outcome: commitmentOutcome.trim(),
+        deadline: new Date(commitmentDeadline).toISOString(),
+      });
+      setCommitmentAction('');
+      setCommitmentOutcome('');
+      setCommitmentDeadline('');
+      alert('Formal commitment created successfully!');
+      const updatedList = await fetchCommitmentsForComplaint(selectedAssignedIssue);
+      setIssueCommitments(updatedList || []);
+      setAllAssignedCommitments((prev) => {
+        const map = new Map(prev.map((c) => [c.id, c]));
+        (updatedList || []).forEach((c) => map.set(c.id, c));
+        return Array.from(map.values());
+      });
+    } catch (err) {
+      alert(`Failed to create commitment: ${err.message || 'Server error'}`);
+    } finally {
+      setSubmittingCommitment(false);
+    }
+  };
+
+  const handleFulfillCommitment = async (commitmentId) => {
+    if (!window.confirm('Are you sure you want to mark this commitment as fulfilled? Note: Fulfilling a commitment does not automatically resolve or close the complaint.')) {
+      return;
+    }
+    try {
+      await updateCommitmentStatus(commitmentId, { status: 'fulfilled' });
+      alert('Commitment marked as fulfilled!');
+      const updatedList = await fetchCommitmentsForComplaint(selectedAssignedIssue);
+      setIssueCommitments(updatedList || []);
+      setAllAssignedCommitments((prev) => {
+        const map = new Map(prev.map((c) => [c.id, c]));
+        (updatedList || []).forEach((c) => map.set(c.id, c));
+        return Array.from(map.values());
+      });
+    } catch (err) {
+      alert(`Failed to fulfill commitment: ${err.message || 'Server error'}`);
+    }
+  };
+
+  const handleRequestExtension = async (e, commitment) => {
+    e.preventDefault();
+    if (!extensionDeadline) {
+      alert('Please specify a requested deadline.');
+      return;
+    }
+    const requestedTime = new Date(extensionDeadline).getTime();
+    const currentDeadlineTime = new Date(commitment.current_deadline).getTime();
+    if (isNaN(requestedTime) || requestedTime <= Date.now()) {
+      alert('Requested deadline must be a future date and time.');
+      return;
+    }
+    if (requestedTime <= currentDeadlineTime) {
+      alert('Requested deadline must be later than the current deadline.');
+      return;
+    }
+    if (!extensionReason.trim() || extensionReason.trim().length < 10) {
+      alert('Extension reason must be at least 10 characters.');
+      return;
+    }
+
+    setSubmittingExtension(true);
+    try {
+      await requestDeadlineExtension(commitment.id, {
+        requested_deadline: new Date(extensionDeadline).toISOString(),
+        reason: extensionReason.trim(),
+      });
+      alert('Deadline extension requested successfully.');
+      setRequestingExtensionCommitmentId(null);
+      setExtensionDeadline('');
+      setExtensionReason('');
+      const updatedList = await fetchCommitmentsForComplaint(selectedAssignedIssue);
+      setIssueCommitments(updatedList || []);
+      const exts = await fetchCommitmentExtensions(commitment.id);
+      setCommitmentExtensions((prev) => ({ ...prev, [commitment.id]: exts || [] }));
+    } catch (err) {
+      alert(`Failed to request deadline extension: ${err.message || 'Server error'}`);
+    } finally {
+      setSubmittingExtension(false);
+    }
+  };
+
+  // LIVE ANALYTICS STATE
+  const [staffAnalytics, setStaffAnalytics] = useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = useState(false);
+  const [analyticsError, setAnalyticsError] = useState(null);
+
+  useEffect(() => {
+    if (!user?.id) {
+      setStaffAnalytics(null);
+      return;
+    }
+    if (activeMenu !== 'Dashboard') return;
+    let cancelled = false;
+    setAnalyticsLoading(true);
+    setAnalyticsError(null);
+    api.get('/analytics/staff')
+      .then((res) => {
+        if (!cancelled) setStaffAnalytics(res?.data || null);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setStaffAnalytics(null);
+          setAnalyticsError(err.message || 'Failed to load staff analytics.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setAnalyticsLoading(false);
+      });
+    return () => { cancelled = true; };
+  }, [activeMenu, user?.id]);
+
   // DASHBOARD STATISTICS
+  const formatStaffVal = (val) =>
+    analyticsLoading ? '…' : analyticsError ? '—' : String(val ?? 0).padStart(2, '0');
+
   const statistics = [
     {
       title: 'Reported Issues',
-      count: '08',
+      count: String(reportedIssues.length).padStart(2, '0'),
       description: 'Issues reported by you',
       icon: ClipboardList,
       type: 'total-icon',
     },
     {
       title: 'Assigned to Me',
-      count: '05',
+      count: formatStaffVal(staffAnalytics?.assigned_complaints?.currently_assigned),
       description: 'Issues requiring your attention',
       icon: ClipboardCheck,
       type: 'pending-icon',
     },
     {
       title: 'In Progress',
-      count: '03',
+      count: formatStaffVal(staffAnalytics?.assigned_complaints?.in_progress),
       description: 'Currently being addressed',
       icon: Clock,
       type: 'progress-icon',
     },
     {
       title: 'Resolved',
-      count: '04',
+      count: formatStaffVal(staffAnalytics?.assigned_complaints?.resolved_or_closed),
       description: 'Successfully completed',
       icon: CheckCircle2,
       type: 'resolved-icon',
@@ -500,99 +711,98 @@ function FacultyDashboard() {
     alert('Progress update added successfully.');
   };
 
-  // UPLOAD RESOLUTION EVIDENCE. Store serializable data rather than raw File
-  // objects so the evidence remains available through the shared localStorage context.
-  const handleEvidenceUpload = async (event) => {
+  // RESOLUTION SUBMISSION & EVIDENCE UPLOAD (Real Backend Integration)
+  const handleEvidenceFileChange = (event) => {
     const input = event.target;
     const files = Array.from(input.files || []);
     if (!files.length || !selectedAssignedIssue) return;
 
-    const MAX_FILE_SIZE = 900 * 1024;
-    const oversized = files.filter((file) => file.size > MAX_FILE_SIZE);
-    if (oversized.length) {
-      alert(`Each evidence file must be 900 KB or smaller. Please compress: ${oversized.map((file) => file.name).join(', ')}`);
+    const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB per backend limit
+    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+    if (files.length > 5) {
+      alert('You can upload a maximum of 5 evidence files per resolution.');
       input.value = '';
       return;
     }
 
-    try {
-      const serializedFiles = await Promise.all(files.map((file) => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve({
-          name: file.name,
-          size: file.size,
-          type: file.type || 'application/octet-stream',
-          lastModified: file.lastModified,
-          dataUrl: String(reader.result || ''),
-          uploadedAt: new Date().toISOString(),
-        });
-        reader.onerror = () => reject(new Error(`Unable to read ${file.name}`));
-        reader.readAsDataURL(file);
-      })));
-
-      const now = new Date().toISOString();
-      updateAssignedIssue(selectedAssignedIssue.id, {
-        resolutionEvidence: [
-          ...(selectedAssignedIssue.resolutionEvidence || []),
-          ...serializedFiles,
-        ],
-        history: [
-          ...(selectedAssignedIssue.history || []),
-          {
-            action: 'Resolution Evidence Uploaded',
-            description: `${serializedFiles.length} resolution evidence file(s) uploaded by Faculty.`,
-            performedBy: 'Faculty',
-            role: 'Faculty',
-            date: now,
-          },
-        ],
-      });
-      alert('Resolution evidence uploaded successfully.');
-    } catch (error) {
-      console.error('Evidence upload failed:', error);
-      alert('Could not read the selected evidence. Please try again with a smaller file.');
-    } finally {
+    const oversized = files.filter((file) => file.size > MAX_FILE_SIZE);
+    if (oversized.length) {
+      alert(`Each evidence file must be 10 MB or smaller. The following files exceed the limit: ${oversized.map((f) => f.name).join(', ')}`);
       input.value = '';
+      return;
     }
+
+    const invalidType = files.filter((file) => !allowedTypes.includes(file.type));
+    if (invalidType.length) {
+      alert(`Allowed file types are JPEG, PNG, WebP, and PDF. The following files are invalid: ${invalidType.map((f) => f.name).join(', ')}`);
+      input.value = '';
+      return;
+    }
+
+    setEvidenceFiles(files);
   };
 
-  // MARK ASSIGNED ISSUE AS RESOLVED
-  const handleMarkAssignedIssueResolved = () => {
+  const handleSubmitResolution = async (e) => {
+    if (e && e.preventDefault) e.preventDefault();
     if (!selectedAssignedIssue) return;
 
-    if (
-      !selectedAssignedIssue.resolutionEvidence ||
-      selectedAssignedIssue.resolutionEvidence.length === 0
-    ) {
-      alert('Please upload resolution evidence before marking the issue as resolved.');
+    const trimmedDesc = (resolutionDescription || '').trim();
+    if (trimmedDesc.length < 20) {
+      alert('Resolution description must contain at least 20 non-whitespace characters detailing work done and outcome.');
+      return;
+    }
+    if (trimmedDesc.length > 5000) {
+      alert('Resolution description cannot exceed 5000 characters.');
       return;
     }
 
     const confirmed = window.confirm(
-      'Have you completed the work and uploaded the required evidence?'
+      'Are you sure you want to submit this resolution and evidence for verification? This will transition the complaint to Awaiting Verification.'
     );
-
     if (!confirmed) return;
 
-    const resolvedAt = new Date().toISOString();
-    updateAssignedIssue(selectedAssignedIssue.id, {
-      status: 'Resolved',
-      resolvedDate: new Date().toLocaleDateString('en-GB'),
-      resolutionSubmittedAt: resolvedAt,
-      resolutionSubmittedBy: 'Faculty',
-      history: [
-        ...(selectedAssignedIssue.history || []),
-        {
-          action: 'Work Marked as Resolved',
-          description: 'Faculty submitted the completed work and resolution evidence for Admin verification.',
-          performedBy: 'Faculty',
-          role: 'Faculty',
-          date: resolvedAt,
-        },
-      ],
-    });
+    setSubmittingResolution(true);
+    try {
+      const payload = {
+        resolution_description: trimmedDesc,
+        ...(selectedCommitmentId ? { commitment_id: Number(selectedCommitmentId) } : {}),
+        files: evidenceFiles,
+      };
 
-    alert('Work marked as resolved and submitted for Admin verification.');
+      await submitResolution(selectedAssignedIssue, payload);
+      alert('Resolution submitted successfully with evidence. Awaiting student verification.');
+      setResolutionDescription('');
+      setEvidenceFiles([]);
+      setSelectedCommitmentId('');
+
+      // Refresh resolutions for this issue
+      const updatedList = await fetchResolutionsForComplaint(selectedAssignedIssue);
+      setIssueResolutions(updatedList || []);
+    } catch (err) {
+      alert(`Failed to submit resolution: ${err.message || 'Server error'}`);
+    } finally {
+      setSubmittingResolution(false);
+    }
+  };
+
+  const handleDownloadEvidence = async (resolutionId, attachment) => {
+    setDownloadingAttachmentId(attachment.id);
+    try {
+      const blob = await downloadEvidenceAttachment(resolutionId, attachment.id);
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = attachment.original_filename || 'evidence-file';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+    } catch (err) {
+      alert(`Failed to download evidence: ${err.message || 'Server error'}`);
+    } finally {
+      setDownloadingAttachmentId(null);
+    }
   };
 
   // STATUS CSS CLASS
@@ -778,11 +988,11 @@ function FacultyDashboard() {
               className="faculty-notification-btn"
               onClick={() => handleNavigation('Notifications')}
               title="Notifications"
-              aria-label="Notifications"
+              aria-label={`Notifications, ${unreadNotificationCount} unread`}
               type="button"
             >
               <Bell size={20} />
-              <span className="faculty-notification-dot"></span>
+              {unreadNotificationCount > 0 && <span className="faculty-notification-dot"></span>}
             </button>
 
             <button
@@ -1051,6 +1261,221 @@ function FacultyDashboard() {
                     </div>
                   </div>
 
+                  {/* FORMAL COMMITMENTS */}
+                  <div className="student-detail-card">
+                    <h3>Formal Commitments</h3>
+                    <p>
+                      Official resolution commitments and deadlines for this complaint.
+                    </p>
+
+                    {loadingCommitments ? (
+                      <p>Loading commitments...</p>
+                    ) : commitmentError ? (
+                      <p style={{ color: '#ef4444' }}>{commitmentError}</p>
+                    ) : issueCommitments.length === 0 ? (
+                      <p>No formal commitments have been created for this issue.</p>
+                    ) : (
+                      <div className="student-progress-list">
+                        {issueCommitments.map((comm) => {
+                          const isOverdue =
+                            comm.status === 'overdue' ||
+                            (comm.status === 'active' && new Date(comm.current_deadline).getTime() < Date.now());
+                          const statusClass =
+                            comm.status === 'fulfilled'
+                              ? 'status-resolved'
+                              : isOverdue
+                              ? 'status-high'
+                              : 'status-inprogress';
+
+                          return (
+                            <div
+                              className="student-progress-item"
+                              key={comm.id}
+                              style={{ display: 'block', marginBottom: '16px' }}
+                            >
+                              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
+                                <strong>Action: {comm.required_action}</strong>
+                                <span className={`status-badge ${statusClass}`}>
+                                  {isOverdue && comm.status === 'active' ? 'OVERDUE' : String(comm.status).toUpperCase()}
+                                </span>
+                              </div>
+                              <p style={{ margin: '4px 0', color: '#475569' }}>
+                                Expected Outcome: {comm.expected_outcome}
+                              </p>
+                              <div style={{ fontSize: '12px', color: '#64748b', display: 'flex', gap: '16px', flexWrap: 'wrap', marginTop: '6px' }}>
+                                <span>Original Deadline: {new Date(comm.original_deadline || comm.current_deadline).toLocaleString('en-GB')}</span>
+                                <span>Current Deadline: {new Date(comm.current_deadline).toLocaleString('en-GB')}</span>
+                                <span>Responsible: {comm.responsible_user_name || 'Assigned Staff'}</span>
+                                {comm.fulfilled_at && (
+                                  <span>Fulfilled: {new Date(comm.fulfilled_at).toLocaleString('en-GB')}</span>
+                                )}
+                              </div>
+
+                              {/* EXTENSION HISTORY */}
+                              {commitmentExtensions[comm.id] && commitmentExtensions[comm.id].length > 0 && (
+                                <div style={{ marginTop: '8px', padding: '8px', background: '#f8fafc', borderRadius: '6px', fontSize: '12px', border: '1px solid #e2e8f0' }}>
+                                  <strong style={{ color: '#334155' }}>Extension History:</strong>
+                                  {commitmentExtensions[comm.id].map((ext) => {
+                                    const extStatus = ext.approval_status || ext.status;
+                                    const badgeColor = extStatus === 'approved' ? '#16a34a' : extStatus === 'rejected' ? '#dc2626' : '#d97706';
+                                    return (
+                                      <div key={ext.id} style={{ marginTop: '4px', borderTop: '1px solid #e2e8f0', paddingTop: '4px' }}>
+                                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                                          <span>Requested: {new Date(ext.requested_deadline).toLocaleString('en-GB')}</span>
+                                          <span style={{ fontWeight: 600, color: badgeColor, textTransform: 'uppercase' }}>
+                                            {extStatus}
+                                          </span>
+                                        </div>
+                                        <div style={{ color: '#64748b', marginTop: '2px' }}>Reason: {ext.reason}</div>
+                                        {ext.approval_remarks && (
+                                          <div style={{ color: '#475569', marginTop: '2px' }}>Review Remarks: {ext.approval_remarks}</div>
+                                        )}
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              )}
+
+                              {/* ACTIONS FOR ACTIVE COMMITMENT */}
+                              {comm.status === 'active' && (
+                                <div style={{ marginTop: '10px', display: 'flex', gap: '10px', alignItems: 'center', flexWrap: 'wrap' }}>
+                                  <button
+                                    type="button"
+                                    className="new-complaint-btn"
+                                    style={{ padding: '6px 14px', fontSize: '13px' }}
+                                    onClick={() => handleFulfillCommitment(comm.id)}
+                                  >
+                                    Mark as Fulfilled
+                                  </button>
+
+                                  {((commitmentExtensions[comm.id] || []).some(
+                                    (e) => (e.approval_status || e.status) === 'pending'
+                                  )) ? (
+                                    <span style={{ color: '#d97706', fontSize: '12px', fontWeight: 600, padding: '4px 8px', background: '#fef3c7', borderRadius: '4px' }}>
+                                      Extension Request Pending Review
+                                    </span>
+                                  ) : (
+                                    <button
+                                      type="button"
+                                      className="hod-view-all-btn"
+                                      style={{ padding: '6px 14px', fontSize: '13px', cursor: 'pointer' }}
+                                      onClick={() => {
+                                        if (requestingExtensionCommitmentId === comm.id) {
+                                          setRequestingExtensionCommitmentId(null);
+                                        } else {
+                                          setRequestingExtensionCommitmentId(comm.id);
+                                          setExtensionDeadline('');
+                                          setExtensionReason('');
+                                        }
+                                      }}
+                                    >
+                                      {requestingExtensionCommitmentId === comm.id ? 'Cancel Extension' : 'Request Extension'}
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+
+                              {/* EXTENSION REQUEST FORM */}
+                              {requestingExtensionCommitmentId === comm.id && comm.status === 'active' && (
+                                <form
+                                  onSubmit={(e) => handleRequestExtension(e, comm)}
+                                  style={{ marginTop: '12px', padding: '12px', border: '1px solid #cbd5e1', borderRadius: '8px', background: '#f8fafc' }}
+                                >
+                                  <h5 style={{ margin: '0 0 8px 0', fontSize: '13px', fontWeight: 600 }}>Request Deadline Extension</h5>
+                                  <div style={{ marginBottom: '8px' }}>
+                                    <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                                      New Target Deadline (must be later than current deadline)
+                                    </label>
+                                    <input
+                                      type="datetime-local"
+                                      value={extensionDeadline}
+                                      onChange={(e) => setExtensionDeadline(e.target.value)}
+                                      required
+                                      style={{ padding: '6px 10px', border: '1px solid #dbe3ef', borderRadius: '6px', fontSize: '13px', width: '100%', boxSizing: 'border-box' }}
+                                    />
+                                  </div>
+                                  <div style={{ marginBottom: '8px' }}>
+                                    <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                                      Reason for Extension (min 10 characters)
+                                    </label>
+                                    <textarea
+                                      rows="2"
+                                      value={extensionReason}
+                                      onChange={(e) => setExtensionReason(e.target.value)}
+                                      placeholder="State reason for extension request..."
+                                      required
+                                      style={{ padding: '6px 10px', border: '1px solid #dbe3ef', borderRadius: '6px', fontSize: '13px', width: '100%', boxSizing: 'border-box' }}
+                                    />
+                                  </div>
+                                  <div style={{ display: 'flex', gap: '8px' }}>
+                                    <button
+                                      type="submit"
+                                      className="new-complaint-btn"
+                                      style={{ padding: '6px 12px', fontSize: '12px' }}
+                                      disabled={submittingExtension}
+                                    >
+                                      {submittingExtension ? 'Submitting...' : 'Submit Extension Request'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="hod-view-all-btn"
+                                      style={{ padding: '6px 12px', fontSize: '12px' }}
+                                      onClick={() => setRequestingExtensionCommitmentId(null)}
+                                    >
+                                      Cancel
+                                    </button>
+                                  </div>
+                                </form>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {/* CREATE COMMITMENT FORM (If complaint not resolved/closed) */}
+                    {selectedAssignedIssue.status !== 'Resolved' && selectedAssignedIssue.rawStatus !== 'closed' && (
+                      <form onSubmit={handleCreateCommitment} className="student-progress-form" style={{ marginTop: '20px' }}>
+                        <h4 style={{ margin: '0 0 10px 0', fontSize: '14px', fontWeight: 600 }}>Create Formal Commitment</h4>
+                        <textarea
+                          rows="2"
+                          placeholder="Action Statement (e.g. Inspect faulty network switch in CS Lab)..."
+                          value={commitmentAction}
+                          onChange={(e) => setCommitmentAction(e.target.value)}
+                          required
+                          style={{ marginBottom: '10px' }}
+                        />
+                        <textarea
+                          rows="2"
+                          placeholder="Expected Outcome (e.g. Workstation connectivity restored)..."
+                          value={commitmentOutcome}
+                          onChange={(e) => setCommitmentOutcome(e.target.value)}
+                          required
+                          style={{ marginBottom: '10px' }}
+                        />
+                        <div style={{ marginBottom: '10px' }}>
+                          <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
+                            Target Deadline
+                          </label>
+                          <input
+                            type="datetime-local"
+                            value={commitmentDeadline}
+                            onChange={(e) => setCommitmentDeadline(e.target.value)}
+                            required
+                            style={{ padding: '8px 12px', border: '1px solid #dbe3ef', borderRadius: '8px', fontSize: '13px', width: '100%', boxSizing: 'border-box' }}
+                          />
+                        </div>
+                        <button
+                          type="submit"
+                          className="new-complaint-btn"
+                          disabled={submittingCommitment}
+                        >
+                          {submittingCommitment ? 'Creating Commitment...' : 'Create Commitment'}
+                        </button>
+                      </form>
+                    )}
+                  </div>
+
                   {/* PROGRESS UPDATES */}
                   <div className="student-detail-card">
                     <h3>Progress Updates</h3>
@@ -1102,77 +1527,336 @@ function FacultyDashboard() {
                     )}
                   </div>
 
-                  {/* RESOLUTION EVIDENCE */}
+                  {/* RESOLUTION SUBMISSION & EVIDENCE */}
                   <div className="student-detail-card">
-                    <h3>Resolution Evidence</h3>
+                    <h3>Resolution & Evidence</h3>
 
                     <p>
-                      Upload photos or documents as proof that the issue
-                      has been addressed.
+                      Document the work performed and upload photographic or documentary proof that the issue has been addressed.
                     </p>
 
-                    {selectedAssignedIssue.status !== 'Resolved' && (
-                      <div className="student-evidence-upload">
-                        <input
-                          type="file"
-                          id="faculty-evidence-upload"
-                          multiple
-                          accept="image/*,.pdf,.doc,.docx"
-                          onChange={handleEvidenceUpload}
-                        />
-
-                        <label htmlFor="faculty-evidence-upload">
-                          Upload Evidence
-                        </label>
+                    {/* STATUS BANNER */}
+                    {(selectedAssignedIssue.rawStatus === 'awaiting_verification' ||
+                      issueResolutions.some((r) => r.status === 'submitted')) && (
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          marginBottom: '15px',
+                          padding: '12px 14px',
+                          background: '#f0fdf4',
+                          border: '1px solid #bbf7d0',
+                          borderRadius: '8px',
+                          color: '#166534',
+                          fontSize: '13px',
+                        }}
+                      >
+                        <strong>✓ Resolution Submitted & Awaiting Student Verification</strong>
+                        <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#15803d' }}>
+                          Your resolution proposal and evidence have been recorded in the ledger and are awaiting verification by the student reporter.
+                        </p>
                       </div>
                     )}
 
-                    {selectedAssignedIssue.resolutionEvidence &&
-                    selectedAssignedIssue.resolutionEvidence.length > 0 ? (
-                      <ul className="student-evidence-list">
-                        {selectedAssignedIssue.resolutionEvidence.map(
-                          (file, index) => (
-                            <li
-                              key={`${selectedAssignedIssue.id}-file-${index}`}
-                            >
-                              {file.name}{' '}
-                              <small>
-                                (
-                                {Math.max(
-                                  1,
-                                  Math.round(file.size / 1024)
-                                )}{' '}
-                                KB)
-                              </small>
-                            </li>
-                          )
-                        )}
-                      </ul>
-                    ) : (
-                      <p>No resolution evidence uploaded yet.</p>
+                    {(selectedAssignedIssue.rawStatus === 'closed' || selectedAssignedIssue.status === 'Closed') && (
+                      <div
+                        style={{
+                          marginTop: '12px',
+                          marginBottom: '15px',
+                          padding: '12px 14px',
+                          background: '#f8fafc',
+                          border: '1px solid #e2e8f0',
+                          borderRadius: '8px',
+                          color: '#334155',
+                          fontSize: '13px',
+                        }}
+                      >
+                        <strong>✓ Resolution Verified & Complaint Closed</strong>
+                        <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#64748b' }}>
+                          The student reporter verified the resolution and this complaint has been officially closed.
+                        </p>
+                      </div>
                     )}
 
-                    {/* MARK AS RESOLVED */}
-                    {selectedAssignedIssue.status !== 'Resolved' ? (
-                      <button
-                        type="button"
-                        className="new-complaint-btn"
-                        style={{ marginTop: '18px' }}
-                        onClick={handleMarkAssignedIssueResolved}
-                      >
-                        <CheckCircle2 size={17} />
-                        Mark Work as Resolved
-                      </button>
-                    ) : (
-                      <p style={{ marginTop: '18px' }}>
-                        <strong>
-                          Work submitted for Admin verification.
-                        </strong>
+                    {/* RESOLUTION FORM (Visible if not awaiting verification and not closed) */}
+                    {selectedAssignedIssue.rawStatus !== 'awaiting_verification' &&
+                      selectedAssignedIssue.rawStatus !== 'closed' &&
+                      !issueResolutions.some((r) => r.status === 'submitted') && (
+                        <form onSubmit={handleSubmitResolution} style={{ marginTop: '14px' }}>
+                          <div style={{ marginBottom: '12px' }}>
+                            <label
+                              style={{
+                                display: 'block',
+                                fontSize: '12px',
+                                fontWeight: 600,
+                                color: '#475569',
+                                marginBottom: '4px',
+                              }}
+                            >
+                              Resolution Description (minimum 20 characters)*
+                            </label>
+                            <textarea
+                              rows="3"
+                              placeholder="Detail the exact technical or administrative work completed and current operational state..."
+                              value={resolutionDescription}
+                              onChange={(e) => setResolutionDescription(e.target.value)}
+                              required
+                              style={{
+                                width: '100%',
+                                padding: '10px 12px',
+                                border: '1px solid #dbe3ef',
+                                borderRadius: '8px',
+                                fontSize: '13px',
+                                boxSizing: 'border-box',
+                                resize: 'vertical',
+                              }}
+                            />
+                            <div
+                              style={{
+                                fontSize: '11px',
+                                color:
+                                  resolutionDescription.trim().length >= 20 ? '#16a34a' : '#94a3b8',
+                                textAlign: 'right',
+                                marginTop: '2px',
+                              }}
+                            >
+                              {resolutionDescription.trim().length} / 20 characters minimum
+                            </div>
+                          </div>
 
-                        {selectedAssignedIssue.resolvedDate
-                          ? ` Submitted on ${selectedAssignedIssue.resolvedDate}.`
-                          : ''}
-                      </p>
+                          {issueCommitments.length > 0 && (
+                            <div style={{ marginBottom: '12px' }}>
+                              <label
+                                style={{
+                                  display: 'block',
+                                  fontSize: '12px',
+                                  fontWeight: 600,
+                                  color: '#475569',
+                                  marginBottom: '4px',
+                                }}
+                              >
+                                Link to Formal Commitment (Optional)
+                              </label>
+                              <select
+                                value={selectedCommitmentId}
+                                onChange={(e) => setSelectedCommitmentId(e.target.value)}
+                                style={{
+                                  width: '100%',
+                                  padding: '8px 12px',
+                                  border: '1px solid #dbe3ef',
+                                  borderRadius: '8px',
+                                  fontSize: '13px',
+                                  boxSizing: 'border-box',
+                                }}
+                              >
+                                <option value="">-- No specific commitment linked --</option>
+                                {issueCommitments.map((c) => (
+                                  <option key={c.id} value={c.id}>
+                                    Commitment #{c.id}: {c.action_statement.substring(0, 50)}...
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          )}
+
+                          <div className="student-evidence-upload">
+                            <input
+                              type="file"
+                              id="faculty-evidence-upload"
+                              multiple
+                              accept="image/jpeg,image/png,image/webp,application/pdf"
+                              onChange={handleEvidenceFileChange}
+                            />
+                            <label htmlFor="faculty-evidence-upload">
+                              Choose Evidence Files (JPEG, PNG, WebP, PDF &le; 10MB)
+                            </label>
+                          </div>
+
+                          {evidenceFiles.length > 0 && (
+                            <ul className="student-evidence-list" style={{ marginTop: '10px' }}>
+                              {evidenceFiles.map((file, index) => (
+                                <li
+                                  key={`new-evidence-${index}`}
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    alignItems: 'center',
+                                  }}
+                                >
+                                  <span>
+                                    {file.name}{' '}
+                                    <small>({Math.max(1, Math.round(file.size / 1024))} KB)</small>
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEvidenceFiles((prev) => prev.filter((_, i) => i !== index))
+                                    }
+                                    style={{
+                                      background: 'none',
+                                      border: 'none',
+                                      color: '#ef4444',
+                                      cursor: 'pointer',
+                                      fontSize: '12px',
+                                    }}
+                                  >
+                                    Remove
+                                  </button>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+
+                          <button
+                            type="submit"
+                            className="new-complaint-btn"
+                            style={{ marginTop: '18px' }}
+                            disabled={
+                              submittingResolution || resolutionDescription.trim().length < 20
+                            }
+                          >
+                            <CheckCircle2 size={17} />
+                            {submittingResolution
+                              ? 'Submitting Resolution...'
+                              : 'Submit Resolution & Evidence'}
+                          </button>
+                        </form>
+                      )}
+
+                    {/* SUBMITTED RESOLUTION HISTORY */}
+                    {issueResolutions && issueResolutions.length > 0 && (
+                      <div
+                        style={{
+                          marginTop: '20px',
+                          borderTop: '1px solid #edf0f4',
+                          paddingTop: '15px',
+                        }}
+                      >
+                        <h4
+                          style={{
+                            margin: '0 0 10px 0',
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            color: '#1e293b',
+                          }}
+                        >
+                          Resolution History
+                        </h4>
+                        {issueResolutions.map((res) => (
+                          <div
+                            key={res.id}
+                            style={{
+                              background: '#f8fafc',
+                              border: '1px solid #e2e8f0',
+                              borderRadius: '8px',
+                              padding: '12px',
+                              marginBottom: '10px',
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                marginBottom: '8px',
+                              }}
+                            >
+                              <span style={{ fontSize: '12px', color: '#64748b' }}>
+                                Submitted on{' '}
+                                {res.submitted_at
+                                  ? new Date(res.submitted_at).toLocaleDateString('en-GB')
+                                  : 'Recently'}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: '11px',
+                                  fontWeight: 600,
+                                  padding: '2px 8px',
+                                  borderRadius: '4px',
+                                  textTransform: 'capitalize',
+                                  background:
+                                    res.status === 'accepted'
+                                      ? '#dcfce7'
+                                      : res.status === 'disputed'
+                                        ? '#fee2e2'
+                                        : '#fef3c7',
+                                  color:
+                                    res.status === 'accepted'
+                                      ? '#166534'
+                                      : res.status === 'disputed'
+                                        ? '#991b1b'
+                                        : '#92400e',
+                                }}
+                              >
+                                {res.status === 'submitted' ? 'Awaiting Verification' : res.status}
+                              </span>
+                            </div>
+                            <p
+                              style={{
+                                fontSize: '13px',
+                                color: '#334155',
+                                margin: '0 0 10px 0',
+                                lineHeight: 1.5,
+                              }}
+                            >
+                              {res.resolution_description}
+                            </p>
+                            {res.evidence && res.evidence.length > 0 ? (
+                              <div>
+                                <span
+                                  style={{
+                                    fontSize: '12px',
+                                    fontWeight: 500,
+                                    color: '#475569',
+                                  }}
+                                >
+                                  Evidence Files:
+                                </span>
+                                <ul className="student-evidence-list" style={{ marginTop: '6px' }}>
+                                  {res.evidence.map((att) => (
+                                    <li
+                                      key={att.id}
+                                      style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                      }}
+                                    >
+                                      <span>
+                                        {att.original_filename}{' '}
+                                        <small>
+                                          ({Math.max(1, Math.round(att.file_size / 1024))} KB)
+                                        </small>
+                                      </span>
+                                      <button
+                                        type="button"
+                                        onClick={() => handleDownloadEvidence(res.id, att)}
+                                        disabled={downloadingAttachmentId === att.id}
+                                        style={{
+                                          background: 'none',
+                                          border: '1px solid #cbd5e1',
+                                          borderRadius: '4px',
+                                          padding: '3px 8px',
+                                          fontSize: '11px',
+                                          cursor: 'pointer',
+                                          color: '#2563eb',
+                                        }}
+                                      >
+                                        {downloadingAttachmentId === att.id
+                                          ? 'Downloading...'
+                                          : 'Download'}
+                                      </button>
+                                    </li>
+                                  ))}
+                                </ul>
+                              </div>
+                            ) : (
+                              <p style={{ margin: '6px 0 0 0', fontSize: '12px', color: '#94a3b8' }}>
+                                No evidence files attached.
+                              </p>
+                            )}
+                          </div>
+                        ))}
+                      </div>
                     )}
                   </div>
                 </div>
@@ -1236,6 +1920,53 @@ function FacultyDashboard() {
                 })}
               </div>
 
+              {/* COMMITMENT METRICS */}
+              <div className="student-stats-grid" style={{ marginTop: '-15px', marginBottom: '35px' }}>
+                <div className="student-stat-card">
+                  <div className="stat-card-top">
+                    <span className="stat-icon progress-icon">
+                      <Clock size={21} />
+                    </span>
+                    <span className="stat-label">Active Commitments</span>
+                  </div>
+                  <h2>{String(activeCommitmentsCount).padStart(2, '0')}</h2>
+                  <p>In-progress commitments</p>
+                </div>
+
+                <div className="student-stat-card">
+                  <div className="stat-card-top">
+                    <span className="stat-icon resolved-icon">
+                      <CheckCircle2 size={21} />
+                    </span>
+                    <span className="stat-label">Fulfilled Commitments</span>
+                  </div>
+                  <h2>{String(fulfilledCommitmentsCount).padStart(2, '0')}</h2>
+                  <p>Resolution commitments completed</p>
+                </div>
+
+                <div className="student-stat-card">
+                  <div className="stat-card-top">
+                    <span className="stat-icon pending-icon">
+                      <AlertCircle size={21} />
+                    </span>
+                    <span className="stat-label">Overdue Commitments</span>
+                  </div>
+                  <h2>{String(overdueCommitmentsCount).padStart(2, '0')}</h2>
+                  <p>Passed target deadline</p>
+                </div>
+
+                <div className="student-stat-card">
+                  <div className="stat-card-top">
+                    <span className="stat-icon total-icon">
+                      <ClipboardCheck size={21} />
+                    </span>
+                    <span className="stat-label">Total Commitments</span>
+                  </div>
+                  <h2>{String(allAssignedCommitments.length).padStart(2, '0')}</h2>
+                  <p>Recorded commitments</p>
+                </div>
+              </div>
+
               {/* REPORTED ISSUES */}
               <div className="student-section">
                 <div className="student-section-heading">
@@ -1269,27 +2000,35 @@ function FacultyDashboard() {
                     </thead>
 
                     <tbody>
-                      {reportedIssues.slice(0, 3).map((issue) => (
-                        <tr key={issue.id}>
-                          <td className="complaint-id">
-                            {issue.id}
-                          </td>
-
-                          <td>{issue.title}</td>
-                          <td>{issue.category}</td>
-                          <td>{issue.date}</td>
-
-                          <td>
-                            <span
-                              className={`status-badge ${getStatusClass(
-                                issue.status
-                              )}`}
-                            >
-                              {issue.status}
-                            </span>
+                      {reportedIssues.length === 0 ? (
+                        <tr>
+                          <td colSpan="5" style={{ textAlign: 'center', padding: '1.5rem', color: '#6b7280' }}>
+                            {loading ? 'Loading reported issues...' : 'No issues reported by you.'}
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        reportedIssues.slice(0, 3).map((issue) => (
+                          <tr key={issue.id}>
+                            <td className="complaint-id">
+                              {issue.id}
+                            </td>
+
+                            <td>{issue.title}</td>
+                            <td>{issue.category}</td>
+                            <td>{issue.date}</td>
+
+                            <td>
+                              <span
+                                className={`status-badge ${getStatusClass(
+                                  issue.status
+                                )}`}
+                              >
+                                {issue.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -1327,37 +2066,45 @@ function FacultyDashboard() {
                     </thead>
 
                     <tbody>
-                      {assignedIssues.map((issue) => (
-                        <tr key={issue.id}>
-                          <td className="complaint-id">
-                            {issue.id}
-                          </td>
-
-                          <td>{issue.title}</td>
-                          <td>{issue.department}</td>
-                          <td>{issue.deadline}</td>
-
-                          <td>
-                            <span
-                              className={`status-badge ${getPriorityClass(
-                                issue.priority
-                              )}`}
-                            >
-                              {issue.priority}
-                            </span>
-                          </td>
-
-                          <td>
-                            <span
-                              className={`status-badge ${getStatusClass(
-                                issue.status
-                              )}`}
-                            >
-                              {issue.status}
-                            </span>
+                      {assignedIssues.length === 0 ? (
+                        <tr>
+                          <td colSpan="6" style={{ textAlign: 'center', padding: '1.5rem', color: '#6b7280' }}>
+                            {loading ? 'Loading assigned issues...' : 'No issues assigned to you.'}
                           </td>
                         </tr>
-                      ))}
+                      ) : (
+                        assignedIssues.map((issue) => (
+                          <tr key={issue.id}>
+                            <td className="complaint-id">
+                              {issue.id}
+                            </td>
+
+                            <td>{issue.title}</td>
+                            <td>{issue.department}</td>
+                            <td>{issue.deadline}</td>
+
+                            <td>
+                              <span
+                                className={`status-badge ${getPriorityClass(
+                                  issue.priority
+                                )}`}
+                              >
+                                {issue.priority}
+                              </span>
+                            </td>
+
+                            <td>
+                              <span
+                                className={`status-badge ${getStatusClass(
+                                  issue.status
+                                )}`}
+                              >
+                                {issue.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))
+                      )}
                     </tbody>
                   </table>
                 </div>
@@ -1392,7 +2139,16 @@ function FacultyDashboard() {
           ) : activeMenu === 'Notifications' ? (
 
             /* FACULTY NOTIFICATIONS */
-            <FacultyNotifications />
+            <FacultyNotifications
+              onViewComplaint={(codeOrId) => {
+                const found = complaints.find(
+                  (c) => c.id === codeOrId || c.complaint_code === codeOrId || c.numericId === Number(codeOrId)
+                );
+                if (found) {
+                  handleAssignedIssueDetails(found);
+                }
+              }}
+            />
 
           ) : activeMenu === 'My Profile' ? (
 
