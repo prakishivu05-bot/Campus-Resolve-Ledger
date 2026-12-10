@@ -296,7 +296,10 @@ describe('Task 8.2B — Resolution Verification API Routes Integration Tests', (
     const data = await res.json();
     assert.equal(data.success, true);
     assert.equal(data.data.decision, 'accepted');
-    assert.equal(data.data.complaint_status, 'closed');
+    assert.equal(data.data.resolution_status, 'submitted');
+    assert.equal(data.data.complaint_status, 'awaiting_verification');
+    assert.equal(data.data.dual_confirmation_pending, true);
+    assert.equal(data.data.awaiting_role, 'Department Head');
   });
 
   test('POST /api/resolutions/:id/verify accepts valid dispute from owning Student with 200 OK', async () => {

@@ -65,3 +65,31 @@ export const assignStaffDepartment = asyncHandler(async (req, res) => {
     data: { user }
   });
 });
+
+export const listPendingApprovals = asyncHandler(async (req, res) => {
+  const users = await UserService.listPendingApprovals();
+  return res.status(200).json({
+    success: true,
+    data: { users }
+  });
+});
+
+export const approveAccount = asyncHandler(async (req, res) => {
+  const { id } = userIdParamSchema.parse(req.params);
+  const user = await UserService.reviewPrivilegedAccount(id, 'approved', req.body?.remarks, req.user, req.ip);
+  return res.status(200).json({
+    success: true,
+    message: 'Privileged account approved.',
+    data: { user }
+  });
+});
+
+export const rejectAccount = asyncHandler(async (req, res) => {
+  const { id } = userIdParamSchema.parse(req.params);
+  const user = await UserService.reviewPrivilegedAccount(id, 'rejected', req.body?.remarks, req.user, req.ip);
+  return res.status(200).json({
+    success: true,
+    message: 'Privileged account rejected.',
+    data: { user }
+  });
+});

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import api from '../utils/api';
+import { UnifiedReportingPanel, RepeatedClustersWidget } from '../components/common/Phase2Panels';
 
 import {
   TrendingUp,
@@ -25,7 +26,8 @@ function formatMonthLabel(ym) {
   const parts = String(ym || '').split('-');
   if (parts.length !== 2) return ym;
   const idx = Number(parts[1]) - 1;
-  return MONTH_NAMES[idx] || ym;
+  const mon = MONTH_NAMES[idx] || ym;
+  return `${mon} '${parts[0].slice(-2)}`;
 }
 
 function ReportsAnalytics() {
@@ -40,8 +42,12 @@ function ReportsAnalytics() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
-    setError(null);
+    Promise.resolve().then(() => {
+      if (!cancelled) {
+        setLoading(true);
+        setError(null);
+      }
+    });
 
     let endpoint = '/analytics/admin';
     if (periodFilter !== 'All Time') {
@@ -123,12 +129,18 @@ function ReportsAnalytics() {
   // =====================================
 
   const departmentStats = useMemo(() => {
-    const rows = (analytics?.department_breakdown || []).map((d) => ({
-      name: d.department_name,
-      total: Number(d.total) || 0,
-      resolved: Number(d.resolved_or_closed) || 0,
-      pending: Number(d.pending) || 0,
-    }));
+    const rows = (analytics?.department_breakdown || []).map((d) => {
+      const total = Number(d.total) || 0;
+      const resolved = Number(d.resolved_or_closed) || 0;
+      const unresolved = d.unresolved !== undefined ? Number(d.unresolved) || 0 : Math.max(0, total - resolved);
+      return {
+        name: d.department_name,
+        total,
+        resolved,
+        unresolved,
+        pending: Number(d.pending) || 0,
+      };
+    });
     if (departmentFilter !== 'All Departments') {
       return rows.filter((r) => r.name === departmentFilter);
     }
@@ -166,26 +178,48 @@ function ReportsAnalytics() {
   // STATUS ANALYSIS
   // =====================================
 
+  const awaitingConfCount = selectedDeptRow
+    ? 0
+    : Number(byStatus.awaiting_verification) || 0;
+  const rejectedCount = selectedDeptRow
+    ? 0
+    : Number(byStatus.rejected) || 0;
+
   const statusStats = [
     {
       name: 'Pending Verification',
       count: pendingCount,
+      color: '#f59e0b',
       className: 'ra-status-pending',
     },
     {
-      name: 'In Progress',
-      count: progressCount,
+      name: 'In Progress / Investigation',
+      count: Math.max(0, progressCount - awaitingConfCount),
+      color: '#3b82f6',
       className: 'ra-status-progress',
     },
     {
-      name: 'Resolved',
+      name: 'Awaiting Confirmation',
+      count: awaitingConfCount,
+      color: '#8b5cf6',
+      className: 'ra-status-progress',
+    },
+    {
+      name: 'Resolved / Closed',
       count: resolvedCount,
+      color: '#10b981',
       className: 'ra-status-resolved',
+    },
+    {
+      name: 'Rejected',
+      count: rejectedCount,
+      color: '#ef4444',
+      className: 'ra-status-pending',
     },
   ];
 
   // =====================================
-  // MONTHLY TREND
+  // MONTHLY TREND (Submitted vs Resolved)
   // =====================================
 
   const monthlyStats = useMemo(() => {
@@ -193,13 +227,29 @@ function ReportsAnalytics() {
       month: formatMonthLabel(item.month),
       key: item.month,
       total: Number(item.count) || 0,
+      resolved: Number(item.resolved) || 0,
     }));
   }, [analytics]);
 
   const maxMonthlyCount = Math.max(
     1,
-    ...monthlyStats.map((item) => item.total)
+    ...monthlyStats.map((item) => Math.max(item.total, item.resolved))
   );
+
+  // =====================================
+  // SIX-ROLE USER DISTRIBUTION
+  // =====================================
+
+  const roleStats = useMemo(() => {
+    const byRole = analytics?.user_counts?.by_role || {};
+    const roles = ['Student', 'Faculty', 'Faculty Admin', 'HOD', 'Management', 'System Admin'];
+    return roles.map((name) => ({
+      name,
+      count: Number(byRole[name]) || 0,
+    }));
+  }, [analytics]);
+
+  const maxRoleCount = Math.max(1, ...roleStats.map((r) => r.count));
 
   // =====================================
   // EXPORT CSV
@@ -315,6 +365,11 @@ function ReportsAnalytics() {
         </div>
 
       </section>
+
+      <div style={{ display: 'grid', gap: '16px', marginBottom: '20px' }}>
+        <UnifiedReportingPanel />
+        <RepeatedClustersWidget />
+      </div>
 
       {/* FILTERS */}
 
@@ -545,37 +600,51 @@ function ReportsAnalytics() {
           </div>
 
           <div className="ra-department-chart">
+            <div style={{ display: 'flex', gap: '14px', fontSize: '12px', color: '#475569', marginBottom: '10px' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#10b981', display: 'inline-block' }} />
+                Resolved / Closed
+              </span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                <span style={{ width: 10, height: 10, borderRadius: 3, background: '#3b82f6', display: 'inline-block' }} />
+                Unresolved / Open
+              </span>
+            </div>
 
             {departmentStats.length > 0 ? (
-              departmentStats.map((department) => (
+              departmentStats.map((department) => {
+                const resPct = (department.resolved / maxDepartmentCount) * 100;
+                const unresPct = (department.unresolved / maxDepartmentCount) * 100;
+                return (
+                  <div
+                    className="ra-department-row"
+                    key={department.name}
+                    title={`${department.name}: ${department.total} total (${department.resolved} resolved, ${department.unresolved} unresolved)`}
+                  >
+                    <div className="ra-department-label">
+                      <strong>{department.name}</strong>
+                      <span>{department.resolved} res · {department.unresolved} open ({department.total})</span>
+                    </div>
 
-                <div
-                  className="ra-department-row"
-                  key={department.name}
-                >
-
-                  <div className="ra-department-label">
-                    <strong>{department.name}</strong>
-
-                    <span>{department.total}</span>
+                    <div className="ra-bar-background" style={{ display: 'flex', overflow: 'hidden' }}>
+                      <div
+                        style={{
+                          width: `${resPct}%`,
+                          height: '100%',
+                          background: '#10b981',
+                        }}
+                      />
+                      <div
+                        style={{
+                          width: `${unresPct}%`,
+                          height: '100%',
+                          background: '#3b82f6',
+                        }}
+                      />
+                    </div>
                   </div>
-
-                  <div className="ra-bar-background">
-
-                    <div
-                      className="ra-bar-fill"
-                      style={{
-                        width: `${
-                          (department.total / maxDepartmentCount) * 100
-                        }%`,
-                      }}
-                    />
-
-                  </div>
-
-                </div>
-
-              ))
+                );
+              })
             ) : (
               <div className="ra-no-data">
                 No department data available.
@@ -604,48 +673,73 @@ function ReportsAnalytics() {
 
           </div>
 
-          <div className="ra-status-chart">
-
-            {statusStats.map((status) => {
-
-              const percentage =
-                totalComplaints > 0
-                  ? (status.count / totalComplaints) * 100
-                  : 0;
-
+          <div style={{ display: 'flex', alignItems: 'center', gap: '20px', flexWrap: 'wrap' }}>
+            {(() => {
+              const totalStatus = Math.max(1, statusStats.reduce((sum, s) => sum + s.count, 0));
+              let acc = 0;
+              const segments = statusStats.map((s) => {
+                const start = (acc / totalStatus) * 360;
+                acc += s.count;
+                const end = (acc / totalStatus) * 360;
+                return `${s.color} ${start}deg ${end}deg`;
+              });
+              const gradient = statusStats.some((s) => s.count > 0)
+                ? `conic-gradient(${segments.join(', ')})`
+                : '#e2e8f0';
               return (
-
                 <div
-                  className="ra-status-item"
-                  key={status.name}
+                  role="img"
+                  aria-label="Complaint Status Distribution Donut Chart"
+                  style={{
+                    width: '132px',
+                    height: '132px',
+                    borderRadius: '50%',
+                    background: gradient,
+                    display: 'grid',
+                    placeItems: 'center',
+                    flexShrink: 0,
+                  }}
                 >
-
-                  <div className="ra-status-info">
-
-                    <span className={`ra-status-dot ${status.className}`} />
-
-                    <span>{status.name}</span>
-
-                    <strong>{status.count}</strong>
-
+                  <div
+                    style={{
+                      width: '84px',
+                      height: '84px',
+                      borderRadius: '50%',
+                      background: 'var(--surface, #ffffff)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <strong style={{ fontSize: '18px' }}>{totalComplaints}</strong>
+                    <span style={{ fontSize: '11px', color: '#64748b' }}>Total</span>
                   </div>
-
-                  <div className="ra-status-track">
-
-                    <div
-                      className={`ra-status-fill ${status.className}`}
-                      style={{
-                        width: `${percentage}%`,
-                      }}
-                    />
-
-                  </div>
-
                 </div>
-
               );
-            })}
+            })()}
 
+            <div className="ra-status-chart" style={{ flex: 1, minWidth: '210px' }}>
+              {statusStats.map((status) => {
+                const percentage =
+                  totalComplaints > 0
+                    ? Math.round((status.count / totalComplaints) * 100)
+                    : 0;
+
+                return (
+                  <div className="ra-status-item" key={status.name}>
+                    <div className="ra-status-info">
+                      <span
+                        className="ra-status-dot"
+                        style={{ background: status.color }}
+                      />
+                      <span>{status.name}</span>
+                      <strong>{status.count} ({percentage}%)</strong>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
 
           <div className="ra-status-total">
@@ -662,57 +756,92 @@ function ReportsAnalytics() {
       <section className="ra-chart-card ra-monthly-card">
 
         <div className="ra-chart-header">
-
           <div>
-            <h2>Monthly Complaint Trends</h2>
-
+            <h2>Monthly Complaint Trends (Submitted vs Resolved)</h2>
             <p>
-              Number of complaints submitted each month.
+              Monthly submitted volume compared with resolved/closed complaints.
             </p>
           </div>
-
           <CalendarDays size={20} />
+        </div>
 
+        <div style={{ display: 'flex', gap: '14px', fontSize: '12px', color: '#475569', marginBottom: '12px' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: '#2563eb', display: 'inline-block' }} />
+            Submitted
+          </span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+            <span style={{ width: 10, height: 10, borderRadius: 3, background: '#10b981', display: 'inline-block' }} />
+            Resolved / Closed
+          </span>
         </div>
 
         <div className="ra-monthly-chart">
+          {monthlyStats.length > 0 ? (
+            monthlyStats.map((month) => (
+              <div
+                className="ra-month-column"
+                key={month.key}
+                title={`${month.month}: ${month.total} submitted, ${month.resolved} resolved`}
+              >
+                <span className="ra-month-value">
+                  {month.total}/{month.resolved}
+                </span>
 
-          {monthlyStats.map((month) => (
+                <div className="ra-month-bar-area" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: '4px' }}>
+                  <div
+                    className="ra-month-bar"
+                    style={{
+                      width: '14px',
+                      background: '#2563eb',
+                      height: `${month.total === 0 ? 0 : (month.total / maxMonthlyCount) * 100}%`,
+                    }}
+                  />
+                  <div
+                    className="ra-month-bar"
+                    style={{
+                      width: '14px',
+                      background: '#10b981',
+                      height: `${month.resolved === 0 ? 0 : (month.resolved / maxMonthlyCount) * 100}%`,
+                    }}
+                  />
+                </div>
 
-            <div
-              className="ra-month-column"
-              key={month.key}
-            >
-
-              <span className="ra-month-value">
-                {month.total}
-              </span>
-
-              <div className="ra-month-bar-area">
-
-                <div
-                  className="ra-month-bar"
-                  style={{
-                    height: `${
-                      month.total === 0
-                        ? 0
-                        : (month.total / maxMonthlyCount) * 100
-                    }%`,
-                  }}
-                />
-
+                <span className="ra-month-label">{month.month}</span>
               </div>
-
-              <span className="ra-month-label">
-                {month.month}
-              </span>
-
-            </div>
-
-          ))}
-
+            ))
+          ) : (
+            <div className="ra-no-data">No monthly trend data in selected period.</div>
+          )}
         </div>
 
+      </section>
+
+      {/* SIX-ROLE USER DISTRIBUTION */}
+      <section className="ra-chart-card ra-monthly-card">
+        <div className="ra-chart-header">
+          <div>
+            <h2>Six-Role User Distribution</h2>
+            <p>Registered accounts grouped across all six canonical platform roles.</p>
+          </div>
+          <Users size={20} />
+        </div>
+        <div className="ra-department-chart">
+          {roleStats.map((role) => (
+            <div className="ra-department-row" key={role.name}>
+              <div className="ra-department-label">
+                <strong>{role.name}</strong>
+                <span>{role.count}</span>
+              </div>
+              <div className="ra-bar-background">
+                <div
+                  className="ra-bar-fill"
+                  style={{ width: `${(role.count / maxRoleCount) * 100}%` }}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
       </section>
 
       {/* PRIORITY ANALYSIS */}
@@ -869,9 +998,8 @@ function ReportsAnalytics() {
         <Users size={16} />
 
         <span>
-          Report figures are based on sample frontend data.
-          Live reports will be generated from the database
-          after backend integration.
+          All analytics figures, department comparisons, trends, and six-role counts are
+          queried live from the MySQL database via /api/analytics/admin.
         </span>
       </div>
 

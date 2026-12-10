@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #eef2ff, #f8fafc, #ede9fe);
+  background: radial-gradient(circle at 18% 18%, #1e3a8a 0%, #0b1630 52%, #060d1f 100%);
 }
 
 /* Registration Card */
@@ -15,10 +15,12 @@
   width: 100%;
   max-width: 620px;
   padding: 40px 45px;
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  border-radius: 20px;
-  box-shadow: 0 15px 45px rgba(30, 41, 59, 0.1);
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(226, 232, 240, 0.85);
+  border-radius: 22px;
+  box-shadow: 0 26px 56px rgba(2, 6, 23, 0.36);
 }
 
 /* Back Button */
@@ -231,6 +233,16 @@
 
   .register-roles {
     grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 400px) {
+  .register-card {
+    padding: 22px 16px;
+  }
+
+  .register-roles {
+    grid-template-columns: 1fr;
   }
 }
 

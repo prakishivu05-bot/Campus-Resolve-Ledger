@@ -54,6 +54,13 @@ export async function getStudentAnalytics(studentUserId) {
     `SELECT
        COUNT(*)                                                       AS total,
        SUM(status = 'submitted')                                     AS submitted,
+       SUM(status = 'clarification_requested')                       AS clarification_requested,
+       SUM(status = 'admin_verified')                                AS admin_verified,
+       SUM(status = 'hod_verified')                                  AS hod_verified,
+       SUM(status = 'management_pending')                            AS management_pending,
+       SUM(status = 'management_approved')                           AS management_approved,
+       SUM(status = 'management_rejected')                           AS management_rejected,
+       SUM(status = 'management_clarification')                      AS management_clarification,
        SUM(status = 'under_review')                                  AS under_review,
        SUM(status = 'approved')                                      AS approved,
        SUM(status = 'assigned')                                      AS assigned,
@@ -73,7 +80,7 @@ export async function getStudentAnalytics(studentUserId) {
          THEN TIMESTAMPDIFF(HOUR, created_at, closed_at)
        END), 2)                                                      AS avg_resolution_hours
      FROM complaints
-     WHERE student_id = ?`,
+     WHERE COALESCE(reporter_user_id, student_id) = ?`,
     [studentUserId]
   );
 
@@ -84,7 +91,7 @@ export async function getStudentAnalytics(studentUserId) {
        COUNT(*)                     AS reopen_events
      FROM complaint_status_history
      WHERE new_status = 'reopened'
-       AND complaint_id IN (SELECT id FROM complaints WHERE student_id = ?)`,
+       AND complaint_id IN (SELECT id FROM complaints WHERE COALESCE(reporter_user_id, student_id) = ?)`,
     [studentUserId]
   );
 
@@ -97,7 +104,7 @@ export async function getStudentAnalytics(studentUserId) {
             c.severity, c.status, c.created_at, c.closed_at
      FROM complaints c
      LEFT JOIN categories cat ON c.category_id = cat.id
-     WHERE c.student_id = ?
+     WHERE COALESCE(c.reporter_user_id, c.student_id) = ?
      ORDER BY c.created_at DESC
      LIMIT 5`,
     [studentUserId]
@@ -106,8 +113,15 @@ export async function getStudentAnalytics(studentUserId) {
   return {
     total: Number(stats.total) || 0,
     by_status: {
-      submitted:              Number(stats.submitted) || 0,
-      under_review:           Number(stats.under_review) || 0,
+      submitted:                Number(stats.submitted) || 0,
+      clarification_requested:  Number(stats.clarification_requested) || 0,
+      admin_verified:           Number(stats.admin_verified) || 0,
+      hod_verified:             Number(stats.hod_verified) || 0,
+      management_pending:       Number(stats.management_pending) || 0,
+      management_approved:      Number(stats.management_approved) || 0,
+      management_rejected:      Number(stats.management_rejected) || 0,
+      management_clarification: Number(stats.management_clarification) || 0,
+      under_review:             Number(stats.under_review) || 0,
       approved:               Number(stats.approved) || 0,
       assigned:               Number(stats.assigned) || 0,
       in_progress:            Number(stats.in_progress) || 0,
@@ -271,6 +285,8 @@ export async function getHodAnalytics(hodUserId, departmentId) {
     `SELECT
        COUNT(*)                                                   AS total,
        SUM(status = 'submitted')                                  AS submitted,
+       SUM(status = 'admin_verified')                             AS admin_verified,
+       SUM(status = 'hod_verified')                               AS hod_verified,
        SUM(status = 'under_review')                              AS under_review,
        SUM(status = 'approved')                                   AS approved,
        SUM(status = 'assigned')                                   AS assigned,
@@ -361,6 +377,8 @@ export async function getHodAnalytics(hodUserId, departmentId) {
     total: Number(t.total) || 0,
     by_status: {
       submitted:             Number(t.submitted) || 0,
+      admin_verified:        Number(t.admin_verified) || 0,
+      hod_verified:          Number(t.hod_verified) || 0,
       under_review:          Number(t.under_review) || 0,
       approved:              Number(t.approved) || 0,
       assigned:              Number(t.assigned) || 0,
@@ -415,6 +433,13 @@ export async function getAdminAnalytics({ date_from, date_to } = {}) {
     `SELECT
        COUNT(*)                                                       AS total,
        SUM(c.status = 'submitted')                                   AS submitted,
+       SUM(c.status = 'clarification_requested')                     AS clarification_requested,
+       SUM(c.status = 'admin_verified')                              AS admin_verified,
+       SUM(c.status = 'hod_verified')                                AS hod_verified,
+       SUM(c.status = 'management_pending')                          AS management_pending,
+       SUM(c.status = 'management_approved')                         AS management_approved,
+       SUM(c.status = 'management_rejected')                         AS management_rejected,
+       SUM(c.status = 'management_clarification')                    AS management_clarification,
        SUM(c.status = 'under_review')                                AS under_review,
        SUM(c.status = 'approved')                                    AS approved,
        SUM(c.status = 'assigned')                                    AS assigned,
@@ -445,7 +470,8 @@ export async function getAdminAnalytics({ date_from, date_to } = {}) {
        d.department_name,
        COUNT(c.id)                                               AS total,
        SUM(c.status IN ('resolved','closed'))                   AS resolved_or_closed,
-       SUM(c.status IN ('submitted','under_review','approved'))  AS pending,
+       SUM(c.status NOT IN ('resolved','closed','rejected'))    AS unresolved,
+       SUM(c.status IN ('submitted','clarification_requested','under_review','approved')) AS pending,
        SUM(c.severity = 'high')                                 AS high_severity
      FROM departments d
      LEFT JOIN complaints c ON c.department_id = d.id ${dateClause.replace(/c\./g, 'c.')}
@@ -479,17 +505,30 @@ export async function getAdminAnalytics({ date_from, date_to } = {}) {
     dateParams
   );
 
-  // User counts
+  // User counts (canonical six-role + legacy compatibility)
   const [userCounts] = await pool.query(
     `SELECT
        COUNT(*) AS total_users,
-       SUM(CASE WHEN r.role_name = 'Student' THEN 1 ELSE 0 END)         AS students,
-       SUM(CASE WHEN r.role_name = 'Staff' THEN 1 ELSE 0 END)           AS staff,
-       SUM(CASE WHEN r.role_name = 'Department Head' THEN 1 ELSE 0 END) AS hods,
-       SUM(CASE WHEN r.role_name = 'Administrator' THEN 1 ELSE 0 END)   AS admins,
-       SUM(CASE WHEN u.is_active = 1 THEN 1 ELSE 0 END)                 AS active_users
+       SUM(CASE WHEN r.role_name = 'Student' THEN 1 ELSE 0 END)                          AS students,
+       SUM(CASE WHEN r.role_name IN ('Staff', 'Faculty') THEN 1 ELSE 0 END)              AS staff,
+       SUM(CASE WHEN r.role_name = 'Faculty Admin' THEN 1 ELSE 0 END)                    AS faculty_admins,
+       SUM(CASE WHEN r.role_name IN ('Department Head', 'HOD') THEN 1 ELSE 0 END)        AS hods,
+       SUM(CASE WHEN r.role_name = 'Management' THEN 1 ELSE 0 END)                       AS managements,
+       SUM(CASE WHEN r.role_name IN ('Administrator', 'System Admin') THEN 1 ELSE 0 END) AS admins,
+       SUM(CASE WHEN u.is_active = 1 THEN 1 ELSE 0 END)                                  AS active_users
      FROM users u
      JOIN roles r ON u.role_id = r.id`
+  );
+
+  // Management requests (strictly complaints explicitly forwarded by HOD)
+  const [mgmtStats] = await pool.query(
+    `SELECT
+       COUNT(*)                                       AS total,
+       SUM(decision = 'pending')                      AS pending,
+       SUM(decision = 'approved')                     AS approved,
+       SUM(decision = 'rejected')                     AS rejected,
+       SUM(decision = 'clarification_requested')      AS clarification_requested
+     FROM management_requests`
   );
 
   // Commitment performance
@@ -556,6 +595,7 @@ export async function getAdminAnalytics({ date_from, date_to } = {}) {
 
   const t = totals[0];
   const u = userCounts[0];
+  const mg = mgmtStats[0] || {};
   const cm = commitStats[0];
   const ex = extStats[0];
   const rs = resStats[0];
@@ -567,16 +607,23 @@ export async function getAdminAnalytics({ date_from, date_to } = {}) {
     complaint_totals: {
       total,
       by_status: {
-        submitted:             Number(t.submitted) || 0,
-        under_review:          Number(t.under_review) || 0,
-        approved:              Number(t.approved) || 0,
-        assigned:              Number(t.assigned) || 0,
-        in_progress:           Number(t.in_progress) || 0,
-        awaiting_verification: Number(t.awaiting_verification) || 0,
-        reopened:              Number(t.reopened) || 0,
-        resolved:              Number(t.resolved) || 0,
-        closed:                Number(t.closed) || 0,
-        rejected:              Number(t.rejected) || 0,
+        submitted:                Number(t.submitted) || 0,
+        clarification_requested:  Number(t.clarification_requested) || 0,
+        admin_verified:           Number(t.admin_verified) || 0,
+        hod_verified:             Number(t.hod_verified) || 0,
+        management_pending:       Number(t.management_pending) || 0,
+        management_approved:      Number(t.management_approved) || 0,
+        management_rejected:      Number(t.management_rejected) || 0,
+        management_clarification: Number(t.management_clarification) || 0,
+        under_review:             Number(t.under_review) || 0,
+        approved:                 Number(t.approved) || 0,
+        assigned:                 Number(t.assigned) || 0,
+        in_progress:              Number(t.in_progress) || 0,
+        awaiting_verification:    Number(t.awaiting_verification) || 0,
+        reopened:                 Number(t.reopened) || 0,
+        resolved:                 Number(t.resolved) || 0,
+        closed:                   Number(t.closed) || 0,
+        rejected:                 Number(t.rejected) || 0,
       },
       resolved_or_closed: resolvedOrClosed,
       resolution_rate: total > 0 ? Math.round((resolvedOrClosed / total) * 100) : 0,
@@ -598,6 +645,21 @@ export async function getAdminAnalytics({ date_from, date_to } = {}) {
       staff:        Number(u.staff) || 0,
       hods:         Number(u.hods) || 0,
       admins:       Number(u.admins) || 0,
+      by_role: {
+        Student:        Number(u.students) || 0,
+        Faculty:        Number(u.staff) || 0,
+        'Faculty Admin': Number(u.faculty_admins) || 0,
+        HOD:            Number(u.hods) || 0,
+        Management:     Number(u.managements) || 0,
+        'System Admin': Number(u.admins) || 0,
+      },
+    },
+    management_requests: {
+      total:                   Number(mg.total) || 0,
+      pending:                 Number(mg.pending) || 0,
+      approved:                Number(mg.approved) || 0,
+      rejected:                Number(mg.rejected) || 0,
+      clarification_requested: Number(mg.clarification_requested) || 0,
     },
     commitment_performance: {
       total:     Number(cm.total) || 0,

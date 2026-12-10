@@ -17,10 +17,11 @@ try {
 }
 
 const PORT = parseInt(process.env.PORT, 10) || 5000;
+const HOST = '0.0.0.0';
 const NODE_ENV = process.env.NODE_ENV || 'development';
 
-const server = app.listen(PORT, () => {
-  console.log(`[Server] Campus Resolve Ledger Backend running in [${NODE_ENV}] mode on port ${PORT}`);
+const server = app.listen(PORT, HOST, () => {
+  console.log(`[Server] Campus Resolve Ledger Backend running in [${NODE_ENV}] mode on ${HOST}:${PORT}`);
   console.log(`[Server] Health check available at: http://localhost:${PORT}/api/health`);
   SchedulerService.startScheduler(pool);
 });

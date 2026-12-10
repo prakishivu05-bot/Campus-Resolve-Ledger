@@ -2,6 +2,13 @@ import { normalizeComplaint } from './complaint-normalizer.js';
 
 export const ADMIN_STATUS_LABELS = {
   submitted: 'Submitted',
+  clarification_requested: 'Clarification Requested',
+  admin_verified: 'Pending HOD Verification',
+  hod_verified: 'HOD Verified',
+  management_pending: 'Management Pending',
+  management_approved: 'Management Approved',
+  management_rejected: 'Management Rejected',
+  management_clarification: 'Management Clarification',
   under_review: 'Under Review',
   assigned: 'Assigned',
   in_progress: 'In Progress',
@@ -130,6 +137,59 @@ export function mapHodComplaintRow(row) {
     description: row.description || '',
     location: row.location || 'Not specified',
     department: row.department_name || '',
+    department_id: row.department_id || null,
     history: Array.isArray(row.status_history) ? row.status_history : [],
   };
+}
+
+function normalizeHodDeptLabel(value = '') {
+  const normalized = String(value).toLowerCase().replace(/[^a-z]/g, '');
+  if (!normalized) return '';
+  if (normalized.includes('cse') || normalized.includes('computerscience')) return 'CSE';
+  if (normalized.includes('ece') || normalized.includes('electronics')) return 'ECE';
+  if (normalized.includes('ise') || normalized.includes('informationscience')) return 'ISE';
+  if (normalized.includes('eee') || normalized.includes('electrical')) return 'EEE';
+  if (normalized === 'me' || normalized.includes('mechanical')) return 'ME';
+  return normalized.toUpperCase();
+}
+
+export function filterHodPendingQueue(complaints = [], { user = null, hodDepartmentCode = '' } = {}) {
+  const userDeptId = user?.department_id ? Number(user.department_id) : null;
+  const currentHodDept = normalizeHodDeptLabel(hodDepartmentCode || user?.department_name || user?.department_code || '');
+
+  return (Array.isArray(complaints) ? complaints : [])
+    .filter((complaint) => {
+      if (!complaint) return false;
+      const rawStatus = String(complaint.rawStatus || complaint.status || '').trim().toLowerCase();
+      const displayStatus = String(complaint.status || '').trim();
+      const isAwaitingHod =
+        rawStatus === 'admin_verified' ||
+        rawStatus === 'management_clarification' ||
+        rawStatus === 'management_approved' ||
+        displayStatus === 'Pending HOD Verification';
+      if (!isAwaitingHod) return false;
+
+      const compDeptId = complaint.department_id ? Number(complaint.department_id) : null;
+      if (userDeptId && compDeptId) {
+        return compDeptId === userDeptId;
+      }
+
+      const compDeptLabel = normalizeHodDeptLabel(
+        complaint.department || complaint.departmentName || complaint.department_name || complaint.submitterDepartment || ''
+      );
+      if (!compDeptLabel || ['NOTSPECIFIED', 'UNKNOWN', 'OTHER', 'NOTASSIGNEDYET'].includes(compDeptLabel)) {
+        return false;
+      }
+      return Boolean(currentHodDept) && compDeptLabel === currentHodDept;
+    })
+    .map((complaint) => ({
+      ...complaint,
+      submittedBy: complaint.student || complaint.submitterName || complaint.submittedBy || 'Unknown',
+      adminRemarks:
+        complaint.admin_verification_remarks ||
+        complaint.remarks ||
+        complaint.adminRemarks ||
+        'Faculty Admin verified and forwarded this complaint for HOD review.',
+      isSample: false,
+    }));
 }

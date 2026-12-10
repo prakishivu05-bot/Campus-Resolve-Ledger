@@ -145,13 +145,9 @@ describe('§1 — Authentication edge cases', () => {
   });
 
   test('§1.4 Expired token → 401', async () => {
-    // Forge an expired token by temporarily setting a very short env expiry
-    const origExpiry = process.env.JWT_EXPIRY;
-    process.env.JWT_EXPIRY = '1ms';
-    const expiredToken = signToken({ userId: 1, roleName: 'Student' });
-    process.env.JWT_EXPIRY = origExpiry;
+    const expiredToken = signToken({ userId: 1, roleName: 'Student' }, { expiresIn: '1ms' });
     // Wait slightly for the token to expire
-    await new Promise(r => setTimeout(r, 10));
+    await new Promise(r => setTimeout(r, 15));
     const res = await req('GET', '/api/complaints', undefined, expiredToken);
     assert.equal(res.status, 401);
   });
@@ -721,6 +717,9 @@ describe('§6 — Transaction rollback integrity', () => {
         }
         if (typeof sql === 'string' && sql.includes('FROM complaints') && sql.includes('FOR UPDATE')) {
           return [[{ id: 1, complaint_code: 'CRL-0001', student_id: MOCK_STUDENT.id, department_id: 1, status: 'awaiting_verification' }]];
+        }
+        if (typeof sql === 'string' && sql.includes('FROM resolution_verifications')) {
+          return [[{ id: 500, resolution_id: 1, verified_by: MOCK_HOD.id, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
         }
         return [[]];
       }

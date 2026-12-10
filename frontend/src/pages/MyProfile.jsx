@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import {
   UserRound,
   Mail,
+  Phone,
   Hash,
   Building2,
   ShieldCheck,
@@ -12,8 +14,52 @@ import { buildStudentProfileData } from '../utils/secondary-tabs-helpers.js';
 import './MyProfile.css';
 
 function MyProfile() {
-  const { user, loading } = useAuth();
+  const { user, loading, updateCredentials } = useAuth();
   const profile = buildStudentProfileData(user);
+
+  const [credEmail, setCredEmail] = useState(user?.email || '');
+  const [credPhone, setCredPhone] = useState(user?.phone || '');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [savingCreds, setSavingCreds] = useState(false);
+  const [credFeedback, setCredFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    setCredEmail(user?.email || '');
+    setCredPhone(user?.phone || '');
+  }, [user?.email, user?.phone]);
+
+  const handleCredentialsSave = async (e) => {
+    e.preventDefault();
+    setCredFeedback({ type: '', text: '' });
+    if (!credEmail.trim()) {
+      setCredFeedback({ type: 'error', text: 'Email address is required.' });
+      return;
+    }
+    if (newPassword && !currentPassword) {
+      setCredFeedback({ type: 'error', text: 'Enter your current password to change password.' });
+      return;
+    }
+    setSavingCreds(true);
+    try {
+      const payload = {
+        email: credEmail.trim(),
+        phone: credPhone.trim() || null,
+        ...(newPassword ? { current_password: currentPassword, new_password: newPassword } : {}),
+      };
+      await updateCredentials(payload);
+      setCurrentPassword('');
+      setNewPassword('');
+      setCredFeedback({
+        type: 'success',
+        text: 'Login credentials updated in database. You can now sign in with your updated email or phone number.',
+      });
+    } catch (err) {
+      setCredFeedback({ type: 'error', text: err?.message || 'Failed to update login credentials.' });
+    } finally {
+      setSavingCreds(false);
+    }
+  };
 
   if (loading) {
     return (
@@ -172,6 +218,103 @@ function MyProfile() {
               <ShieldCheck size={16} />
               Secure student account
             </div>
+          </div>
+
+          <div className="profile-information-card" style={{ marginTop: '16px' }}>
+            <div className="profile-card-heading">
+              <div>
+                <h3>Update Login Credentials</h3>
+                <p>Change your email, phone number, or password for future logins.</p>
+              </div>
+              <Lock size={21} />
+            </div>
+
+            <form onSubmit={handleCredentialsSave} style={{ display: 'grid', gap: '12px' }}>
+              <div className="profile-field">
+                <label htmlFor="cred-email">Login Email Address</label>
+                <div className="profile-input-wrapper">
+                  <Mail size={17} />
+                  <input
+                    id="cred-email"
+                    type="email"
+                    value={credEmail}
+                    onChange={(e) => setCredEmail(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="profile-field">
+                <label htmlFor="cred-phone">Phone Number (Optional Login ID)</label>
+                <div className="profile-input-wrapper">
+                  <Phone size={17} />
+                  <input
+                    id="cred-phone"
+                    type="tel"
+                    placeholder="Enter your phone number"
+                    value={credPhone}
+                    onChange={(e) => setCredPhone(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="profile-field">
+                <label htmlFor="cred-cur-pw">Current Password (only if changing password)</label>
+                <div className="profile-input-wrapper">
+                  <Lock size={17} />
+                  <input
+                    id="cred-cur-pw"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="profile-field">
+                <label htmlFor="cred-new-pw">New Password (optional, min 8 chars)</label>
+                <div className="profile-input-wrapper">
+                  <Lock size={17} />
+                  <input
+                    id="cred-new-pw"
+                    type="password"
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              {credFeedback.text && (
+                <div
+                  style={{
+                    padding: '9px 12px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    background: credFeedback.type === 'success' ? '#ecfdf5' : '#fef2f2',
+                    color: credFeedback.type === 'success' ? '#047857' : '#b91c1c',
+                  }}
+                >
+                  {credFeedback.text}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={savingCreds}
+                style={{
+                  padding: '10px 16px',
+                  borderRadius: '8px',
+                  border: 'none',
+                  background: '#4f46e5',
+                  color: '#fff',
+                  fontWeight: 600,
+                  cursor: savingCreds ? 'wait' : 'pointer',
+                }}
+              >
+                {savingCreds ? 'Saving...' : 'Save Login Credentials'}
+              </button>
+            </form>
           </div>
         </div>
       </div>

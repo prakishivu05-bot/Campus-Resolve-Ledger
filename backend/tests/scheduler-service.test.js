@@ -7,7 +7,7 @@ describe('Task 20.2 — Policy Config & Scheduler Service Unit Tests', () => {
   test('loadEscalationPolicy returns approved defaults when env vars omitted', () => {
     const policy = loadEscalationPolicy({});
     assert.equal(policy.SCHEDULER_INTERVAL_MS, 60000);
-    assert.equal(policy.REMINDER_DEADLINE_HOURS, 24);
+    assert.equal(policy.REMINDER_DEADLINE_HOURS, 72);
     assert.equal(policy.REMINDER_EXTENSION_HOURS, 24);
     assert.equal(policy.REMINDER_VERIFICATION_HOURS, 48);
     assert.equal(policy.ESCALATION_LEVEL2_HOURS, 24);

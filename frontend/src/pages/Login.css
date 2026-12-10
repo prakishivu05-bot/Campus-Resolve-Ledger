@@ -13,7 +13,7 @@
   flex-direction: column;
   justify-content: center;
   color: white;
-  background: linear-gradient(145deg, #172554, #312e81, #4f46e5);
+  background: radial-gradient(circle at 20% 25%, #1e3a8a 0%, #0b1630 55%, #060d1f 100%);
   position: relative;
   overflow: hidden;
 }

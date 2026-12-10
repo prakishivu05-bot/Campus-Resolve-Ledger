@@ -48,7 +48,9 @@ export const createComplaintSchema = z
       .enum(COMPLAINT_SEVERITIES, {
         errorMap: () => ({ message: 'Severity must be one of: low, medium, high, critical.' })
       })
-      .default('medium')
+      .default('medium'),
+    is_confidential: z.boolean().optional().default(false),
+    requested_deadline: z.string().trim().max(40).optional().nullable()
   })
   .strict({
     message: 'Unexpected fields in complaint submission. System-managed fields cannot be specified.'

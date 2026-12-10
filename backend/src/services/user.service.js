@@ -15,6 +15,9 @@ export class UserService {
       student_identifier: row.student_identifier,
       phone: row.phone,
       is_active: Boolean(row.is_active),
+      approval_status: row.approval_status || 'approved',
+      approved_at: row.approved_at || null,
+      approval_remarks: row.approval_remarks || null,
       email_verified_at: row.email_verified_at,
       created_at: row.created_at,
       updated_at: row.updated_at
@@ -36,8 +39,31 @@ export class UserService {
     }
 
     if (query.role) {
-      conditions.push('r.role_name = ?');
-      params.push(query.role);
+      const roleAliases = {
+        Staff: ['Staff', 'Faculty'],
+        Faculty: ['Staff', 'Faculty'],
+        'Department Head': ['Department Head', 'HOD'],
+        HOD: ['Department Head', 'HOD'],
+        Administrator: ['Administrator', 'System Admin'],
+        'System Admin': ['Administrator', 'System Admin']
+      };
+      const matchedRoles = roleAliases[query.role];
+      if (matchedRoles) {
+        conditions.push(`r.role_name IN (${matchedRoles.map(() => '?').join(', ')})`);
+        params.push(...matchedRoles);
+      } else {
+        conditions.push('r.role_name = ?');
+        params.push(query.role);
+      }
+    }
+
+    if (query.privileged_only === 'true') {
+      conditions.push("r.role_name IN ('Faculty Admin', 'HOD', 'Department Head', 'Management')");
+    }
+
+    if (query.approval_status) {
+      conditions.push('u.approval_status = ?');
+      params.push(query.approval_status);
     }
 
     if (query.department_id !== undefined) {
@@ -78,6 +104,9 @@ export class UserService {
         u.student_identifier,
         u.phone,
         u.is_active,
+        u.approval_status,
+        u.approved_at,
+        u.approval_remarks,
         u.email_verified_at,
         u.created_at,
         u.updated_at
@@ -160,6 +189,9 @@ export class UserService {
         u.student_identifier,
         u.phone,
         u.is_active,
+        u.approval_status,
+        u.approved_at,
+        u.approval_remarks,
         u.email_verified_at,
         u.created_at,
         u.updated_at
@@ -406,6 +438,86 @@ export class UserService {
 
       await connection.commit();
       return await this.getUserById(userId, dbPool);
+    } catch (err) {
+      await connection.rollback();
+      throw err;
+    } finally {
+      connection.release();
+    }
+  }
+
+  static async listPendingApprovals(dbPool = pool) {
+    const [rows] = await dbPool.query(
+      `SELECT u.id, u.full_name, u.email, u.phone, u.department_id, d.department_name,
+              r.role_name AS role, u.is_active, u.approval_status, u.created_at
+       FROM users u
+       JOIN roles r ON u.role_id = r.id
+       LEFT JOIN departments d ON u.department_id = d.id
+       WHERE u.approval_status = 'pending'
+       ORDER BY u.created_at ASC`
+    );
+    return (rows || []).map((row) => ({
+      ...this._formatUser(row),
+      approval_status: row.approval_status || 'pending'
+    }));
+  }
+
+  static async reviewPrivilegedAccount(userId, decision, remarks, actor, ipAddress = null, dbPool = pool) {
+    if (decision !== 'approved' && decision !== 'rejected') {
+      throw ApiError.badRequest("Decision must be 'approved' or 'rejected'.");
+    }
+    const cleanRemarks = String(remarks || '').trim();
+    if (decision === 'rejected' && cleanRemarks.length < 5) {
+      throw ApiError.badRequest('Rejection reason must be at least 5 characters.');
+    }
+
+    const connection = await dbPool.getConnection();
+    try {
+      await connection.beginTransaction();
+
+      const [rows] = await connection.query(
+        `SELECT u.id, u.full_name, u.email, u.is_active, u.approval_status, r.role_name AS role
+         FROM users u
+         JOIN roles r ON u.role_id = r.id
+         WHERE u.id = ? FOR UPDATE`,
+        [userId]
+      );
+      const target = rows?.[0];
+      if (!target) {
+        throw ApiError.notFound('User account not found.');
+      }
+      if (target.approval_status !== 'pending') {
+        throw ApiError.conflict(`Account is already '${target.approval_status}'.`);
+      }
+
+      const nextActive = decision === 'approved' ? 1 : 0;
+      await connection.query(
+        `UPDATE users
+         SET approval_status = ?, is_active = ?, approved_by = ?, approved_at = CURRENT_TIMESTAMP,
+             approval_remarks = ?, updated_at = CURRENT_TIMESTAMP
+         WHERE id = ?`,
+        [decision, nextActive, actor.id, cleanRemarks || null, userId]
+      );
+
+      await AuditService.logEvent(connection, {
+        actorUserId: actor.id,
+        entityType: 'user',
+        entityId: userId,
+        action: decision === 'approved' ? 'privileged_account_approved' : 'privileged_account_rejected',
+        oldValues: { approval_status: 'pending', is_active: false },
+        newValues: { approval_status: decision, is_active: Boolean(nextActive), role: target.role },
+        ipAddress
+      });
+
+      await connection.commit();
+      return {
+        id: target.id,
+        full_name: target.full_name,
+        email: target.email,
+        role: target.role,
+        approval_status: decision,
+        is_active: Boolean(nextActive)
+      };
     } catch (err) {
       await connection.rollback();
       throw err;

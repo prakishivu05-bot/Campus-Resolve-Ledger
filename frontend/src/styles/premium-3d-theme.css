@@ -1,0 +1,474 @@
+/* ============================================================================
+   CAMPUS RESOLVE LEDGER — PREMIUM 3D INSTITUTIONAL SAAS THEME
+   Reversible layered design system across Auth, all 6 Role Portals,
+   Complaint Forms/Details, Analytics, Notifications, and Profiles.
+   ============================================================================ */
+
+@keyframes crlPageReveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes crlModalPop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes crlGeoFloat {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(4deg);
+  }
+}
+
+@keyframes crlGeoFloatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) rotate(-6deg);
+  }
+  50% {
+    transform: translate3d(-6px, 8px, 0) rotate(2deg);
+  }
+}
+
+@keyframes crlShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes crlPulseDot {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.55);
+  }
+  70% {
+    box-shadow: 0 0 0 7px rgba(56, 189, 248, 0);
+  }
+}
+
+/* 1. UNIFIED PORTAL CANVAS & AMBIENT GRADIENT LIGHTING */
+.student-dashboard,
+.admin-dashboard,
+.hod-dashboard,
+.mg-dashboard {
+  background:
+    radial-gradient(900px circle at 85% 6%, rgba(79, 70, 229, 0.06), transparent 55%),
+    radial-gradient(700px circle at 18% 92%, rgba(6, 182, 212, 0.05), transparent 50%),
+    #f4f7fc;
+}
+
+/* 2. UNIFIED MIDNIGHT-NAVY SIDEBARS ACROSS ALL 6 ROLES */
+.student-sidebar,
+.admin-sidebar,
+.hod-sidebar,
+.mg-sidebar {
+  background: linear-gradient(180deg, #060b19 0%, #0d1630 52%, #172554 100%) !important;
+  border-right: 1px solid rgba(99, 102, 241, 0.18);
+  box-shadow: 8px 0 30px rgba(2, 6, 23, 0.16);
+}
+
+.student-nav-item,
+.admin-menu-item,
+.hod-nav-item,
+.mg-nav-item {
+  border-radius: 12px !important;
+  padding: 11px 14px !important;
+  gap: 11px !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.01em;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease !important;
+}
+
+.student-nav,
+.admin-menu,
+.hod-nav,
+.mg-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.35) transparent;
+}
+
+.student-nav-item:hover,
+.admin-menu-item:hover,
+.hod-nav-item:hover,
+.mg-nav-item:hover {
+  transform: translateX(3px);
+  background: rgba(99, 102, 241, 0.16) !important;
+}
+
+.student-nav-item.active,
+.admin-menu-item.admin-menu-active,
+.hod-nav-item.active,
+.mg-nav-item.active {
+  background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 60%, #2563eb 100%) !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 24px rgba(79, 70, 229, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+
+/* 3. FROSTED GLASS TOPBARS */
+.student-topbar,
+.admin-topbar,
+.hod-topbar,
+.mg-topbar {
+  background: rgba(255, 255, 255, 0.84) !important;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(148, 163, 184, 0.2) !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+}
+
+/* 4. PAGE TRANSITION REVEAL */
+.student-content,
+.admin-content,
+.hod-content,
+.mg-content {
+  animation: crlPageReveal 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 5. PREMIUM GRADIENT WELCOME BANNERS WITH SUBTLE 3D GEOMETRIC SHAPES */
+.student-welcome,
+.admin-welcome,
+.hod-welcome,
+.mg-welcome {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px !important;
+  background: linear-gradient(135deg, #0b1530 0%, #172554 48%, #312e81 100%) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgba(129, 140, 248, 0.28) !important;
+  box-shadow: 0 18px 40px rgba(15, 23, 42, 0.14);
+}
+
+.student-welcome h1,
+.admin-welcome h1,
+.hod-welcome h1,
+.mg-welcome h1 {
+  color: #ffffff !important;
+}
+
+.student-welcome p,
+.admin-welcome p,
+.hod-welcome p,
+.mg-welcome p {
+  color: #cbd5e1 !important;
+}
+
+.student-welcome::before,
+.admin-welcome::before,
+.hod-welcome::before,
+.mg-welcome::before {
+  content: '';
+  position: absolute;
+  right: -32px;
+  top: -42px;
+  width: 170px;
+  height: 170px;
+  border-radius: 32px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.2), rgba(124, 58, 237, 0.16));
+  border: 1px solid rgba(125, 211, 252, 0.22);
+  pointer-events: none;
+  animation: crlGeoFloat 7s ease-in-out infinite;
+}
+
+.student-welcome::after,
+.admin-welcome::after,
+.hod-welcome::after,
+.mg-welcome::after {
+  content: '';
+  position: absolute;
+  right: 120px;
+  bottom: -48px;
+  width: 112px;
+  height: 112px;
+  border-radius: 24px;
+  background: linear-gradient(135deg, rgba(99, 102, 241, 0.18), rgba(14, 165, 233, 0.1));
+  border: 1px solid rgba(165, 180, 252, 0.18);
+  pointer-events: none;
+  animation: crlGeoFloatSlow 9s ease-in-out infinite;
+}
+
+/* 6. 3D ELEVATED STATISTIC CARDS & PANELS */
+.student-stat-card,
+.admin-summary-card,
+.hod-summary-card,
+.mg-metric,
+.cv-summary-card,
+.as-summary-card,
+.student-section,
+.admin-recent-section,
+.hod-recent-section,
+.mg-panel,
+.details-card,
+.issue-card {
+  border-radius: 16px !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.05), 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.26s ease, border-color 0.26s ease !important;
+}
+
+.student-stat-card:hover,
+.admin-summary-card:hover,
+.hod-summary-card:hover,
+.mg-metric:hover,
+.cv-summary-card:hover,
+.as-summary-card:hover,
+.details-card:hover,
+.issue-card:hover {
+  transform: perspective(900px) translateY(-4px) rotateX(1deg);
+  border-color: rgba(99, 102, 241, 0.38) !important;
+  box-shadow: 0 18px 38px rgba(30, 41, 59, 0.1), 0 0 0 1px rgba(99, 102, 241, 0.08) !important;
+}
+
+/* Micro-interaction press feedback & keyboard focus rings */
+button:active:not(:disabled),
+.role-tab-btn:active {
+  transform: scale(0.985);
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+/* Smooth progress bar transitions & skeleton loading polish */
+.mg-report-bar-track i,
+.mg-report-status-track i {
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.crl-skeleton {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+  background-size: 200% 100%;
+  animation: crlShimmer 1.5s infinite linear;
+  border-radius: 8px;
+}
+
+.hod-empty-state,
+.student-empty-state,
+.cv-empty,
+.mg-empty {
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(248, 250, 252, 0.8), rgba(241, 245, 249, 0.6));
+}
+
+/* 7. MODERN DATA TABLES */
+.student-complaints-table thead th,
+.admin-table thead th,
+.hod-complaints-table thead th,
+.mg-table thead th {
+  background: #f8fafc !important;
+  color: #334155 !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.02em;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.student-complaints-table tbody tr,
+.admin-table tbody tr,
+.hod-complaints-table tbody tr,
+.mg-table tbody tr {
+  transition: background-color 0.18s ease;
+}
+
+.student-complaints-table tbody tr:hover,
+.admin-table tbody tr:hover,
+.hod-complaints-table tbody tr:hover,
+.mg-table tbody tr:hover {
+  background-color: rgba(238, 242, 255, 0.55) !important;
+}
+
+/* 8. MODAL POLISH */
+.hod-detail-modal,
+.mg-modal,
+.as-modal {
+  animation: crlModalPop 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  box-shadow: 0 28px 64px rgba(2, 6, 23, 0.28) !important;
+}
+
+/* 9. NOTIFICATION PULSE DOT */
+.admin-notification-dot,
+.student-notification-button span {
+  animation: crlPulseDot 2.2s infinite;
+}
+
+/* 10. AUTHENTICATION PAGES (LOGIN & REGISTER) */
+.login-left,
+.register-left {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(155deg, #060b19 0%, #0f172a 45%, #1e1b4b 100%) !important;
+}
+
+.login-left::after,
+.register-left::after {
+  content: '';
+  position: absolute;
+  right: -60px;
+  bottom: -60px;
+  width: 240px;
+  height: 240px;
+  border-radius: 44px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.16), rgba(124, 58, 237, 0.18));
+  border: 1px solid rgba(125, 211, 252, 0.2);
+  pointer-events: none;
+  animation: crlGeoFloat 8s ease-in-out infinite;
+}
+
+.login-card,
+.register-card {
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.08) !important;
+  border: 1px solid rgba(226, 232, 240, 0.9) !important;
+}
+
+.role-tab-btn.active {
+  background: linear-gradient(135deg, #eef2ff, #e0e7ff) !important;
+  border-color: #4f46e5 !important;
+  color: #1e1b4b !important;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.14);
+}
+
+/* 11. TOUCH DEVICE & RESPONSIVE SAFETY OVERRIDES */
+@media (hover: none) {
+  .student-stat-card:hover,
+  .admin-summary-card:hover,
+  .hod-summary-card:hover,
+  .mg-metric:hover,
+  .cv-summary-card:hover,
+  .as-summary-card:hover,
+  .details-card:hover,
+  .issue-card:hover,
+  .student-nav-item:hover,
+  .admin-menu-item:hover,
+  .hod-nav-item:hover,
+  .mg-nav-item:hover {
+    transform: none !important;
+  }
+}
+
+@media (max-width: 900px) {
+  .student-dashboard,
+  .admin-dashboard,
+  .hod-dashboard,
+  .mg-dashboard {
+    overflow-x: hidden;
+  }
+
+  .mobile-menu-button,
+  .sidebar-close,
+  .hod-sidebar-close,
+  .admin-mobile-menu,
+  .mg-menu-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hod-detail-modal,
+  .mg-modal,
+  .as-modal,
+  .cv-modal {
+    max-width: calc(100vw - 24px) !important;
+    max-height: 90dvh !important;
+    overflow-y: auto;
+  }
+
+  .student-table-container,
+  .admin-table-container,
+  .hod-table-container,
+  .mg-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 600px) {
+  .student-welcome::before,
+  .admin-welcome::before,
+  .hod-welcome::before,
+  .mg-welcome::before {
+    width: 110px;
+    height: 110px;
+  }
+
+  .student-welcome::after,
+  .admin-welcome::after,
+  .hod-welcome::after,
+  .mg-welcome::after {
+    display: none;
+  }
+
+  .student-nav-item,
+  .admin-menu-item,
+  .hod-nav-item,
+  .mg-nav-item,
+  .complaint-submit-btn,
+  .login-submit-btn,
+  .register-submit-btn {
+    min-height: 44px;
+  }
+}
+
+/* 12. ACCESSIBILITY — RESPECT REDUCED MOTION */
+@media (prefers-reduced-motion: reduce) {
+  .student-content,
+  .admin-content,
+  .hod-content,
+  .mg-content,
+  .student-welcome::before,
+  .admin-welcome::before,
+  .hod-welcome::before,
+  .mg-welcome::before,
+  .student-welcome::after,
+  .admin-welcome::after,
+  .hod-welcome::after,
+  .mg-welcome::after,
+  .login-left::after,
+  .register-left::after,
+  .hod-detail-modal,
+  .mg-modal,
+  .as-modal,
+  .admin-notification-dot,
+  .student-notification-button span,
+  .crl-skeleton {
+    animation: none !important;
+  }
+
+  .student-stat-card:hover,
+  .admin-summary-card:hover,
+  .hod-summary-card:hover,
+  .mg-metric:hover,
+  .cv-summary-card:hover,
+  .as-summary-card:hover,
+  .details-card:hover,
+  .issue-card:hover,
+  .student-nav-item:hover,
+  .admin-menu-item:hover,
+  .hod-nav-item:hover,
+  .mg-nav-item:hover {
+    transform: none !important;
+  }
+}

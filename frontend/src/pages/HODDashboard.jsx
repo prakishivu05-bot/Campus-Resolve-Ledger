@@ -1,12 +1,31 @@
 import { applyPortalAppearance, getPortalAppearancePreference } from '../utils/portalAppearance';
 import { useState, useEffect, useCallback } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
 import api from '../utils/api';
 import {
+  hodVerifyComplaint,
+  confirmLifecycleResolution,
+  getLifecycleProgress,
+  formatLifecycleError,
+} from '../utils/lifecycle-api';
+import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import IssueDetails from '../components/issues/IssueDetails';
+import AssignComplaints from './AssignComplaints';
+import { normalizeComplaint } from '../utils/complaint-normalizer.js';
+import { summarizeComplaint } from '../utils/ai-api';
+import {
+  getUserFirstName,
+  getUserFullName,
+  getUserInitials,
+} from '../utils/user-display';
+import {
   ADMIN_STATUS_LABELS,
   mapHodComplaintRow,
+  filterHodPendingQueue,
 } from '../utils/secondary-tabs-helpers.js';
+import { isRoleAllowed } from '../utils/auth-roles.js';
 
 import {
   ShieldCheck,
@@ -43,14 +62,17 @@ import {
   Eye,
   EyeOff,
   Save,
+  UserCheck,
 } from 'lucide-react';
 
 import '../HODDashboard.css';
 
 function HODDashboard() {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const {
     complaints = [],
+    fetchComplaints,
     setComplaints,
     updateComplaint,
     fetchExtensionQueue,
@@ -275,14 +297,28 @@ function HODDashboard() {
   // HOD PROFILE DATA
   // =====================================
 
-  const [profileData, setProfileData] = useState({
-    name: 'Dr. Ananya Sharma',
-    hodId: 'HOD-CSE-001',
+  const [profileData, setProfileData] = useState(() => ({
+    name: getUserFullName(user, 'Head of Department'),
+    hodId: user?.id ? `HOD-${user.id}` : 'HOD',
     designation: 'Head of Department',
-    department: 'Computer Science and Engineering',
-    email: 'ananya.sharma@college.edu',
-    phone: '9876543210',
-  });
+    department: user?.department_name || 'Department',
+    email: user?.email || '',
+    phone: '',
+  }));
+
+  useEffect(() => {
+    if (!user) return;
+    const synced = {
+      name: getUserFullName(user, 'Head of Department'),
+      hodId: user?.id ? `HOD-${user.id}` : 'HOD',
+      designation: 'Head of Department',
+      department: user?.department_name || 'Department',
+      email: user?.email || '',
+      phone: '',
+    };
+    setProfileData(synced);
+    setProfileForm(synced);
+  }, [user]);
 
   const hodDepartmentCode = (() => {
     const department = profileData.department.toLowerCase();
@@ -339,6 +375,42 @@ function HODDashboard() {
 
   // Selected complaint in the shared Admin-to-HOD verification workflow.
   const [selectedComplaint, setSelectedComplaint] = useState(null);
+  const [hodAiSummary, setHodAiSummary] = useState(null);
+  const [hodAiSummaryLoading, setHodAiSummaryLoading] = useState(false);
+
+  const openPendingComplaintModal = (complaint) => {
+    setSelectedComplaint(complaint);
+    setHodAiSummary(null);
+    const numericId = complaint?.numericId || (Number.isInteger(Number(complaint?.id)) ? Number(complaint.id) : null);
+    if (!numericId) return;
+
+    if (!complaint?.description) {
+      api.get(`/complaints/${numericId}`)
+        .then((res) => {
+          const full = res?.data?.complaint || res?.data;
+          if (full?.description) {
+            setSelectedComplaint((prev) =>
+              prev && (prev.numericId === numericId || prev.id === complaint.id)
+                ? { ...prev, description: full.description }
+                : prev
+            );
+          }
+        })
+        .catch(() => {});
+    }
+
+    setHodAiSummaryLoading(true);
+    summarizeComplaint(numericId)
+      .then((res) => {
+        setHodAiSummary(res?.analysis || null);
+      })
+      .catch(() => {
+        setHodAiSummary(null);
+      })
+      .finally(() => {
+        setHodAiSummaryLoading(false);
+      });
+  };
 
   // =====================================
   // DEPARTMENT COMPLAINTS DATA (LIVE API)
@@ -360,12 +432,28 @@ function HODDashboard() {
 
   const [selectedDepartmentComplaint, setSelectedDepartmentComplaint] =
     useState(null);
+  const [detailedComplaint, setDetailedComplaint] = useState(null);
+
+  const openFullIssueDetails = async (complaint) => {
+    const numericId = complaint?.numericId || (Number.isInteger(Number(complaint?.id)) ? Number(complaint.id) : null);
+    if (!numericId) {
+      setDetailedComplaint(normalizeComplaint(complaint) || complaint);
+      return;
+    }
+    try {
+      const res = await api.get(`/complaints/${numericId}`);
+      const full = res?.data?.complaint || res?.data;
+      setDetailedComplaint(full ? normalizeComplaint(full) : (normalizeComplaint(complaint) || complaint));
+    } catch {
+      setDetailedComplaint(normalizeComplaint(complaint) || complaint);
+    }
+  };
 
   const [departmentSearch, setDepartmentSearch] = useState('');
   const [departmentStatusFilter, setDepartmentStatusFilter] = useState('All');
 
   const fetchDepartmentComplaints = useCallback(async () => {
-    if (user?.role !== 'Department Head') {
+    if (!isRoleAllowed(user?.role, ['HOD'])) {
       setDeptComplaintsList([]);
       setDeptComplaintsError('Access denied. Department Head authorization required.');
       return;
@@ -417,20 +505,7 @@ function HODDashboard() {
   }, [departmentSearch, departmentStatusFilter]);
 
   const handleViewDepartmentComplaint = async (complaint) => {
-    setSelectedDepartmentComplaint(complaint);
-    if (!complaint?.numericId) return;
-    setDeptDetailLoading(true);
-    try {
-      const res = await api.get(`/complaints/${complaint.numericId}`);
-      const full = res?.data?.complaint;
-      if (full) {
-        setSelectedDepartmentComplaint(mapHodComplaintRow(full));
-      }
-    } catch {
-      // Keep summary details visible if detail fetch fails
-    } finally {
-      setDeptDetailLoading(false);
-    }
+    await openFullIssueDetails(complaint);
   };
 
   const [departmentCategoryFilter, setDepartmentCategoryFilter] =
@@ -493,6 +568,7 @@ function HODDashboard() {
     { name: 'Raise Complaint', icon: PlusCircle },
     { name: 'Pending Verification', icon: Search },
     { name: 'Department Complaints', icon: ClipboardList },
+    { name: 'Assign Complaints', icon: UserCheck },
     { name: 'Notifications', icon: Bell },
   ];
 
@@ -514,7 +590,11 @@ function HODDashboard() {
     },
     {
       title: 'Pending Approvals',
-      value: formatHodVal((hodByStatus.submitted || 0) + (hodByStatus.under_review || 0)),
+      value: formatHodVal(
+        (hodByStatus.admin_verified || 0) +
+          (hodByStatus.submitted || 0) +
+          (hodByStatus.under_review || 0)
+      ),
       description: 'Require your verification',
       icon: Clock,
       color: 'orange',
@@ -695,49 +775,49 @@ function HODDashboard() {
   // APPROVE COMPLAINT
   // =====================================
 
-  const handleApprove = (complaintId) => {
+  const handleApprove = async (complaintId) => {
     const remarks = window.prompt(
       'Enter your approval remarks (optional):'
     );
 
     if (remarks === null) return;
 
-    const now = new Date().toISOString();
     const existingComplaint = complaints.find(
-      (complaint) => String(complaint.id) === String(complaintId)
+      (complaint) => String(complaint.id) === String(complaintId) || String(complaint.numericId) === String(complaintId)
     );
-    const verificationUpdate = {
-      status: 'Approved – Awaiting Assignment',
-      hodVerification: 'Verified',
-      hodRemarks: remarks.trim(),
-      hodVerifiedAt: now,
-      history: [
-        ...(existingComplaint?.history || []),
-        {
-          action: 'HOD Approved',
-          performedBy: profileData.name,
-          role: 'HOD',
-          description: remarks.trim(),
-          date: now,
-        },
-      ],
-    };
+    const targetId = existingComplaint?.numericId || complaintId;
 
-    if (complaints.some((complaint) => String(complaint.id) === String(complaintId))) {
-      updateComplaint(complaintId, verificationUpdate);
+    try {
+      const result = await hodVerifyComplaint(targetId, {
+        decision: 'approved',
+        remarks: remarks.trim(),
+      });
+
+      const now = new Date().toISOString();
+      const verificationUpdate = {
+        status: result?.status || 'hod_verified',
+        hodVerification: 'Verified',
+        hodRemarks: remarks.trim(),
+        hodVerifiedAt: now,
+      };
+
+      if (existingComplaint) {
+        updateComplaint(existingComplaint.id, verificationUpdate);
+      }
+      fetchComplaints?.();
+      fetchDepartmentComplaints();
+      setSelectedComplaint(null);
+      window.alert('Complaint approved successfully!');
+    } catch (err) {
+      window.alert(formatLifecycleError(err));
     }
-    fetchDepartmentComplaints();
-
-    setSelectedComplaint(null);
-
-    window.alert('Complaint approved successfully!');
   };
 
   // =====================================
   // REJECT COMPLAINT
   // =====================================
 
-  const handleReject = (complaintId) => {
+  const handleReject = async (complaintId) => {
     const remarks = window.prompt(
       'Enter the reason for rejecting this complaint:'
     );
@@ -749,67 +829,45 @@ function HODDashboard() {
       return;
     }
 
-    const now = new Date().toISOString();
     const existingComplaint = complaints.find(
-      (complaint) => String(complaint.id) === String(complaintId)
+      (complaint) => String(complaint.id) === String(complaintId) || String(complaint.numericId) === String(complaintId)
     );
-    const verificationUpdate = {
-      status: 'Rejected',
-      hodVerification: 'Rejected',
-      hodRemarks: remarks.trim(),
-      hodVerifiedAt: now,
-      history: [
-        ...(existingComplaint?.history || []),
-        {
-          action: 'HOD Rejected',
-          performedBy: profileData.name,
-          role: 'HOD',
-          description: remarks.trim(),
-          date: now,
-        },
-      ],
-    };
+    const targetId = existingComplaint?.numericId || complaintId;
 
-    if (complaints.some((complaint) => String(complaint.id) === String(complaintId))) {
-      updateComplaint(complaintId, verificationUpdate);
+    try {
+      const result = await hodVerifyComplaint(targetId, {
+        decision: 'rejected',
+        remarks: remarks.trim(),
+      });
+
+      const now = new Date().toISOString();
+      const verificationUpdate = {
+        status: result?.status || 'Rejected',
+        hodVerification: 'Rejected',
+        hodRemarks: remarks.trim(),
+        hodRejectedAt: now,
+      };
+
+      if (existingComplaint) {
+        updateComplaint(existingComplaint.id, verificationUpdate);
+      }
+      fetchComplaints?.();
+      fetchDepartmentComplaints();
+      setSelectedComplaint(null);
+      window.alert('Complaint rejected successfully.');
+    } catch (err) {
+      window.alert(formatLifecycleError(err));
     }
-    fetchDepartmentComplaints();
-
-    setSelectedComplaint(null);
-
-    window.alert('Complaint rejected successfully.');
   };
 
   // =====================================
   // PENDING COMPLAINTS FILTER
   // =====================================
 
-  const livePendingApprovalList = complaints
-    .filter((complaint) => {
-      const status = String(complaint.status || '').trim();
-      const complaintDepartment = normalizeDepartment(
-        complaint.department || complaint.departmentName || complaint.submitterDepartment || ''
-      );
-      const currentHodDepartment = normalizeDepartment(hodDepartmentCode);
-
-      // Only show Admin-forwarded complaints. If a complaint has no department
-      // value, do not silently hide it from the HOD queue; otherwise require a
-      // department match to avoid showing another department's complaint.
-      const departmentIsMissing = !complaintDepartment ||
-        ['NOTSPECIFIED', 'UNKNOWN', 'OTHER'].includes(complaintDepartment);
-
-      return (
-        status === 'Pending HOD Verification' &&
-        (departmentIsMissing || complaintDepartment === currentHodDepartment)
-      );
-    })
-    .map((complaint) => ({
-      ...complaint,
-      submittedBy: complaint.student || complaint.submitterName || complaint.submittedBy || 'Unknown',
-      adminRemarks:
-        complaint.remarks || complaint.adminRemarks || 'Admin forwarded this complaint for HOD verification.',
-      isSample: false,
-    }));
+  const livePendingApprovalList = filterHodPendingQueue(complaints, {
+    user,
+    hodDepartmentCode,
+  });
 
   const pendingApprovalList = livePendingApprovalList;
 
@@ -1040,8 +1098,9 @@ function HODDashboard() {
 
           <button
             className="hod-nav-item hod-logout-item"
-            onClick={() => {
-              window.location.href = '/login';
+            onClick={async () => {
+              await logout();
+              navigate('/login', { replace: true });
             }}
           >
             <LogOut size={19} />
@@ -1153,14 +1212,30 @@ function HODDashboard() {
             DASHBOARD PAGE
         ===================================== */}
 
-        {activeMenu === 'Dashboard' ? (
+        {detailedComplaint ? (
+          <div className="hod-content">
+            <IssueDetails
+              issue={detailedComplaint}
+              role="HOD"
+              onBack={() => {
+                setDetailedComplaint(null);
+                fetchComplaints?.();
+                fetchDepartmentComplaints();
+              }}
+              onAssignIssue={() => {
+                setDetailedComplaint(null);
+                setActiveMenu('Assign Complaints');
+              }}
+            />
+          </div>
+        ) : activeMenu === 'Dashboard' ? (
 
           <div className="hod-content">
 
             <section className="hod-welcome">
 
               <div>
-                <h1>Welcome back, HOD! 👋</h1>
+                <h1>Welcome back, {getUserFirstName(user, 'HOD')}! 👋</h1>
 
                 <p>
                   Manage your department complaints and monitor
@@ -1179,6 +1254,23 @@ function HODDashboard() {
               </button>
 
             </section>
+
+            {(analyticsError || deptComplaintsError) && (
+              <div
+                role="alert"
+                style={{
+                  marginBottom: '16px',
+                  padding: '12px 16px',
+                  borderRadius: '10px',
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  color: '#b91c1c',
+                  fontSize: '13px',
+                }}
+              >
+                {analyticsError || deptComplaintsError}
+              </div>
+            )}
 
             <section className="hod-summary-section">
 
@@ -1615,7 +1707,7 @@ function HODDashboard() {
                             <button
                               className="hod-view-all-btn"
                               onClick={() =>
-                                setSelectedComplaint(complaint)
+                                openPendingComplaintModal(complaint)
                               }
                             >
                               View Details
@@ -1672,8 +1764,40 @@ function HODDashboard() {
                     <h3>{selectedComplaint.title}</h3>
 
                     <p className="hod-modal-description">
-                      {selectedComplaint.description}
+                      {selectedComplaint.description || 'No description provided.'}
                     </p>
+
+                    <div
+                      style={{
+                        marginTop: '10px',
+                        marginBottom: '12px',
+                        padding: '10px 12px',
+                        borderRadius: '8px',
+                        border: '1px solid #c7d2fe',
+                        background: '#eef2ff',
+                        fontSize: '13px',
+                        color: '#1e1b4b'
+                      }}
+                    >
+                      <strong style={{ display: 'block', marginBottom: '4px', color: '#3730a3' }}>
+                        Resolve AI Complete Summary
+                      </strong>
+                      {hodAiSummaryLoading ? (
+                        <span>Generating AI summary...</span>
+                      ) : hodAiSummary ? (
+                        <div style={{ display: 'grid', gap: '4px' }}>
+                          <div>{hodAiSummary.summary}</div>
+                          {hodAiSummary.impact && (
+                            <div><strong>Impact:</strong> {hodAiSummary.impact}</div>
+                          )}
+                          {hodAiSummary.requestedAction && (
+                            <div><strong>Requested Action:</strong> {hodAiSummary.requestedAction}</div>
+                          )}
+                        </div>
+                      ) : (
+                        <span>{selectedComplaint.description || 'AI summary unavailable; review the full description above.'}</span>
+                      )}
+                    </div>
 
                     <div className="hod-detail-grid">
 
@@ -1718,6 +1842,19 @@ function HODDashboard() {
                     </div>
 
                     <div className="hod-modal-actions">
+
+                      <button
+                        type="button"
+                        className="hod-view-all-btn"
+                        onClick={() => {
+                          const target = selectedComplaint;
+                          setSelectedComplaint(null);
+                          openFullIssueDetails(target);
+                        }}
+                      >
+                        <Eye size={17} />
+                        Full Details &amp; Routing
+                      </button>
 
                       <button
                         className="hod-approve-btn"
@@ -2343,6 +2480,8 @@ function HODDashboard() {
 
           </div>
 
+        ) : activeMenu === 'Assign Complaints' ? (
+          <AssignComplaints />
         ) : activeMenu === 'Notifications' ? (
 
           /* =====================================
@@ -3350,6 +3489,7 @@ function HODDashboard() {
 
       </main>
 
+      <ResolveAIAssistant />
     </div>
   );
 }

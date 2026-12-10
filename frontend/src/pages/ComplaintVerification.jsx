@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useComplaints } from '../context/useComplaints';
+import { adminVerifyComplaint, formatLifecycleError } from '../utils/lifecycle-api';
 
 import {
   ClipboardCheck,
@@ -196,7 +197,7 @@ function ComplaintVerification() {
   // UPDATE COMPLAINT STATUS
   // =====================================
 
-  const handleVerification = () => {
+  const handleVerification = async () => {
     if (!selectedComplaint) return;
 
     if (actionModal === 'Reject' && !remarks.trim()) {
@@ -218,35 +219,34 @@ function ComplaintVerification() {
       return;
     }
 
-    let updatedStatus = '';
-    let verificationRoute = selectedComplaint.verificationRoute || '';
-
-    if (actionModal === 'Forward to HOD') {
-      updatedStatus = 'Pending HOD Verification';
-      verificationRoute = 'HOD Verification Required';
-    } else if (actionModal === 'Approve Without HOD') {
-      updatedStatus = 'Approved – Awaiting Assignment';
-      verificationRoute = 'HOD Verification Not Required';
-    } else if (actionModal === 'Reject') {
-      updatedStatus = 'Rejected';
-    } else if (actionModal === 'Request Information') {
-      updatedStatus = 'Information Requested';
+    if (actionModal === 'Request Information') {
+      alert('Request Information is not available as a persisted backend action.');
+      return;
     }
 
-    updateComplaint(selectedComplaint.id, {
-      status: updatedStatus,
-      verificationRoute,
-      remarks: remarks.trim(),
-      adminRemarks: remarks.trim(),
-      adminVerification: actionModal === 'Reject' ? 'Rejected' :
-        actionModal === 'Request Information' ? 'Information Requested' : 'Verified',
-      hodVerification: verificationRoute === 'HOD Verification Not Required'
-        ? 'Not Required'
-        : selectedComplaint.hodVerification || 'Pending',
-      adminVerifiedAt: new Date().toISOString(),
-    });
+    const targetId = selectedComplaint.numericId || selectedComplaint.id;
+    const decision = actionModal === 'Reject' ? 'rejected' : 'approved';
 
-    closeModal();
+    setSubmittingReview(true);
+    try {
+      const result = await adminVerifyComplaint(targetId, {
+        decision,
+        remarks: remarks.trim()
+      });
+
+      updateComplaint(selectedComplaint.id, {
+        status: result?.status || (decision === 'rejected' ? 'Rejected' : 'Approved – Awaiting Assignment'),
+        adminRemarks: remarks.trim(),
+        adminVerification: decision === 'rejected' ? 'Rejected' : 'Verified',
+        adminVerifiedAt: new Date().toISOString()
+      });
+
+      closeModal();
+    } catch (err) {
+      alert(formatLifecycleError(err));
+    } finally {
+      setSubmittingReview(false);
+    }
   };
 
   // =====================================

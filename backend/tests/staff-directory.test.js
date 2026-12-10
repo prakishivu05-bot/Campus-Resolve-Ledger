@@ -28,7 +28,10 @@ describe('Task 14.1 — Staff Directory API Integration Tests', () => {
       email: 'anil@college.edu',
       department_id: 10,
       department_name: 'Computer Science',
-      is_active: 1
+      is_active: 1,
+      password_hash: 'should_never_leak',
+      password: 'should_never_leak',
+      token: 'should_never_leak'
     },
     {
       id: 5,
@@ -95,10 +98,16 @@ describe('Task 14.1 — Staff Directory API Integration Tests', () => {
         }]];
       }
 
-      // Staff directory query
-      if (sql.includes("WHERE r.role_name = 'Staff'") && sql.includes('u.is_active = 1')) {
+      // Staff directory query (matches StaffService.getStaffDirectory)
+      if (
+        (sql.includes("WHERE r.role_name IN ('Staff', 'Faculty')") || sql.includes("WHERE r.role_name = 'Staff'")) &&
+        sql.includes('u.is_active = 1')
+      ) {
         let results = sampleStaffDbRows.filter((r) => r.is_active === 1);
-        if (sql.includes('AND u.department_id = ?')) {
+        if (sql.includes('AND (u.department_id = ? OR u.department_id IS NULL)')) {
+          const deptId = params[0];
+          results = results.filter((r) => r.department_id === deptId || r.department_id === null);
+        } else if (sql.includes('AND u.department_id = ?')) {
           const deptId = params[0];
           results = results.filter((r) => r.department_id === deptId);
         }

@@ -1,7 +1,9 @@
 import { applyPortalAppearance } from '../utils/portalAppearance';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import { api } from '../utils/api';
+import { listManagementRequests, decideManagementRequest } from '../utils/lifecycle-api';
 import {
   ShieldCheck, LayoutDashboard, ClipboardList, AlertTriangle, History,
   BarChart3, Bell, Settings, LogOut, Menu, X, Search, ChevronRight,
@@ -10,20 +12,46 @@ import {
   UserRound, Activity, Check, ClipboardCheck, RotateCcw, MessageSquareText,
 } from 'lucide-react';
 import { useComplaints } from '../context/useComplaints';
+import { UnifiedReportingPanel, RepeatedClustersWidget } from '../components/common/Phase2Panels';
 import './ManagementDashboard.css';
 
 const EMPTY_COMPLAINTS = Object.freeze([]);
 // Capture a stable reference time once at module load; never read the clock during render.
 const REFERENCE_NOW = Date.now();
 
-const DEMO_COMPLAINTS = [
-  { id: 'DEMO-001', title: 'Smart classroom projector not functioning', department: 'CSE', submitter: 'Aarav Sharma', priority: 'High', status: 'In Progress', assignedTo: 'Management', assignedToRole: 'Management', createdAt: '2026-11-10T09:30:00.000Z', isDemo: true, description: 'The projector in classroom C-204 frequently switches off during lectures.', category: 'Classroom Infrastructure' },
-  { id: 'DEMO-002', title: 'Drinking water facility requires maintenance', department: 'ECE', submitter: 'Diya Rao', priority: 'Medium', status: 'Pending Assignment', assignedTo: 'Management', assignedToRole: 'Management', createdAt: '2026-11-09T11:00:00.000Z', isDemo: true, description: 'The water cooler near the department corridor needs servicing.', category: 'Facilities' },
-  { id: 'DEMO-003', title: 'Library reading room air conditioning', department: 'ISE', submitter: 'Kabir Nair', priority: 'High', status: 'Escalated', escalatedTo: 'Management', escalatedToRole: 'Management', createdAt: '2026-11-08T08:15:00.000Z', isDemo: true, description: 'The air conditioning in the reading room has not been working for several days.', category: 'Infrastructure' },
-  { id: 'DEMO-004', title: 'Additional laboratory workstations', department: 'CSE', submitter: 'Meera Joshi', priority: 'Low', status: 'Resolved', assignedToRole: 'Management', assignedTo: 'Management', createdAt: '2026-11-05T10:00:00.000Z', isDemo: true, description: 'Request for additional workstations in the programming laboratory.', category: 'Lab Facilities' },
-  { id: 'DEMO-005', title: 'Parking area lighting improvement', department: 'ME', submitter: 'Ishaan Kulkarni', priority: 'Medium', status: 'Under Review', escalatedToRole: 'Management', escalatedTo: 'Management', createdAt: '2026-11-03T13:45:00.000Z', isDemo: true, description: 'Several lights in the two-wheeler parking area need replacement.', category: 'Campus Safety' },
-  { id: 'DEMO-006', title: 'Seminar hall seating repair', department: 'EEE', submitter: 'Ananya Rao', priority: 'Medium', status: 'In Progress', assignedToRole: 'Management', assignedTo: 'Management', createdAt: '2026-11-01T07:45:00.000Z', isDemo: true, description: 'A few seats in the seminar hall are damaged and need repair.', category: 'Infrastructure' },
-];
+const mapManagementRequestRecord = (req) => {
+  const decisionState = req.decision || req.status;
+  return {
+    id: req.complaint_id || req.id,
+    requestId: req.id,
+    complaintId: req.complaint_id,
+    title: req.complaint_title || req.title || `Complaint #${req.complaint_id}`,
+    department: req.department_code || req.department_name || req.department || '—',
+    submitter: req.requested_by_name || req.reporter_name || 'HOD',
+    priority: req.priority_level || req.priority || 'Medium',
+    status: req.complaint_status || req.status || 'Escalated to Management',
+    category: req.category || 'Management Support Request',
+    description: req.support_details || req.request_reason || req.hod_remarks || req.description || '',
+    createdAt: req.created_at,
+    updatedAt: req.updated_at || req.decided_at || req.created_at,
+    escalatedTo: 'Management',
+    escalatedToRole: 'Management',
+    isEscalatedToManagement: true,
+    isEscalated: true,
+    managementReviewStatus: decisionState,
+    managementDecisionLabel: decisionState === 'approved' ? 'Approved by Management' : decisionState === 'rejected' ? 'Rejected by Management' : decisionState === 'clarification_requested' ? 'Clarification Requested' : '',
+    managementDecisionRemarks: req.decision_notes || '',
+    managementDecisionAt: req.decided_at || null,
+    sanctionedAmount: req.sanctioned_amount ?? '',
+    sanctionedResources: req.sanctioned_resources || '',
+    releaseDetails: req.release_details || '',
+    aiDeadline: req.ai_deadline || req.student_deadline || null,
+    hodDeadline: req.hod_deadline || req.commitment_deadline || null,
+    assignedDeadline: req.deadline || req.commitment_deadline || req.ai_deadline || null,
+    commitmentAssignedBy: req.commitment_assigned_by_name || req.commitment_assigned_by_role || '',
+    isDemo: false,
+  };
+};
 
 const getText = (...values) => values.find((value) => value !== undefined && value !== null && String(value).trim() !== '') ?? '';
 const roleIsManagement = (value) => String(value || '').toLowerCase().includes('management');
@@ -129,11 +157,11 @@ function ManagementDashboard() {
   const liveComplaints = Array.isArray(context?.complaints) ? context.complaints : EMPTY_COMPLAINTS;
   const updateComplaint = context?.updateComplaint;
   const [activeMenu, setActiveMenu] = useState('Dashboard');
-  const [demoComplaints, setDemoComplaints] = useState(DEMO_COMPLAINTS);
+  const [managementRequests, setManagementRequests] = useState([]);
+  const [managementStats, setManagementStats] = useState(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [listSearch, setListSearch] = useState('');
-  const [dataMode, setDataMode] = useState('Combined');
   const [reportDepartmentFilter, setReportDepartmentFilter] = useState('All Departments');
   const [reportPeriodFilter, setReportPeriodFilter] = useState('All Time');
   const [selected, setSelected] = useState(null);
@@ -144,6 +172,10 @@ function ManagementDashboard() {
   const [searchFocused, setSearchFocused] = useState(false);
   const [managementRemark, setManagementRemark] = useState('');
   const [escalationDecision, setEscalationDecision] = useState('');
+  const [sanctionedAmount, setSanctionedAmount] = useState('');
+  const [sanctionedResources, setSanctionedResources] = useState('');
+  const [releaseDetails, setReleaseDetails] = useState('');
+  const [targetReleaseDate, setTargetReleaseDate] = useState('');
   const [progressStatus, setProgressStatus] = useState('In Progress');
   const [notificationView, setNotificationView] = useState('All');
   const [readNotifications, setReadNotifications] = useState(() => {
@@ -152,10 +184,36 @@ function ManagementDashboard() {
   });
   const [toast, setToast] = useState('');
 
-  const allRecords = useMemo(() => [
-    ...(dataMode === 'Sample Only' ? [] : liveComplaints.map((item) => ({ ...item, isDemo: false }))),
-    ...(dataMode === 'Live Only' ? [] : demoComplaints),
-  ], [liveComplaints, demoComplaints, dataMode]);
+  const loadManagementData = async () => {
+    try {
+      const [reqs, stats] = await Promise.all([
+        listManagementRequests().catch(() => []),
+        api.get('/analytics/management').then((r) => r?.data || r).catch(() => null),
+      ]);
+      if (Array.isArray(reqs)) {
+        setManagementRequests(reqs.map(mapManagementRequestRecord));
+      }
+      if (stats) {
+        setManagementStats(stats);
+      }
+    } catch {
+      // ignore load errors when offline/unauthenticated
+    }
+  };
+
+  useEffect(() => {
+    loadManagementData();
+  }, []);
+
+  const allRecords = useMemo(() => {
+    const byId = new Map();
+    liveComplaints.forEach((item) => byId.set(String(item.id), { ...item, isDemo: false }));
+    managementRequests.forEach((req) => {
+      const existing = byId.get(String(req.id));
+      byId.set(String(req.id), existing ? { ...existing, ...req } : req);
+    });
+    return Array.from(byId.values());
+  }, [liveComplaints, managementRequests]);
   const assigned = allRecords.filter((item) => isManagementAssigned(item) && !isManagementEscalated(item));
   const escalated = allRecords.filter(isManagementEscalated);
   const hasManagementActivity = (item) => {
@@ -313,33 +371,71 @@ function ManagementDashboard() {
       history: [...(Array.isArray(item.history) ? item.history : []), historyEntry],
       ...(action === 'returnToAdmin' ? { escalatedTo: 'Admin', escalatedToRole: 'Admin', isEscalatedToManagement: false, isEscalated: false, managementReturnedToAdminAt: now } : {}),
     };
-    if (item.isDemo) {
-      setDemoComplaints((current) => current.map((complaint) => complaint.id === item.id ? { ...complaint, ...updates } : complaint));
-    } else {
-      updateComplaint(item.id, updates);
-    }
+    updateComplaint(item.id, updates);
     setManagementRemark('');
     setSelected(null);
-    showToast(item.isDemo ? 'Sample complaint updated for this session only.' : action === 'acknowledge' ? 'Escalation acknowledged and moved to review.' : action === 'acknowledgeAssignment' ? 'Management assignment acknowledged.' : action === 'returnToAdmin' ? 'Complaint returned to Admin for further action.' : 'Management action saved successfully.');
+    showToast(action === 'acknowledge' ? 'Escalation acknowledged and moved to review.' : action === 'acknowledgeAssignment' ? 'Management assignment acknowledged.' : action === 'returnToAdmin' ? 'Complaint returned to Admin for further action.' : 'Management action saved successfully.');
   };
-  const submitEscalationDecision = (item) => {
+  const submitEscalationDecision = async (item) => {
     const note = managementRemark.trim();
     if (!escalationDecision) { showToast('Select a management decision before submitting.'); return; }
-    if (!note) { showToast('Add remarks explaining the management decision.'); return; }
-    if (!item.isDemo && typeof updateComplaint !== 'function') { showToast('Complaint update is unavailable.'); return; }
+    if ((escalationDecision === 'reject_resource' || escalationDecision === 'request_information' || escalationDecision === 'further_review') && !note) {
+      showToast('Add remarks explaining the management decision.');
+      return;
+    }
 
     const decisionLabels = {
-      approve_resource: 'Resource / fund request approved',
-      reject_resource: 'Resource / fund request declined',
-      request_information: 'Additional information requested',
+      approve_resource: 'Approved by Management',
+      reject_resource: 'Rejected by Management',
+      request_information: 'Clarification Requested',
       instructions_admin: 'Instructions issued to Admin',
       further_review: 'Returned for further review',
     };
+    const apiDecisionMap = {
+      approve_resource: 'approved',
+      reject_resource: 'rejected',
+      request_information: 'clarification_requested',
+    };
     const label = decisionLabels[escalationDecision];
     if (!label) return;
-    const confirmed = window.confirm(`Submit this decision?\n\n${label}\n\nAdmin will be notified and will continue overall complaint tracking.`);
+    const confirmed = window.confirm(`Submit this decision?\n\n${label}`);
     if (!confirmed) return;
 
+    if (item.requestId && apiDecisionMap[escalationDecision]) {
+      try {
+        const parsedAmount = sanctionedAmount.trim() ? Number(sanctionedAmount.trim()) : null;
+        const combinedRelease = [
+          releaseDetails.trim(),
+          targetReleaseDate ? `Target Date: ${targetReleaseDate}` : '',
+        ].filter(Boolean).join(' | ');
+        await decideManagementRequest(item.requestId, {
+          decision: apiDecisionMap[escalationDecision],
+          decision_notes: note || undefined,
+          sanctioned_amount: Number.isFinite(parsedAmount) ? parsedAmount : null,
+          sanctioned_resources: sanctionedResources.trim() || undefined,
+          release_details: combinedRelease || undefined,
+          target_deadline:
+            escalationDecision === 'approve_resource' && targetReleaseDate
+              ? new Date(`${targetReleaseDate}T18:00:00`).toISOString()
+              : undefined,
+        });
+        await loadManagementData();
+        setManagementRemark('');
+        setEscalationDecision('');
+        setSanctionedAmount('');
+        setSanctionedResources('');
+        setReleaseDetails('');
+        setTargetReleaseDate('');
+        setSelected(null);
+        showToast(`${label}.`);
+        return;
+      } catch (err) {
+        showToast(err?.message || 'Unable to submit Management decision.');
+        return;
+      }
+    }
+
+    if (typeof updateComplaint !== 'function') { showToast('Complaint update is unavailable.'); return; }
     const now = new Date().toISOString();
     const sendBackToAdmin = ['approve_resource', 'reject_resource', 'instructions_admin', 'further_review'].includes(escalationDecision);
     const historyEntry = {
@@ -359,9 +455,6 @@ function ManagementDashboard() {
       managementReviewStatus: escalationDecision === 'request_information' ? 'Awaiting Additional Information' : 'Decision Submitted to Admin',
       managementUpdatedAt: now,
       managementRemarks: note,
-      // Keep the escalation visible in Management as an audit record after a
-      // decision is sent. Route the next action to Admin without erasing the
-      // fact that this complaint was escalated to Management.
       status: item.status || 'Escalated',
       escalatedTo: 'Admin',
       escalatedToRole: 'Admin',
@@ -372,34 +465,29 @@ function ManagementDashboard() {
       history: [...(Array.isArray(item.history) ? item.history : []), historyEntry],
     };
 
-    if (item.isDemo) {
-      setDemoComplaints((current) => current.map((complaint) => complaint.id === item.id ? { ...complaint, ...updates } : complaint));
-    } else {
-      updateComplaint(item.id, updates);
-    }
+    updateComplaint(item.id, updates);
     setManagementRemark('');
     setEscalationDecision('');
     setSelected(null);
-    showToast(item.isDemo ? 'Sample decision recorded for this session only.' : sendBackToAdmin ? 'Decision submitted to Admin for continued tracking.' : 'Additional information requested.');
+    showToast(sendBackToAdmin ? 'Decision submitted to Admin for continued tracking.' : 'Additional information requested.');
   };
 
   const saveProgressUpdate = (item) => {
     const note = managementRemark.trim();
     if (!note) { showToast('Add a progress note before saving the update.'); return; }
-    if (!item.isDemo && typeof updateComplaint !== 'function') { showToast('Complaint update is unavailable.'); return; }
+    if (typeof updateComplaint !== 'function') { showToast('Complaint update is unavailable.'); return; }
     const now = new Date().toISOString();
     const entry = { action: 'Management Progress Update', description: `${progressStatus}: ${note}`, remarks: note, progressStatus, performedBy: 'Management', role: 'Management', date: now };
     const updates = { managementProgressStatus: progressStatus, managementProgressUpdatedAt: now, managementProgressRemarks: note, managementUpdatedAt: now, history: [...(Array.isArray(item.history) ? item.history : []), entry] };
-    if (item.isDemo) setDemoComplaints((current) => current.map((complaint) => complaint.id === item.id ? { ...complaint, ...updates } : complaint));
-    else updateComplaint(item.id, updates);
+    updateComplaint(item.id, updates);
     setManagementRemark(''); setSelected(null);
-    showToast(item.isDemo ? 'Sample progress update saved for this session.' : 'Progress update saved and added to Complaint History.');
+    showToast('Progress update saved and added to Complaint History.');
   };
 
   const saveResolutionFeedback = (item) => {
     const note = managementRemark.trim();
     if (!note) { showToast('Add feedback before sending it to Admin.'); return; }
-    if (!item.isDemo && typeof updateComplaint !== 'function') { showToast('Complaint update is unavailable.'); return; }
+    if (typeof updateComplaint !== 'function') { showToast('Complaint update is unavailable.'); return; }
     const now = new Date().toISOString();
     const entry = { action: 'Management Resolution Feedback Sent to Admin', description: note, remarks: note, performedBy: 'Management', role: 'Management', date: now };
     const updates = {
@@ -409,40 +497,35 @@ function ManagementDashboard() {
       managementUpdatedAt: now,
       history: [...(Array.isArray(item.history) ? item.history : []), entry],
     };
-    if (item.isDemo) setDemoComplaints((current) => current.map((complaint) => complaint.id === item.id ? { ...complaint, ...updates } : complaint));
-    else updateComplaint(item.id, updates);
+    updateComplaint(item.id, updates);
     setManagementRemark(''); setSelected(null);
-    showToast(item.isDemo ? 'Sample resolution feedback recorded for this session.' : 'Resolution feedback sent to Admin and added to Complaint History.');
+    showToast('Resolution feedback sent to Admin and added to Complaint History.');
   };
 
   const saveManagementNote = (item) => {
     const note = managementRemark.trim();
     if (!note) { showToast('Enter a remark before saving.'); return; }
-    if (!item.isDemo && typeof updateComplaint !== 'function') return;
+    if (typeof updateComplaint !== 'function') return;
     const now = new Date().toISOString();
     const historyEntry = { action: 'Management Remark Added', description: note, remarks: note, performedBy: 'Management', role: 'Management', date: now };
     const updates = { managementRemarks: note, managementUpdatedAt: now, history: [...(Array.isArray(item.history) ? item.history : []), historyEntry] };
-    if (item.isDemo) {
-      setDemoComplaints((current) => current.map((complaint) => complaint.id === item.id ? { ...complaint, ...updates } : complaint));
-    } else {
-      updateComplaint(item.id, updates);
-    }
+    updateComplaint(item.id, updates);
     setManagementRemark('');
     setSelected(null);
-    showToast(item.isDemo ? 'Sample remark saved for this session only.' : 'Management remark saved to complaint history.');
+    showToast('Management remark saved to complaint history.');
   };
   const recent = [...allRecords].sort((a, b) => new Date(b.createdAt || b.submittedAt || 0) - new Date(a.createdAt || a.submittedAt || 0)).slice(0, 5);
   const title = activeMenu === 'Dashboard' ? 'Dashboard' : activeMenu;
-  const renderTable = (records, emptyText, historyView = false) => <div className="mg-table-wrap"><table className="mg-table"><thead><tr>{historyView ? <><th>Complaint</th><th>Department</th><th>Priority</th><th>Current Status</th><th>Last Activity</th><th>Activity Date</th><th>Action</th></> : <><th>Complaint</th><th>Department</th><th>Submitted By</th><th>Priority</th><th>Status</th><th>Source</th><th>Action</th></>}</tr></thead><tbody>{records.length ? records.map((item) => { const lastEvent = latestHistoryEvent(item); return <tr key={`${item.isDemo ? 'demo' : 'live'}-${item.id}`}><td><strong className="mg-id">{item.id}</strong><span className="mg-cell-title">{getText(item.title, item.subject, 'Untitled complaint')}</span></td><td>{getText(item.department, '—')}</td>{!historyView && <td>{getText(item.submitter, item.student, item.studentName, item.submittedBy, item.raisedBy, '—')}</td>}<td><span className={`mg-badge ${priorityTone(item.priority)}`}>{getText(item.priority, 'Normal')}</span></td><td><span className={`mg-badge ${statusTone(item.status)}`}>{getText(item.status, 'Unknown')}</span></td>{historyView ? <><td><strong className="mg-history-last-action">{getText(lastEvent?.action, item.managementDecisionLabel, 'Complaint submitted')}</strong><small className="mg-history-last-description">{getText(lastEvent?.description, lastEvent?.remarks, item.managementDecisionRemarks, 'No additional activity details.')}</small></td><td>{formatDateTime(lastEvent?.date || lastEvent?.timestamp || item.updatedAt || item.createdAt || item.submittedAt)}</td></> : <td><span className={`mg-source ${item.isDemo ? 'demo' : 'live'}`}>{item.isDemo ? 'Sample' : 'Live'}</span></td>}<td><div className="mg-row-actions"><button type="button" className="mg-icon-btn" onClick={() => openDetails(item)} aria-label={`View ${item.id}`} title="View details"><Eye size={16} /></button>{!historyView && <button type="button" className="mg-btn mg-row-action-btn" onClick={() => openManagementActions(item)}><ClipboardCheck size={14} />{isManagementEscalated(item) ? 'Review Escalation' : 'Take Action'}</button>}</div></td></tr>; }) : <tr><td colSpan={7} className="mg-empty">{emptyText}</td></tr>}</tbody></table></div>;
+  const renderTable = (records, emptyText, historyView = false) => <div className="mg-table-wrap"><table className="mg-table"><thead><tr>{historyView ? <><th>Complaint</th><th>Department</th><th>Priority</th><th>Current Status</th><th>Last Activity</th><th>Activity Date</th><th>Action</th></> : <><th>Complaint</th><th>Department</th><th>Submitted By</th><th>Priority</th><th>Status</th><th>Source</th><th>Action</th></>}</tr></thead><tbody>{records.length ? records.map((item) => { const lastEvent = latestHistoryEvent(item); return <tr key={`live-${item.id}`}><td><strong className="mg-id">{item.id}</strong><span className="mg-cell-title">{getText(item.title, item.subject, 'Untitled complaint')}</span></td><td>{getText(item.department, '—')}</td>{!historyView && <td>{getText(item.submitter, item.student, item.studentName, item.submittedBy, item.raisedBy, '—')}</td>}<td><span className={`mg-badge ${priorityTone(item.priority)}`}>{getText(item.priority, 'Normal')}</span></td><td><span className={`mg-badge ${statusTone(item.status)}`}>{getText(item.status, 'Unknown')}</span></td>{historyView ? <><td><strong className="mg-history-last-action">{getText(lastEvent?.action, item.managementDecisionLabel, 'Complaint submitted')}</strong><small className="mg-history-last-description">{getText(lastEvent?.description, lastEvent?.remarks, item.managementDecisionRemarks, 'No additional activity details.')}</small></td><td>{formatDateTime(lastEvent?.date || lastEvent?.timestamp || item.updatedAt || item.createdAt || item.submittedAt)}</td></> : <td><span className="mg-source live">Live</span></td>}<td><div className="mg-row-actions"><button type="button" className="mg-icon-btn" onClick={() => openDetails(item)} aria-label={`View ${item.id}`} title="View details"><Eye size={16} /></button>{!historyView && <button type="button" className="mg-btn mg-row-action-btn" onClick={() => openManagementActions(item)}><ClipboardCheck size={14} />{isManagementEscalated(item) ? 'Review Escalation' : 'Take Action'}</button>}</div></td></tr>; }) : <tr><td colSpan={7} className="mg-empty">{emptyText}</td></tr>}</tbody></table></div>;
 
   const metrics = [
-    { label: 'Total Complaints', value: combinedTotal, note: 'Across all departments', icon: ClipboardList, color: 'purple' },
-    { label: 'Pending Management Action', value: pendingCount, note: 'Awaiting management review', icon: Clock3, color: 'orange' },
+    { label: 'Total Complaints', value: managementStats?.totalRequests ?? combinedTotal, note: 'Management-routed & tracked', icon: ClipboardList, color: 'purple' },
+    { label: 'Pending Management Action', value: managementStats?.pendingRequests ?? pendingCount, note: 'Awaiting management review', icon: Clock3, color: 'orange' },
     { label: 'In Progress', value: inProgressCount, note: 'Currently being handled', icon: TrendingUp, color: 'blue' },
-    { label: 'Resolved Complaints', value: resolvedCount, note: 'Management-related records', icon: CheckCircle2, color: 'green' },
+    { label: 'Approved / Resolved', value: managementStats?.approvedRequests ?? resolvedCount, note: 'Management-related records', icon: CheckCircle2, color: 'green' },
   ];
   const exportCsv = (records = allRecords) => {
-    const rows = [['ID', 'Title', 'Department', 'Submitted By', 'Priority', 'Status', 'Source'], ...records.map((item) => [item.id, getText(item.title, item.subject), item.department, getText(item.submitter, item.student, item.studentName, item.submittedBy), item.priority, item.status, item.isDemo ? 'Sample' : 'Live'])];
+    const rows = [['ID', 'Title', 'Department', 'Submitted By', 'Priority', 'Status', 'Source'], ...records.map((item) => [item.id, getText(item.title, item.subject), item.department, getText(item.submitter, item.student, item.studentName, item.submittedBy), item.priority, item.status, 'Live'])];
     const csv = rows.map((row) => row.map((value) => `"${String(value ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
     const link = document.createElement('a'); link.href = url; link.download = 'management-complaint-report.csv'; link.click(); URL.revokeObjectURL(url);
@@ -461,9 +544,9 @@ function ManagementDashboard() {
       {searchFocused && search.trim() && <div className="mg-search-results">{allRecords.filter((item) => [item.id, item.title, item.subject, item.department, item.submitter, item.student, item.studentName, item.submittedBy].join(' ').toLowerCase().includes(search.toLowerCase().trim())).slice(0, 7).map((item) => <button type="button" key={`${item.isDemo ? 'demo' : 'live'}-${item.id}`} onClick={() => { setSelected(item); setSearchFocused(false); }}><strong>{item.id}</strong><span>{getText(item.title, item.subject, 'Complaint')}</span><small>{getText(item.department, '—')} · {getText(item.status, 'Unknown')}</small></button>)}{!allRecords.some((item) => [item.id, item.title, item.subject, item.department, item.submitter, item.student, item.studentName, item.submittedBy].join(' ').toLowerCase().includes(search.toLowerCase().trim())) && <p>No matching complaints found.</p>}</div>}
       {toast && <div className="mg-toast"><CheckCircle2 size={17} />{toast}</div>}
       {activeMenu === 'Dashboard' && <div className="mg-content">
-        <section className="mg-welcome"><div><h1>Management Dashboard</h1><p>Monitor institution-wide complaint activity and manage escalated matters.</p></div><div className="mg-welcome-actions"><label className="mg-mode-select"><Filter size={15} /><select value={dataMode} onChange={(e) => setDataMode(e.target.value)}><option>Combined</option><option>Live Only</option><option>Sample Only</option></select></label><button type="button" className="mg-overview-chip" onClick={() => go('Reports & Analytics')}><CalendarDays size={16} />System Overview <ArrowUpRight size={14} /></button></div></section>
+        <section className="mg-welcome"><div><h1>Management Dashboard</h1><p>Monitor institution-wide complaint activity and manage escalated matters.</p></div><div className="mg-welcome-actions"><button type="button" className="mg-overview-chip" onClick={() => go('Reports & Analytics')}><CalendarDays size={16} />System Overview <ArrowUpRight size={14} /></button></div></section>
         <section className="mg-metrics">{metrics.map(({ label, value, note, icon: Icon, color }) => <article className="mg-metric" key={label}><div className={`mg-metric-icon ${color}`}><Icon size={20} /></div><h3>{label}</h3><strong>{value}</strong><p>{note}</p></article>)}</section>
-        <section className="mg-panel mg-recent"><div className="mg-section-head"><div><h2>Recent Complaints</h2><p>Latest live and prototype complaint records.</p></div><button type="button" className="mg-btn subtle" onClick={() => go('Assigned Complaints')}>View Assigned <ChevronRight size={16} /></button></div>{renderTable(recent, 'No complaint records are available for the selected data source.')}</section>
+        <section className="mg-panel mg-recent"><div className="mg-section-head"><div><h2>Recent Complaints</h2><p>Latest live complaint records.</p></div><button type="button" className="mg-btn subtle" onClick={() => go('Assigned Complaints')}>View Assigned <ChevronRight size={16} /></button></div>{renderTable(recent, 'No complaint records are currently routed to Management.')}</section>
         <section className="mg-bottom-grid"><article className="mg-panel mg-dept-panel"><div className="mg-section-head"><div><h2>Department Overview</h2><p>Complaint distribution by department.</p></div><Building2 size={19} /></div>{departmentStats.length ? departmentStats.map(({ department, count }) => <div className="mg-dept-row" key={department}><span>{department}</span><div><i style={{ width: `${Math.max(5, (count / Math.max(combinedTotal, 1)) * 100)}%` }} /></div><strong>{count}</strong></div>) : <p className="mg-empty-text">No department data available.</p>}</article><article className="mg-panel mg-quick-panel"><div className="mg-section-head"><div><h2>Management Activity</h2><p>At-a-glance workload.</p></div><Activity size={19} /></div><div className="mg-quick-stat"><span>Assigned to Management</span><strong>{assigned.length}</strong></div><div className="mg-quick-stat"><span>Escalated to Management</span><strong>{escalated.length}</strong></div><div className="mg-quick-stat"><span>High priority items</span><strong>{highPriorityCount}</strong></div><div className="mg-quick-stat"><span>Resolved management records</span><strong>{resolvedCount}</strong></div><button type="button" className="mg-link-btn" onClick={() => go('Escalated Complaints')}>Review escalations <ArrowUpRight size={15} /></button></article></section>
       </div>}
       {(activeMenu === 'Assigned Complaints' || activeMenu === 'Escalated Complaints' || activeMenu === 'Complaint History') && <div className="mg-content"><div className="mg-page-heading"><div><h1>{activeMenu}</h1><p>{activeMenu === 'Assigned Complaints' ? 'Complaints assigned to Management for action.' : activeMenu === 'Escalated Complaints' ? 'Complaints escalated to Management for attention.' : 'Audit trail of complaints assigned, escalated or acted on by Management.'}</p></div><div className="mg-heading-icon"><ClipboardList size={22} /></div></div>{activeMenu === 'Complaint History' && <div className="mg-history-filters">{['All Activity', 'Assigned', 'Escalated', 'Decisions', 'Progress Updates', 'Resolved', 'Closed'].map((filter) => <button type="button" key={filter} className={historyFilter === filter ? 'active' : ''} onClick={() => { setHistoryFilter(filter); setListSearch(''); setStatusFilter('All'); setPriorityFilter('All'); }}>{filter}</button>)}</div>}<div className="mg-list-toolbar"><div><span className="mg-list-count">{filtered.length}</span> records</div><div className="mg-list-controls"><label className="mg-list-search"><Search size={16} /><input type="search" value={listSearch} onChange={(e) => setListSearch(e.target.value)} placeholder={`Search ${activeMenu.toLowerCase()} by ID, title, department...`} aria-label={`Search ${activeMenu}`} />{listSearch && <button type="button" onClick={() => setListSearch('')} aria-label="Clear search">×</button>}</label><div className="mg-filter-group"><label><Filter size={15} /><select value={priorityFilter} onChange={(e) => setPriorityFilter(e.target.value)}><option value="All">All priorities</option><option value="High">High priority</option><option value="Medium">Medium priority</option><option value="Low">Low priority</option></select></label><label><Filter size={15} /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}><option value="All">All statuses</option><option value="Pending">Pending</option><option value="Progress">In Progress</option><option value="Resolved">Resolved</option><option value="Escalated">Escalated</option></select></label></div></div></div><section className="mg-panel">{renderTable(filtered, `No ${activeMenu.toLowerCase()} found for the selected filters.`, activeMenu === 'Complaint History')}</section></div>}
@@ -493,6 +576,10 @@ function ManagementDashboard() {
         <section className="mg-panel"><div className="mg-table-wrap"><table className="mg-table"><thead><tr><th>Complaint</th><th>Department</th><th>Submitted By</th><th>Priority</th><th>Resolution Status</th><th>Evidence</th><th>Action</th></tr></thead><tbody>{filtered.length ? filtered.map((item) => <tr key={`${item.isDemo ? 'demo' : 'live'}-${item.id}`}><td><strong className="mg-id">{item.id}</strong><span className="mg-cell-title">{getText(item.title, item.subject, 'Untitled complaint')}</span></td><td>{getText(item.department, '—')}</td><td>{getText(item.submitter, item.student, item.studentName, item.submittedBy, item.raisedBy, '—')}</td><td><span className={`mg-badge ${priorityTone(item.priority)}`}>{getText(item.priority, 'Normal')}</span></td><td><span className={`mg-badge ${item.resolutionVerified ? 'success' : 'warning'}`}>{item.resolutionVerified ? 'Admin Verified' : 'Awaiting Admin Verification'}</span>{item.managementResolutionReviewStatus && <small className="mg-progress-substatus">{item.managementResolutionReviewStatus}</small>}</td><td>{Array.isArray(item.resolutionEvidence) ? item.resolutionEvidence.length : 0} file(s)</td><td><button type="button" className="mg-btn mg-row-action-btn" onClick={() => openResolutionReview(item)}><Eye size={14} />Review Resolution</button></td></tr>) : <tr><td colSpan="7" className="mg-empty">No complaints are currently awaiting resolution review.</td></tr>}</tbody></table></div></section>
       </div>}
       {activeMenu === 'Reports & Analytics' && <div className="mg-content mg-reports-page">
+        <div style={{ display: 'grid', gap: '16px', marginBottom: '18px' }}>
+          <UnifiedReportingPanel />
+          <RepeatedClustersWidget />
+        </div>
         <div className="mg-page-heading"><div><h1>Reports &amp; Analytics</h1><p>Institution-wide complaint trends across all departments and handling teams.</p></div><button type="button" className="mg-btn primary" onClick={() => exportCsv(reportRecords)}><Download size={16} />Export Filtered CSV</button></div>
         <section className="mg-report-filters">
           <label><span>Department</span><select value={reportDepartmentFilter} onChange={(e) => setReportDepartmentFilter(e.target.value)}><option value="All Departments">All Departments</option>{departments.map((department) => <option key={department} value={department}>{department}</option>)}</select></label>
@@ -528,14 +615,14 @@ function ManagementDashboard() {
       {activeMenu === 'Notifications' && <div className="mg-content"><div className="mg-page-heading"><div><h1>Notifications</h1><p>Live updates for complaints assigned or escalated to Management.</p></div><div className="mg-heading-icon"><Bell size={22} /></div></div><div className="mg-notification-toolbar"><div className="mg-notification-filters">{['All', 'Unread', 'Read', 'High', 'Medium', 'Low'].map((filter) => <button type="button" key={filter} className={notificationView === filter ? 'active' : ''} onClick={() => setNotificationView(filter)}>{filter}</button>)}</div><button type="button" className="mg-btn secondary" onClick={markAllNotificationsRead}>Mark all as read</button></div><section className="mg-panel mg-notifications">{visibleNotifications.length ? visibleNotifications.map((item) => { const isRead = readNotifications.includes(item.id); return <article className={`mg-notification-item ${isRead ? 'read' : 'unread'}`} key={item.id}><span className={`mg-notification-icon ${item.kind === 'Escalated' ? 'orange' : 'blue'}`}>{item.kind === 'Escalated' ? <AlertTriangle size={18} /> : <ClipboardList size={18} />}</span><div className="mg-notification-body"><div className="mg-notification-title"><strong>{item.title}</strong><span className={`mg-badge ${priorityTone(item.priority)}`}>{item.priority}</span>{!isRead && <i className="mg-unread-dot" />}</div><p>{item.message}</p><small>{formatDate(item.date)} · {item.complaint.id}</small><div className="mg-notification-actions"><button type="button" className="mg-btn mg-notification-view" onClick={() => { openDetails(item.complaint); markNotificationRead(item.id); }}><Eye size={14} />View complaint</button><button type="button" className={`mg-btn ${isRead ? 'mg-mark-unread' : 'mg-mark-read'}`} onClick={() => toggleNotificationRead(item.id)}>{isRead ? <RotateCcw size={14} /> : <Check size={14} />}{isRead ? 'Mark unread' : 'Mark as read'}</button></div></div></article>; }) : <p className="mg-empty-text">No notifications in this category.</p>}</section></div>}
       {activeMenu === 'Settings' && <ManagementSettings />}
     </main>
-    {selected && <div className="mg-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}><section className="mg-modal"><div className="mg-modal-head"><div><span className="mg-id">{selected.id}</span><h2>{getText(selected.title, selected.subject, 'Complaint details')}</h2></div><button type="button" className="mg-icon-btn" onClick={() => setSelected(null)} aria-label="Close details"><X size={19} /></button></div><div className="mg-modal-badges"><span className={`mg-badge ${statusTone(selected.status)}`}>{getText(selected.status, 'Unknown')}</span><span className={`mg-badge ${priorityTone(selected.priority)}`}>{getText(selected.priority, 'Normal')} priority</span><span className={`mg-source ${selected.isDemo ? 'demo' : 'live'}`}>{selected.isDemo ? 'Sample record' : 'Live record'}</span></div><div className="mg-detail-grid"><div><small>Department</small><strong>{getText(selected.department, '—')}</strong></div><div><small>Submitted By</small><strong>{getText(selected.submitter, selected.student, selected.studentName, selected.submittedBy, '—')}</strong></div><div><small>Submitted On</small><strong>{formatDate(selected.createdAt || selected.submittedAt)}</strong></div><div><small>Category</small><strong>{getText(selected.category, '—')}</strong></div></div><div className="mg-detail-description"><small>Description</small><p>{getText(selected.description, selected.details, selected.complaint, 'No additional description was provided.')}</p></div>{selected.managementDecisionLabel && <div className="mg-decision-summary"><strong>Latest Management Decision: {selected.managementDecisionLabel}</strong><p>{getText(selected.managementDecisionRemarks, 'No decision remarks recorded.')}</p><small>{formatDate(selected.managementDecisionAt)}</small></div>}<div className="mg-history"><h3>Complete Activity Timeline</h3>{getComplaintTimeline(selected).map((entry, index) => <div key={`${entry.action || 'event'}-${index}`}><span /><div><strong>{getText(entry.action, 'Update')}</strong><p>{getText(entry.description, entry.remarks, entry.performedBy, 'Complaint activity recorded.')}</p><small>{formatDate(entry.date || entry.timestamp)}</small></div></div>)}</div> {selectedMode === 'resolution' ? <div className="mg-management-actions">
+    {selected && <div className="mg-modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) setSelected(null); }}><section className="mg-modal"><div className="mg-modal-head"><div><span className="mg-id">{selected.id}</span><h2>{getText(selected.title, selected.subject, 'Complaint details')}</h2></div><button type="button" className="mg-icon-btn" onClick={() => setSelected(null)} aria-label="Close details"><X size={19} /></button></div><div className="mg-modal-badges"><span className={`mg-badge ${statusTone(selected.status)}`}>{getText(selected.status, 'Unknown')}</span><span className={`mg-badge ${priorityTone(selected.priority)}`}>{getText(selected.priority, 'Normal')} priority</span><span className="mg-source live">Live record</span></div><div className="mg-detail-grid"><div><small>Department</small><strong>{getText(selected.department, '—')}</strong></div><div><small>Submitted By</small><strong>{getText(selected.submitter, selected.student, selected.studentName, selected.submittedBy, '—')}</strong></div><div><small>Submitted On</small><strong>{formatDate(selected.createdAt || selected.submittedAt)}</strong></div><div><small>Category</small><strong>{getText(selected.category, '—')}</strong></div><div><small>Assigned Deadline</small><strong>{formatDate(selected.assignedDeadline || selected.rawDeadline || (selected.deadline !== 'Not assigned yet' ? selected.deadline : null))}</strong></div><div><small>AI-Assigned Deadline</small><strong>{formatDate(selected.aiDeadline || selected.studentDeadline)}</strong></div><div><small>HOD-Assigned Deadline</small><strong>{formatDate(selected.hodDeadline || selected.commitment_deadline)}</strong></div></div><div className="mg-detail-description"><small>Description</small><p>{getText(selected.description, selected.details, selected.complaint, 'No additional description was provided.')}</p></div>{selected.managementDecisionLabel && <div className="mg-decision-summary"><strong>Latest Management Decision: {selected.managementDecisionLabel}</strong><p>{getText(selected.managementDecisionRemarks, 'No decision remarks recorded.')}</p><small>{formatDate(selected.managementDecisionAt)}</small></div>}<div className="mg-history"><h3>Complete Activity Timeline</h3>{getComplaintTimeline(selected).map((entry, index) => <div key={`${entry.action || 'event'}-${index}`}><span /><div><strong>{getText(entry.action, 'Update')}</strong><p>{getText(entry.description, entry.remarks, entry.performedBy, 'Complaint activity recorded.')}</p><small>{formatDate(entry.date || entry.timestamp)}</small></div></div>)}</div> {selectedMode === 'resolution' ? <div className="mg-management-actions">
       <div className="mg-action-heading"><div><h3>Submitted Resolution</h3><p>Review the work description and evidence. Send observations to Admin if follow-up is needed.</p></div><span className={`mg-review-state ${selected.managementResolutionReviewStatus ? 'has-state' : ''}`}>{getText(selected.managementResolutionReviewStatus, 'Awaiting Management Review')}</span></div>
       <div className="mg-resolution-summary"><small>Resolution description</small><p>{getText(selected.resolutionDescription, selected.resolutionRemarks, selected.workCompleted, selected.resolutionSummary, 'No separate resolution description was recorded. Review the activity timeline and evidence below.')}</p><small>Submitted on: {formatDate(selected.resolvedDate || selected.resolutionSubmittedAt || selected.updatedAt)}</small></div>
       <div className="mg-resolution-evidence"><h4>Resolution Evidence</h4>{Array.isArray(selected.resolutionEvidence) && selected.resolutionEvidence.length ? <ul>{selected.resolutionEvidence.map((file, index) => { const fileName = getText(file?.name, file?.fileName, `Attachment ${index + 1}`); const fileUrl = getText(file?.dataUrl, file?.url, file?.contentUrl); return <li key={`${fileName}-${index}`}><span><strong>{fileName}</strong><small>{file?.size ? `${Math.max(1, Math.round(file.size / 1024))} KB` : getText(file?.type, 'File attachment')}</small></span>{fileUrl ? <a href={fileUrl} target="_blank" rel="noreferrer">Open evidence</a> : <small>File preview is unavailable in this saved record.</small>}</li>; })}</ul> : <p>No resolution evidence is attached to this complaint.</p>}</div>
       <label className="mg-field"><span>Management observations / feedback to Admin <b className="mg-required">*</b></span><textarea value={managementRemark} onChange={(e) => setManagementRemark(e.target.value)} placeholder="Record observations about the submitted work, missing evidence or any follow-up Admin should consider..." rows="3" /></label>
       {selected.managementResolutionFeedback && <div className="mg-decision-summary"><strong>Previous Management Feedback</strong><p>{selected.managementResolutionFeedback}</p><small>{formatDateTime(selected.managementResolutionFeedbackAt)}</small></div>}
       <div className="mg-modal-actions"><button type="button" className="mg-btn secondary" onClick={() => setSelectedMode('view')}>Cancel</button><button type="button" className="mg-btn primary" onClick={() => saveResolutionFeedback(selected)}><MessageSquareText size={15} />Send Feedback to Admin</button></div>
-    </div> : selectedMode === 'progress' ? <div className="mg-management-actions"><div className="mg-action-heading"><div><h3>Record Progress Update</h3><p>Add a management follow-up note. This does not resolve or close the complaint.</p></div><span className="mg-review-state has-state">Progress monitoring</span></div><label className="mg-field"><span>Follow-up status</span><select value={progressStatus} onChange={(e) => setProgressStatus(e.target.value)}><option>Pending</option><option>In Progress</option><option>On Hold</option><option>Awaiting External Action</option><option>Work Completed — Admin Verification Required</option></select></label><label className="mg-field"><span>Progress remarks <b className="mg-required">*</b></span><textarea value={managementRemark} onChange={(e) => setManagementRemark(e.target.value)} placeholder="Record what was checked, who was contacted, blockers, next steps or expected follow-up..." rows="3" /></label><div className="mg-modal-actions"><button type="button" className="mg-btn secondary" onClick={() => setSelectedMode('view')}>Cancel</button><button type="button" className="mg-btn primary" onClick={() => saveProgressUpdate(selected)}><CheckCircle2 size={15} />Save Progress Update</button></div></div> : selectedMode === 'action' ? <div className="mg-management-actions"><div className="mg-action-heading"><div><h3>{isManagementEscalated(selected) ? 'Escalation review actions' : 'Management actions'}</h3><p>{isManagementEscalated(selected) ? 'Record a formal decision. Admin will continue to own overall complaint tracking and closure.' : 'Record progress, instructions or the outcome of Management handling.'}</p></div><span className={`mg-review-state ${selected.managementReviewStatus ? 'has-state' : ''}`}>{getText(selected.managementReviewStatus, 'Awaiting review')}</span></div>{isManagementEscalated(selected) && <label className="mg-field"><span>Management Decision <b className="mg-required">*</b></span><select value={escalationDecision} onChange={(e) => setEscalationDecision(e.target.value)}><option value="">Select a decision</option><option value="approve_resource">Approve resource / fund request</option><option value="reject_resource">Reject resource / fund request</option><option value="request_information">Request additional information</option><option value="instructions_admin">Issue instructions to Admin</option><option value="further_review">Return for further review</option></select></label>}<label className="mg-field"><span>{isManagementEscalated(selected) ? 'Decision Remarks (required)' : 'Management remarks / action notes'}{isManagementEscalated(selected) && <b className="mg-required"> *</b>}</span><textarea value={managementRemark} onChange={(e) => setManagementRemark(e.target.value)} placeholder={isManagementEscalated(selected) ? 'Explain the reason for this decision and any conditions or next steps...' : 'Record the decision, instructions, resource requirements or progress update...'} rows="3" /></label><div className="mg-modal-actions">{isManagementEscalated(selected) ? <><button type="button" className="mg-btn secondary" onClick={() => saveManagementNote(selected)}><MessageSquareText size={15} />Save Remark Only</button><button type="button" className="mg-btn primary" onClick={() => submitEscalationDecision(selected)}><CheckCircle2 size={15} />Submit Decision to Admin</button></> : <><button type="button" className="mg-btn secondary" onClick={() => saveManagementNote(selected)}><MessageSquareText size={15} />Save Remark</button><button type="button" className="mg-btn secondary" onClick={() => applyManagementAction(selected, 'acknowledgeAssignment')}><ClipboardCheck size={15} />Acknowledge Assignment</button><button type="button" className="mg-btn secondary" onClick={() => applyManagementAction(selected, 'inProgress')}><RefreshCw size={15} />Mark In Progress</button><button type="button" className="mg-btn secondary" onClick={() => applyManagementAction(selected, 'returnToAdmin')}><RotateCcw size={15} />Return to Admin</button></>}</div></div> : <div className="mg-view-modal-footer"><p>Review the complaint information and its history. Select Take Action to record a management decision or progress update.</p><button type="button" className="mg-btn mg-row-action-btn" onClick={() => { setManagementRemark(''); setSelectedMode('action'); }}><ClipboardCheck size={15} />{isManagementEscalated(selected) ? 'Review Escalation' : 'Take Action'}</button></div>}<p className="mg-modal-footnote">{selected.isDemo ? 'Sample record: actions are simulated for this session and reset when the page is reloaded.' : 'Live record: decisions, remarks and status updates are saved to the shared complaint context and activity history.'}</p></section></div>}
+    </div> : selectedMode === 'progress' ? <div className="mg-management-actions"><div className="mg-action-heading"><div><h3>Record Progress Update</h3><p>Add a management follow-up note. This does not resolve or close the complaint.</p></div><span className="mg-review-state has-state">Progress monitoring</span></div><label className="mg-field"><span>Follow-up status</span><select value={progressStatus} onChange={(e) => setProgressStatus(e.target.value)}><option>Pending</option><option>In Progress</option><option>On Hold</option><option>Awaiting External Action</option><option>Work Completed — Admin Verification Required</option></select></label><label className="mg-field"><span>Progress remarks <b className="mg-required">*</b></span><textarea value={managementRemark} onChange={(e) => setManagementRemark(e.target.value)} placeholder="Record what was checked, who was contacted, blockers, next steps or expected follow-up..." rows="3" /></label><div className="mg-modal-actions"><button type="button" className="mg-btn secondary" onClick={() => setSelectedMode('view')}>Cancel</button><button type="button" className="mg-btn primary" onClick={() => saveProgressUpdate(selected)}><CheckCircle2 size={15} />Save Progress Update</button></div></div> : selectedMode === 'action' ? <div className="mg-management-actions"><div className="mg-action-heading"><div><h3>{isManagementEscalated(selected) ? 'Escalation review actions' : 'Management actions'}</h3><p>{isManagementEscalated(selected) ? 'Record a formal decision. HOD and Faculty will receive the decision and continue resolution.' : 'Record progress, instructions or the outcome of Management handling.'}</p></div><span className={`mg-review-state ${selected.managementReviewStatus ? 'has-state' : ''}`}>{getText(selected.managementReviewStatus, 'Awaiting review')}</span></div>{isManagementEscalated(selected) && <label className="mg-field"><span>Management Decision <b className="mg-required">*</b></span><select value={escalationDecision} onChange={(e) => setEscalationDecision(e.target.value)}><option value="">Select a decision</option><option value="approve_resource">Approve resource / fund request</option><option value="reject_resource">Reject resource / fund request</option><option value="request_information">Request clarification</option><option value="instructions_admin">Issue instructions to Admin</option><option value="further_review">Return for further review</option></select></label>}{isManagementEscalated(selected) && escalationDecision === 'approve_resource' && <div className="mg-form-grid"><label className="mg-field"><span>Sanctioned Amount (Optional)</span><input type="text" value={sanctionedAmount} onChange={(e) => setSanctionedAmount(e.target.value)} placeholder="e.g., INR 25,000" /></label><label className="mg-field"><span>Sanctioned Resources (Optional)</span><input type="text" value={sanctionedResources} onChange={(e) => setSanctionedResources(e.target.value)} placeholder="e.g., 2 replacement projectors" /></label><label className="mg-field"><span>Release / Dispatch Details (Optional)</span><input type="text" value={releaseDetails} onChange={(e) => setReleaseDetails(e.target.value)} placeholder="e.g., Store voucher #402" /></label><label className="mg-field"><span>Target / Release Date (Optional)</span><input type="date" value={targetReleaseDate} onChange={(e) => setTargetReleaseDate(e.target.value)} /></label></div>}<label className="mg-field"><span>{isManagementEscalated(selected) ? 'Decision Remarks' : 'Management remarks / action notes'}{isManagementEscalated(selected) && escalationDecision !== 'approve_resource' && <b className="mg-required"> *</b>}</span><textarea value={managementRemark} onChange={(e) => setManagementRemark(e.target.value)} placeholder={isManagementEscalated(selected) ? 'Explain the reason for this decision and any conditions or next steps...' : 'Record the decision, instructions, resource requirements or progress update...'} rows="3" /></label><div className="mg-modal-actions">{isManagementEscalated(selected) ? <><button type="button" className="mg-btn secondary" onClick={() => saveManagementNote(selected)}><MessageSquareText size={15} />Save Remark Only</button><button type="button" className="mg-btn primary" onClick={() => submitEscalationDecision(selected)}><CheckCircle2 size={15} />Submit Decision</button></> : <><button type="button" className="mg-btn secondary" onClick={() => saveManagementNote(selected)}><MessageSquareText size={15} />Save Remark</button><button type="button" className="mg-btn secondary" onClick={() => applyManagementAction(selected, 'acknowledgeAssignment')}><ClipboardCheck size={15} />Acknowledge Assignment</button><button type="button" className="mg-btn secondary" onClick={() => applyManagementAction(selected, 'inProgress')}><RefreshCw size={15} />Mark In Progress</button><button type="button" className="mg-btn secondary" onClick={() => applyManagementAction(selected, 'returnToAdmin')}><RotateCcw size={15} />Return to Admin</button></>}</div></div> : <div className="mg-view-modal-footer"><p>Review the complaint information and its history. Select Take Action to record a management decision or progress update.</p><button type="button" className="mg-btn mg-row-action-btn" onClick={() => { setManagementRemark(''); setSelectedMode('action'); }}><ClipboardCheck size={15} />{isManagementEscalated(selected) ? 'Review Escalation' : 'Take Action'}</button></div>}<p className="mg-modal-footnote">Live record: decisions, remarks and status updates are saved to the backend and complaint activity history.</p></section></div>}
   </div>;
 }
 

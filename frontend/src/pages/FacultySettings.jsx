@@ -1,5 +1,6 @@
 import { applyPortalAppearance, getPortalAppearancePreference } from '../utils/portalAppearance';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useAuth } from '../context/useAuth';
 
 import {
   Settings as SettingsIcon,
@@ -54,8 +55,17 @@ function FieldError({ children }) {
 }
 
 function FacultySettings() {
+  const { user, updateCredentials } = useAuth();
   const [activeTab, setActiveTab] = useState('General');
   const [message, setMessage] = useState('');
+  const [credEmail, setCredEmail] = useState(user?.email || '');
+  const [credPhone, setCredPhone] = useState(user?.phone || '');
+  const [savingCreds, setSavingCreds] = useState(false);
+
+  useEffect(() => {
+    setCredEmail(user?.email || '');
+    setCredPhone(user?.phone || '');
+  }, [user?.email, user?.phone]);
 
   // GENERAL PREFERENCES
   const [preferences, setPreferences] = useState(() => {
@@ -192,8 +202,29 @@ function FacultySettings() {
     setMessage('Your settings have been saved successfully!');
   };
 
+  // UPDATE LOGIN CREDENTIALS (EMAIL / PHONE)
+  const handleCredentialsSubmit = async (event) => {
+    event.preventDefault();
+    if (!credEmail.trim()) {
+      setMessage('Email address is required.');
+      return;
+    }
+    setSavingCreds(true);
+    try {
+      await updateCredentials({
+        email: credEmail.trim(),
+        phone: credPhone.trim() || null,
+      });
+      setMessage('Login email and phone number updated successfully in database.');
+    } catch (err) {
+      setMessage(err?.message || 'Failed to update login credentials.');
+    } finally {
+      setSavingCreds(false);
+    }
+  };
+
   // UPDATE PASSWORD
-  const handlePasswordSubmit = (event) => {
+  const handlePasswordSubmit = async (event) => {
     event.preventDefault();
 
     setPasswordSubmitted(true);
@@ -211,24 +242,27 @@ function FacultySettings() {
       return;
     }
 
-    setMessage(
-      'Password validation successful! Backend integration is required to update it.'
-    );
-
-    setPasswordData({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    });
-
-    setPasswordErrors({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    });
-
-    setPasswordSubmitted(false);
-    setShowPassword(false);
+    try {
+      await updateCredentials({
+        current_password: passwordData.currentPassword,
+        new_password: passwordData.newPassword,
+      });
+      setMessage('Password updated successfully in database.');
+      setPasswordData({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setPasswordErrors({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setPasswordSubmitted(false);
+      setShowPassword(false);
+    } catch (err) {
+      setMessage(err?.message || 'Failed to update password.');
+    }
   };
 
   return (
@@ -553,6 +587,43 @@ function FacultySettings() {
                   </p>
                 </div>
               </div>
+
+              <form onSubmit={handleCredentialsSubmit} style={{ marginBottom: '20px' }}>
+                <div className="settings-password-field">
+                  <label htmlFor="faculty-cred-email">Login Email Address</label>
+                  <div className="settings-password-input">
+                    <Mail size={17} />
+                    <input
+                      id="faculty-cred-email"
+                      type="email"
+                      value={credEmail}
+                      onChange={(e) => setCredEmail(e.target.value)}
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="settings-password-field">
+                  <label htmlFor="faculty-cred-phone">Phone Number (Optional Login ID)</label>
+                  <div className="settings-password-input">
+                    <Smartphone size={17} />
+                    <input
+                      id="faculty-cred-phone"
+                      type="tel"
+                      placeholder="e.g. +91 9876543210"
+                      value={credPhone}
+                      onChange={(e) => setCredPhone(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                <div className="settings-save-area" style={{ marginBottom: '12px' }}>
+                  <button type="submit" className="settings-save-button" disabled={savingCreds}>
+                    <Save size={17} />
+                    {savingCreds ? 'Saving...' : 'Save Email & Phone'}
+                  </button>
+                </div>
+              </form>
 
               <form
                 onSubmit={handlePasswordSubmit}

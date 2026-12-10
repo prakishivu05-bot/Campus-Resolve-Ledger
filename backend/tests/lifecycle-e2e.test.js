@@ -200,8 +200,11 @@ async function cleanup(conn) {
 }
 
 // ── Setup ─────────────────────────────────────────────────────────────────────
+const origLifecycleV2 = process.env.LIFECYCLE_V2_ENABLED;
+
 before(async () => {
   process.env.JWT_SECRET = JWT_SECRET;
+  process.env.LIFECYCLE_V2_ENABLED = 'true';
   uploadDir = mkdtempSync(join(tmpdir(), 'lifecycle-e2e-'));
   process.env.RESOLUTION_UPLOAD_DIR = uploadDir;
 
@@ -303,6 +306,7 @@ after(async () => {
   try { rmSync(uploadDir, { recursive: true, force: true }); } catch {}
   process.env.JWT_SECRET = undefined;
   process.env.RESOLUTION_UPLOAD_DIR = undefined;
+  process.env.LIFECYCLE_V2_ENABLED = origLifecycleV2;
 });
 
 // =============================================================================
@@ -402,15 +406,33 @@ describe('S1 — Happy path: submit → assign → commit → resolve → accept
     assert.equal(r.data.data?.complaint?.status, 'awaiting_verification');
   });
 
-  test('S1.9 Student accepts resolution (complaint transitions to closed)', async () => {
+  test('S1.9 Student accepts resolution (complaint remains awaiting_verification pending HOD confirmation)', async () => {
     const r = await req('POST', `/api/resolutions/${IDs.s1ResolutionId}/verify`, {
       decision: 'accepted',
       remarks: 'All good, issue resolved.',
     }, studentToken);
-    assert.equal(r.status, 200, `Acceptance failed: ${JSON.stringify(r.data)}`);
+    assert.equal(r.status, 200, `Student acceptance failed: ${JSON.stringify(r.data)}`);
     const result = r.data.data ?? r.data;
-    assert.equal(result.resolution_status, 'accepted');
-    assert.equal(result.complaint_status, 'closed');
+    assert.equal(result.resolution_status, 'submitted');
+    assert.equal(result.complaint_status, 'awaiting_verification');
+    assert.equal(result.dual_confirmation_pending, true);
+    assert.equal(result.awaiting_role, 'Department Head');
+
+    const check = await req('GET', `/api/complaints/${IDs.s1ComplaintId}`, undefined, hodToken);
+    assert.equal(check.status, 200);
+    assert.equal(check.data.data?.complaint?.status, 'awaiting_verification');
+  });
+
+  test('S1.9b HOD confirms resolution via Lifecycle V2 (complaint transitions to closed)', async () => {
+    const r = await req('POST', `/api/lifecycle/resolutions/${IDs.s1ResolutionId}/confirm`, {
+      decision: 'accepted',
+      remarks: 'HOD verified resolution and approved closure.',
+    }, hodToken);
+    assert.equal(r.status, 200, `HOD confirmation failed: ${JSON.stringify(r.data)}`);
+    const result = r.data.data ?? r.data;
+    assert.equal(result.isFinallyResolved, true);
+    assert.equal(result.resolutionStatus, 'accepted');
+    assert.equal(result.complaintStatus, 'closed');
   });
 
   test('S1.10 Complaint is confirmed closed (terminal state)', async () => {

@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+  import { useEffect } from 'react';
 import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom';
 import {
   loadPortalAppearance,
@@ -16,6 +16,7 @@ import StudentDashboard from './pages/StudentDashboard';
 import FacultyDashboard from './pages/FacultyDashboard';
 import HODDashboard from './pages/HODDashboard';
 import AdminDashboard from './pages/AdminDashboard';
+import FacultyAdminDashboard from './pages/FacultyAdminDashboard';
 import ManagementDashboard from './pages/ManagementDashboard';
 import { ComplaintProvider } from './context/ComplaintContext.jsx';
 import { AuthProvider } from './context/AuthContext.jsx';
@@ -101,9 +102,17 @@ function App() {
               }
             />
             <Route
+              path="/faculty-admin-dashboard"
+              element={
+                <ProtectedRoute allowedRoles={['Faculty Admin']}>
+                  <FacultyAdminDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
               path="/admin-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['Administrator']}>
+                <ProtectedRoute allowedRoles={['Administrator', 'System Admin']}>
                   <AdminDashboard />
                 </ProtectedRoute>
               }
@@ -111,7 +120,7 @@ function App() {
             <Route
               path="/management-dashboard"
               element={
-                <ProtectedRoute allowedRoles={['Administrator', 'Department Head']}>
+                <ProtectedRoute allowedRoles={['Management']}>
                   <ManagementDashboard />
                 </ProtectedRoute>
               }

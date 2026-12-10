@@ -187,7 +187,7 @@ describe('Auth Service Hardening Tests (Database-Mocked)', () => {
 
       await assert.rejects(
         async () => AuthService.loginUser({ email: 'missing@campus.edu', password: 'Any' }, mockPool),
-        (err) => err.status === 401 && err.message === 'Invalid email or password.'
+        (err) => err.status === 401 && err.message === 'Invalid email/phone or password.'
       );
     });
   });

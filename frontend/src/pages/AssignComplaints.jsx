@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useComplaints } from '../context/useComplaints';
 import api from '../utils/api';
+import { assignLifecycleComplaint, hodRoutingDecision, formatLifecycleError } from '../utils/lifecycle-api';
+import { summarizeComplaint } from '../utils/ai-api';
 
 import {
   UserCheck,
@@ -48,7 +50,9 @@ function AssignComplaints() {
               department: s.department_name,
               department_id: s.department_id,
               email: s.email,
-              designation: 'Faculty / Staff',
+              designation: s.designation || 'Faculty / Staff',
+              activeAssignments: Number(s.active_assignments_count || 0),
+              pendingWorkload: Number(s.pending_workload_count || 0),
             }))
           );
         }
@@ -75,6 +79,7 @@ function AssignComplaints() {
     ? complaintContext.complaints
     : [];
   const updateComplaint = complaintContext?.updateComplaint;
+  const fetchComplaints = complaintContext?.fetchComplaints;
   const assignComplaint = complaintContext?.assignComplaint;
   const [submittingAssign, setSubmittingAssign] = useState(false);
 
@@ -83,13 +88,17 @@ function AssignComplaints() {
   // =====================================
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [facultySearch, setFacultySearch] = useState('');
   const [departmentFilter, setDepartmentFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
 
   const [selectedComplaint, setSelectedComplaint] = useState(null);
+  const [assignAiSummary, setAssignAiSummary] = useState(null);
+  const [assignAiSummaryLoading, setAssignAiSummaryLoading] = useState(false);
 
   const [selectedFaculty, setSelectedFaculty] = useState('');
   const [assignmentRemarks, setAssignmentRemarks] = useState('');
+  const [commitmentDeadline, setCommitmentDeadline] = useState('');
   const [escalationReason, setEscalationReason] = useState('');
   const [escalationRemarks, setEscalationRemarks] = useState('');
 
@@ -152,7 +161,7 @@ function AssignComplaints() {
   // FACULTY FILTER
   // =====================================
 
-  const availableFaculty = selectedComplaint
+  const filteredDeptFaculty = selectedComplaint
     ? facultyMembers.filter((faculty) => {
         if (faculty.department_id && selectedComplaint.department_id) {
           return Number(faculty.department_id) === Number(selectedComplaint.department_id);
@@ -166,17 +175,64 @@ function AssignComplaints() {
       })
     : facultyMembers;
 
+  const availableFacultyBase =
+    filteredDeptFaculty.length > 0 ? filteredDeptFaculty : facultyMembers;
+  const availableFaculty = facultySearch.trim()
+    ? availableFacultyBase.filter((f) =>
+        `${f.name} ${f.email || ''} ${f.department || ''}`
+          .toLowerCase()
+          .includes(facultySearch.trim().toLowerCase())
+      )
+    : availableFacultyBase;
+
   // =====================================
   // OPEN ASSIGNMENT MODAL
   // =====================================
 
   const openAssignModal = (complaint) => {
     setSelectedComplaint(complaint);
+    setAssignAiSummary(null);
     setSelectedFaculty(complaint.facultyId || '');
     setAssignmentRemarks(complaint.remarks || '');
+    const rawDl = complaint.rawDeadline || complaint.aiDeadline || complaint.studentDeadline;
+    if (rawDl) {
+      const parsedDl = new Date(rawDl);
+      setCommitmentDeadline(!Number.isNaN(parsedDl.getTime()) ? parsedDl.toISOString().slice(0, 16) : '');
+    } else {
+      setCommitmentDeadline('');
+    }
     setEscalationReason(complaint.escalationReason || '');
     setEscalationRemarks(complaint.escalationRemarks || '');
     setShowAssignModal(true);
+
+    const numericId = complaint?.numericId || (Number.isInteger(Number(complaint?.id)) ? Number(complaint.id) : null);
+    if (numericId) {
+      if (!complaint.description) {
+        api.get(`/complaints/${numericId}`)
+          .then((res) => {
+            const full = res?.data?.complaint || res?.data;
+            if (full?.description) {
+              setSelectedComplaint((prev) =>
+                prev && (prev.numericId === numericId || prev.id === complaint.id)
+                  ? { ...prev, description: full.description }
+                  : prev
+              );
+            }
+          })
+          .catch(() => {});
+      }
+      setAssignAiSummaryLoading(true);
+      summarizeComplaint(numericId)
+        .then((res) => {
+          setAssignAiSummary(res?.analysis || null);
+        })
+        .catch(() => {
+          setAssignAiSummary(null);
+        })
+        .finally(() => {
+          setAssignAiSummaryLoading(false);
+        });
+    }
   };
 
   // =====================================
@@ -188,6 +244,7 @@ function AssignComplaints() {
     setSelectedComplaint(null);
     setSelectedFaculty('');
     setAssignmentRemarks('');
+    setCommitmentDeadline('');
     setEscalationReason('');
     setEscalationRemarks('');
   };
@@ -213,81 +270,58 @@ function AssignComplaints() {
 
     setSubmittingAssign(true);
     try {
-      if (typeof assignComplaint === 'function') {
-        await assignComplaint(selectedComplaint, {
-          assigned_to: Number(faculty.id),
-          department_id: selectedComplaint.department_id || faculty.department_id || undefined,
-          assignment_notes: assignmentRemarks.trim() || undefined,
-        });
+      const targetId = selectedComplaint.numericId || selectedComplaint.id;
+      await assignLifecycleComplaint(targetId, {
+        assigned_to: Number(faculty.id),
+        remarks: assignmentRemarks.trim() || ''
+      });
 
-        alert(
-          `Complaint ${selectedComplaint.id || selectedComplaint.complaint_code} successfully assigned to ${faculty.name}!`
-        );
-      } else if (typeof updateComplaint === 'function') {
-        const timestamp = new Date().toISOString();
-        updateComplaint(selectedComplaint.id, {
-          assignedTo: faculty.name,
-          facultyId: faculty.id,
-          assignedToRole: 'Faculty',
-          remarks: assignmentRemarks.trim(),
-          status: 'Assigned',
-          updatedAt: timestamp,
-          history: [
-            ...(Array.isArray(selectedComplaint.history) ? selectedComplaint.history : []),
-            {
-              action: 'Complaint Assigned',
-              description: `Assigned to ${faculty.name}.`,
-              performedBy: 'Administrator',
-              role: 'Admin',
-              date: timestamp,
-            },
-          ],
+      if (commitmentDeadline) {
+        await api.post(`/complaints/${targetId}/commitments`, {
+          required_action: assignmentRemarks.trim() || 'Resolve assigned department complaint',
+          expected_outcome: 'Complaint resolved and verified with evidence',
+          deadline: new Date(commitmentDeadline).toISOString(),
         });
       }
 
+      await fetchComplaints?.();
+
+      alert(
+        `Complaint ${selectedComplaint.id || selectedComplaint.complaint_code} successfully assigned to ${faculty.name}!`
+      );
+
       closeModal();
     } catch (err) {
-      alert(`Assignment failed:\n${err.message || 'Unable to complete assignment.'}`);
+      alert(`Assignment failed:\n${formatLifecycleError(err)}`);
     } finally {
       setSubmittingAssign(false);
     }
   };
 
   // Forward a complaint to the shared Management queue.
-  const handleEscalateToManagement = () => {
+  const handleEscalateToManagement = async () => {
     if (!escalationReason) {
       alert('Please select a reason for escalation.');
       return;
     }
-    if (typeof updateComplaint !== 'function') {
-      alert('Complaint sharing is unavailable. Please check ComplaintProvider setup.');
-      return;
+
+    setSubmittingAssign(true);
+    try {
+      const targetId = selectedComplaint.numericId || selectedComplaint.id;
+      const supportText = escalationRemarks.trim() || `${escalationReason} — forwarded by HOD for Management support.`;
+      await hodRoutingDecision(targetId, {
+        route: 'request_management',
+        remarks: escalationReason.length >= 5 ? escalationReason : `${escalationReason} request`,
+        support_details: supportText.length >= 5 ? supportText : `${supportText} (HOD request)`,
+      });
+      await fetchComplaints?.();
+      closeModal();
+      window.alert('Complaint successfully forwarded to Management.');
+    } catch (err) {
+      window.alert(`Forwarding to Management failed:\n${formatLifecycleError(err)}`);
+    } finally {
+      setSubmittingAssign(false);
     }
-
-    const timestamp = new Date().toISOString();
-    updateComplaint(selectedComplaint.id, {
-      status: 'Escalated to Management',
-      isEscalated: true,
-      isEscalatedToManagement: true,
-      escalatedTo: 'Management',
-      escalatedToRole: 'Management',
-      escalationReason,
-      escalationRemarks: escalationRemarks.trim(),
-      updatedAt: timestamp,
-      history: [
-        ...(Array.isArray(selectedComplaint.history) ? selectedComplaint.history : []),
-        {
-          action: 'Escalated to Management',
-          description: `${escalationReason}${escalationRemarks.trim() ? ` — ${escalationRemarks.trim()}` : ''}`,
-          performedBy: 'Administrator',
-          role: 'Admin',
-          date: timestamp,
-        },
-      ],
-    });
-
-    closeModal();
-    window.alert('Complaint successfully forwarded to Management.');
   };
 
   // =====================================
@@ -678,7 +712,38 @@ function AssignComplaints() {
                   Complaint Description
                 </h4>
 
-                <p>{selectedComplaint.description}</p>
+                <p>{selectedComplaint.description || 'No description provided.'}</p>
+
+                <div
+                  style={{
+                    marginTop: '10px',
+                    padding: '10px 12px',
+                    borderRadius: '8px',
+                    border: '1px solid #c7d2fe',
+                    background: '#eef2ff',
+                    fontSize: '13px',
+                    color: '#1e1b4b'
+                  }}
+                >
+                  <strong style={{ display: 'block', marginBottom: '4px', color: '#3730a3' }}>
+                    Resolve AI Complete Summary
+                  </strong>
+                  {assignAiSummaryLoading ? (
+                    <span>Generating AI summary...</span>
+                  ) : assignAiSummary ? (
+                    <div style={{ display: 'grid', gap: '4px' }}>
+                      <div>{assignAiSummary.summary}</div>
+                      {assignAiSummary.impact && (
+                        <div><strong>Impact:</strong> {assignAiSummary.impact}</div>
+                      )}
+                      {assignAiSummary.requestedAction && (
+                        <div><strong>Requested Action:</strong> {assignAiSummary.requestedAction}</div>
+                      )}
+                    </div>
+                  ) : (
+                    <span>{selectedComplaint.description || 'AI summary unavailable; review the full description above.'}</span>
+                  )}
+                </div>
 
               </div>
 
@@ -690,6 +755,14 @@ function AssignComplaints() {
                   <UserCheck size={17} />
                   Assign Faculty Member *
                 </label>
+
+                <input
+                  type="search"
+                  value={facultySearch}
+                  onChange={(e) => setFacultySearch(e.target.value)}
+                  placeholder="Search faculty by name or email..."
+                  style={{ marginBottom: '8px', padding: '8px 10px', borderRadius: '8px', border: '1px solid #cbd5e1', width: '100%' }}
+                />
 
                 <select
                   value={selectedFaculty}
@@ -707,12 +780,52 @@ function AssignComplaints() {
                       key={faculty.id}
                       value={faculty.id}
                     >
-                      {faculty.name} ({faculty.department || 'Staff'})
+                      {faculty.name}{faculty.email ? ` — ${faculty.email}` : ''} ({faculty.department || 'Staff'} · Active: {faculty.activeAssignments || 0}, Pending: {faculty.pendingWorkload || 0})
                     </option>
 
                   ))}
 
                 </select>
+
+                {availableFaculty.length > 0 && (
+                  <div style={{ display: 'grid', gap: '6px', marginTop: '8px' }}>
+                    <small style={{ color: '#475569', fontWeight: 600 }}>
+                      Quick-select active faculty login:
+                    </small>
+                    <div style={{ display: 'grid', gap: '6px', maxHeight: '140px', overflowY: 'auto' }}>
+                      {availableFaculty.map((faculty) => {
+                        const checked = String(selectedFaculty) === String(faculty.id);
+                        return (
+                          <label
+                            key={`chk-${faculty.id}`}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: '8px',
+                              padding: '7px 10px',
+                              borderRadius: '8px',
+                              border: checked ? '1px solid #4f46e5' : '1px solid #e2e8f0',
+                              background: checked ? '#eef2ff' : '#f8fafc',
+                              fontSize: '12.5px',
+                              cursor: 'pointer',
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => setSelectedFaculty(checked ? '' : String(faculty.id))}
+                              disabled={submittingAssign || loadingFaculty}
+                            />
+                            <span>
+                              <strong>{faculty.name}</strong>
+                              {faculty.email ? ` (${faculty.email})` : ''}
+                            </span>
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {facultyError && (
                   <span className="as-no-faculty" style={{ color: '#ef4444' }}>
@@ -742,7 +855,25 @@ function AssignComplaints() {
                   placeholder="Add instructions or remarks for the faculty member..."
                   value={assignmentRemarks}
                   onChange={(e) => setAssignmentRemarks(e.target.value)}
-                  disabled={selectedComplaint.status !== 'Verified' && selectedComplaint.status !== 'Pending Verification'}
+                  disabled={submittingAssign || ['resolved', 'closed', 'rejected'].includes(String(selectedComplaint.rawStatus || '').toLowerCase())}
+                />
+
+              </div>
+
+              {/* TARGET DEADLINE */}
+
+              <div className="as-assignment-field">
+
+                <label>
+                  <CalendarDays size={17} />
+                  Target Deadline (Optional)
+                </label>
+
+                <input
+                  type="datetime-local"
+                  value={commitmentDeadline}
+                  onChange={(e) => setCommitmentDeadline(e.target.value)}
+                  disabled={submittingAssign || ['resolved', 'closed', 'rejected'].includes(String(selectedComplaint.rawStatus || '').toLowerCase())}
                 />
 
               </div>

@@ -11,13 +11,23 @@ export function normalizeComplaint(item) {
 
   // Map backend status to canonical UI status
   let displayStatus = 'Pending';
-  if (rawStatus === 'submitted' || rawStatus === 'under_review') {
-    displayStatus = 'Pending';
+  if (
+    rawStatus === 'submitted' ||
+    rawStatus === 'under_review' ||
+    rawStatus === 'clarification_requested' ||
+    rawStatus === 'admin_verified' ||
+    rawStatus === 'hod_verified' ||
+    rawStatus === 'management_pending' ||
+    rawStatus === 'management_approved'
+  ) {
+    displayStatus = rawStatus === 'submitted' || rawStatus === 'under_review' ? 'Pending' : 'In Progress';
   } else if (
     rawStatus === 'assigned' ||
     rawStatus === 'in_progress' ||
     rawStatus === 'awaiting_verification' ||
-    rawStatus === 'reopened'
+    rawStatus === 'reopened' ||
+    rawStatus === 'management_rejected' ||
+    rawStatus === 'management_clarification'
   ) {
     displayStatus = 'In Progress';
   } else if (rawStatus === 'resolved' || rawStatus === 'closed') {
@@ -54,6 +64,38 @@ export function normalizeComplaint(item) {
   const departmentName = item.department_name || item.department || 'Not assigned yet';
   const assignedStaff = item.current_assigned_staff_name || departmentName;
 
+  const isConfidential = Boolean(item.is_confidential ?? item.isConfidential);
+  const reporterIdentityMasked = Boolean(item.reporter_identity_masked);
+  const submittedByLabel = reporterIdentityMasked
+    ? 'Confidential Reporter'
+    : item.student_name || item.reporter_name || item.student_identifier || 'Student';
+
+  const rawDeadline =
+    item.commitment_deadline ||
+    item.current_deadline ||
+    item.deadline ||
+    item.ai_deadline ||
+    item.student_deadline ||
+    null;
+
+  let formattedDeadline = 'Not assigned yet';
+  if (rawDeadline && rawDeadline !== 'Not assigned yet') {
+    try {
+      const parsedDeadline = new Date(rawDeadline);
+      if (!Number.isNaN(parsedDeadline.getTime())) {
+        formattedDeadline = parsedDeadline.toLocaleDateString('en-GB', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric'
+        });
+      } else {
+        formattedDeadline = String(rawDeadline);
+      }
+    } catch {
+      formattedDeadline = String(rawDeadline);
+    }
+  }
+
   return {
     ...item,
     id: complaintCode,
@@ -68,6 +110,12 @@ export function normalizeComplaint(item) {
     department_id: item.department_id,
     department_name: departmentName,
     location: item.location || 'Location not specified',
+    isConfidential,
+    is_confidential: isConfidential,
+    reporterIdentityMasked,
+    submittedBy: submittedByLabel,
+    adminVerificationRemarks: item.admin_verification_remarks || '',
+    hodVerificationRemarks: item.hod_verification_remarks || '',
     priority,
     severity: item.severity || 'medium',
     status: displayStatus,
@@ -77,11 +125,16 @@ export function normalizeComplaint(item) {
     assignedDepartment: departmentName,
     assignedTo: assignedStaff,
     assignedPerson: item.current_assigned_staff_name || 'Not assigned yet',
-    deadline: 'Not assigned yet',
+    rawDeadline,
+    aiDeadline: item.ai_deadline || null,
+    studentDeadline: item.student_deadline || item.ai_deadline || null,
+    deadlineSource: item.deadline_source || null,
+    aiDeadlineReason: item.ai_deadline_reason || null,
+    deadline: formattedDeadline,
     history: item.history || [
       {
         action: 'Complaint Submitted',
-        performedBy: item.student_identifier || 'Student',
+        performedBy: reporterIdentityMasked ? 'Confidential Reporter' : item.student_identifier || 'Student',
         date: formattedDate
       }
     ]

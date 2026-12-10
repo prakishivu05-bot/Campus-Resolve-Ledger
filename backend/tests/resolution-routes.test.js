@@ -17,6 +17,7 @@ describe('Task 8.2A — Resolution API Routes Integration Tests', () => {
   let baseUrl;
   const originalSecret = process.env.JWT_SECRET;
   const originalPoolQuery = pool.query;
+  const originalPoolGetConnection = pool.getConnection;
 
   const mockUsers = {
     10: { id: 10, full_name: 'Staff Alice', role: 'Staff', is_active: 1, department_id: 2 },
@@ -41,6 +42,14 @@ describe('Task 8.2A — Resolution API Routes Integration Tests', () => {
       return [[]];
     };
 
+    pool.getConnection = async () => ({
+      beginTransaction: async () => {},
+      commit: async () => {},
+      rollback: async () => {},
+      release: () => {},
+      query: async (sql, params) => pool.query(sql, params)
+    });
+
     await new Promise((resolve) => {
       server = app.listen(0, () => {
         baseUrl = `http://localhost:${server.address().port}`;
@@ -53,6 +62,7 @@ describe('Task 8.2A — Resolution API Routes Integration Tests', () => {
     process.env.JWT_SECRET = originalSecret;
     delete process.env.RESOLUTION_UPLOAD_DIR;
     pool.query = originalPoolQuery;
+    pool.getConnection = originalPoolGetConnection;
     await new Promise((resolve) => server.close(resolve));
     fs.rmSync(isolatedUploadDir, { recursive: true, force: true });
   });
@@ -240,7 +250,7 @@ describe('Task 8.2A — Resolution API Routes Integration Tests', () => {
       'Successfully replaced the faulty electrical breaker with a verified unit.'
     ];
 
-    for (let i = 1; i <= 11; i++) {
+    for (let i = 1; i <= 12; i++) {
       parts.push(`--${boundary}`);
       parts.push(`Content-Disposition: form-data; name="extra_field_${i}"`);
       parts.push('');

@@ -45,6 +45,7 @@ export function createAuthenticateMiddleware(dbPool = pool) {
             u.full_name, 
             u.email, 
             u.is_active, 
+            u.approval_status,
             u.student_identifier, 
             u.department_id, 
             r.role_name AS role,
@@ -63,6 +64,14 @@ export function createAuthenticateMiddleware(dbPool = pool) {
 
       const user = users[0];
 
+      // Check privileged account approval status (if column present)
+      if (user.approval_status === 'pending') {
+        throw new ApiError(403, 'Your privileged account is pending System Admin approval.');
+      }
+      if (user.approval_status === 'rejected') {
+        throw new ApiError(403, 'Your privileged account request was rejected by System Admin.');
+      }
+
       // Check account activation
       if (!user.is_active) {
         throw new ApiError(401, 'Authentication failed. Account has been deactivated.');
@@ -76,7 +85,8 @@ export function createAuthenticateMiddleware(dbPool = pool) {
         student_identifier: user.student_identifier,
         department_id: user.department_id,
         department_name: user.department_name,
-        role: user.role
+        role: user.role,
+        approval_status: user.approval_status || 'approved'
       };
 
       next();

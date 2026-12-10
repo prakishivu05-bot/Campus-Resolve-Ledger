@@ -639,3 +639,9 @@
   border-color: #2a3d57;
   color: #a9b8cc;
 }
+
+@media (max-width: 400px) {
+  .my-complaints-stats {
+    grid-template-columns: 1fr !important;
+  }
+}

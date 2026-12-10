@@ -1,8 +1,22 @@
+import fs from 'fs';
+import path from 'path';
 import pool from '../config/database.js';
 import { generateComplaintCode } from '../utils/complaint-code.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { ApiError } from '../utils/errors.js';
+import { normalizeCanonicalRole, CANONICAL_ROLES } from '../utils/roles.js';
+import { sanitizeComplaintForRole, canViewConfidentialReporter } from '../utils/confidentiality.js';
+import {
+  determineAiComplaintDeadline,
+  extractDeadlineFromStatusRemarks
+} from './ai/ai-deadline.service.js';
+import { ClusterPriorityService } from './cluster-priority.service.js';
+import {
+  COMPLAINT_UPLOAD_DIR,
+  validateAndFinalizeUploadedFiles,
+  removeUploadedFiles
+} from '../middleware/upload.js';
 
 /**
  * Transparent default priority mapping based on submitted severity.
@@ -56,6 +70,64 @@ export const ALLOWED_TRANSITIONS = {
 };
 
 export class ComplaintService {
+  static _attachDeadlineMetadata(row, statusHistory = null) {
+    if (!row || typeof row !== 'object') return row;
+    const { initial_submission_remarks, ...rest } = row;
+    const remarksCandidate =
+      initial_submission_remarks ||
+      (Array.isArray(statusHistory) && statusHistory.length > 0 ? statusHistory[0]?.remarks : null);
+
+    const extracted = extractDeadlineFromStatusRemarks(remarksCandidate);
+    let aiDeadlineIso = null;
+    if (extracted) {
+      const parsed = new Date(extracted.includes(' ') && !extracted.includes('T') ? `${extracted.replace(' ', 'T')}Z` : extracted);
+      if (!Number.isNaN(parsed.getTime())) {
+        aiDeadlineIso = parsed.toISOString();
+      }
+    }
+
+    const commitmentDeadline = rest.commitment_deadline || null;
+    const effectiveDeadline = commitmentDeadline || aiDeadlineIso || null;
+
+    return {
+      ...rest,
+      ai_deadline: aiDeadlineIso,
+      student_deadline: aiDeadlineIso,
+      commitment_deadline: commitmentDeadline,
+      deadline: effectiveDeadline,
+      deadline_source: commitmentDeadline ? 'commitment' : (aiDeadlineIso ? 'ai_assigned' : null)
+    };
+  }
+
+  static async _getSchemaFlags(dbPool = pool) {
+    try {
+      const [cols] = await dbPool.query(
+        `SELECT COLUMN_NAME
+         FROM INFORMATION_SCHEMA.COLUMNS
+         WHERE TABLE_SCHEMA = DATABASE()
+           AND TABLE_NAME = 'complaints'
+           AND COLUMN_NAME IN ('is_confidential', 'reporter_user_id', 'admin_verification_remarks', 'hod_verification_remarks')`
+      );
+      if (Array.isArray(cols) && cols.length > 0) {
+        const names = new Set(cols.map((c) => c.COLUMN_NAME));
+        return {
+          hasIsConfidential: names.has('is_confidential'),
+          hasReporterUserId: names.has('reporter_user_id'),
+          hasAdminRemarks: names.has('admin_verification_remarks'),
+          hasHodRemarks: names.has('hod_verification_remarks')
+        };
+      }
+    } catch {
+      // Mocked unit-test DB pools may not implement INFORMATION_SCHEMA queries
+    }
+    return {
+      hasIsConfidential: false,
+      hasReporterUserId: false,
+      hasAdminRemarks: false,
+      hasHodRemarks: false
+    };
+  }
+
   /**
    * Submits a new complaint for an authenticated student within a database transaction.
    *
@@ -64,41 +136,95 @@ export class ComplaintService {
    * @param {string|null} ipAddress - Request IP.
    * @param {object} [dbPool] - Database pool.
    */
-  static async createComplaint(studentId, complaintData, ipAddress = null, dbPool = pool) {
-    const { title, description, category_id, department_id, location, severity } = complaintData;
+  static async createComplaint(studentId, complaintData, ipAddress = null, dbPool = pool, files = []) {
+    const {
+      title,
+      description,
+      category_id,
+      department_id,
+      location,
+      severity,
+      is_confidential = false,
+      requested_deadline = null
+    } = complaintData;
 
-    // 1. Verify Category exists and is active
-    const [categories] = await dbPool.query(
-      'SELECT id, category_name FROM categories WHERE id = ? AND is_active = TRUE LIMIT 1',
-      [category_id]
-    );
-    if (!categories || categories.length === 0) {
-      throw new ApiError(400, 'The selected complaint category does not exist or is inactive.');
-    }
-    const categoryName = categories[0].category_name;
+    const verifiedFiles = await validateAndFinalizeUploadedFiles(files, {
+      targetDir: COMPLAINT_UPLOAD_DIR,
+      relativePrefix: 'uploads/complaints'
+    });
 
-    // 2. If department_id is supplied, verify it exists and is active
-    let validatedDeptId = null;
-    let departmentName = null;
-    if (department_id) {
-      const [departments] = await dbPool.query(
-        'SELECT id, department_name FROM departments WHERE id = ? AND is_active = TRUE LIMIT 1',
-        [department_id]
+    let categories;
+    let departments;
+    try {
+      // 1. Verify Category exists and is active
+      [categories] = await dbPool.query(
+        'SELECT id, category_name FROM categories WHERE id = ? AND is_active = TRUE LIMIT 1',
+        [category_id]
       );
-      if (!departments || departments.length === 0) {
-        throw new ApiError(400, 'The selected department does not exist or is inactive.');
+      if (!categories || categories.length === 0) {
+        throw new ApiError(400, 'The selected complaint category does not exist or is inactive.');
       }
-      validatedDeptId = departments[0].id;
-      departmentName = departments[0].department_name;
+
+      // 2. If department_id is supplied, verify it exists and is active
+      if (department_id) {
+        [departments] = await dbPool.query(
+          'SELECT id, department_name FROM departments WHERE id = ? AND is_active = TRUE LIMIT 1',
+          [department_id]
+        );
+        if (!departments || departments.length === 0) {
+          throw new ApiError(400, 'The selected department does not exist or is inactive.');
+        }
+      }
+    } catch (lookupErr) {
+      await removeUploadedFiles(verifiedFiles.length ? verifiedFiles : files);
+      throw lookupErr;
     }
 
-    // 3. Determine priority score and priority level from severity
-    const priority = SEVERITY_PRIORITY_MAP[severity] || SEVERITY_PRIORITY_MAP.medium;
+    const categoryName = categories[0].category_name;
+    const validatedDeptId = department_id ? departments[0].id : null;
+    const departmentName = department_id ? departments[0].department_name : null;
+
+    // 3. Determine AI-analyzed priority and final deadline (student cannot override priority at filing)
+    const aiDeadlineResult = await determineAiComplaintDeadline(
+      {
+        title,
+        description,
+        location,
+        categoryName,
+        departmentName,
+        severity
+      },
+      { ignoreSubmittedSeverity: true }
+    );
+    const severityByPriorityLevel = {
+      low: 'low',
+      medium: 'medium',
+      high: 'high',
+      urgent: 'critical'
+    };
+    const effectiveSeverity = severityByPriorityLevel[aiDeadlineResult.priorityLevel] || 'medium';
+    const priority = SEVERITY_PRIORITY_MAP[effectiveSeverity] || SEVERITY_PRIORITY_MAP.medium;
+    const schemaFlags = await this._getSchemaFlags(dbPool);
+
+    if (Boolean(is_confidential) && !schemaFlags.hasIsConfidential) {
+      await removeUploadedFiles(verifiedFiles.length ? verifiedFiles : files);
+      throw new ApiError(
+        503,
+        'Confidential complaints require Migration 007 (complaints.is_confidential) to be applied before confidential submissions can be saved.'
+      );
+    }
 
     // 4. Execute creation within a database transaction (with collision retry)
-    const connection = await dbPool.getConnection();
+    let connection;
+    try {
+      connection = await dbPool.getConnection();
+    } catch (connErr) {
+      await removeUploadedFiles(verifiedFiles.length ? verifiedFiles : files);
+      throw connErr;
+    }
     let complaintCode;
     let complaintId;
+    const insertedAttachments = [];
     const maxRetries = 5;
 
     try {
@@ -112,22 +238,47 @@ export class ComplaintService {
         complaintCode = generateComplaintCode();
 
         try {
+          const insertCols = [
+            'complaint_code',
+            'student_id',
+            ...(schemaFlags.hasReporterUserId ? ['reporter_user_id'] : []),
+            'category_id',
+            'department_id',
+            'title',
+            'description',
+            'location',
+            ...(schemaFlags.hasIsConfidential ? ['is_confidential'] : []),
+            'severity',
+            'priority_score',
+            'priority_level',
+            'status',
+            'created_at',
+            'updated_at'
+          ];
+          const insertPlaceholders = [
+            ...insertCols.slice(0, -3).map(() => '?'),
+            "'submitted'",
+            'CURRENT_TIMESTAMP',
+            'CURRENT_TIMESTAMP'
+          ];
+          const insertParams = [
+            complaintCode,
+            studentId,
+            ...(schemaFlags.hasReporterUserId ? [studentId] : []),
+            category_id,
+            validatedDeptId,
+            title.trim(),
+            description.trim(),
+            location.trim(),
+            ...(schemaFlags.hasIsConfidential ? [Boolean(is_confidential)] : []),
+            effectiveSeverity,
+            priority.score,
+            priority.level
+          ];
           const [insertResult] = await connection.query(
-            `INSERT INTO complaints 
-              (complaint_code, student_id, category_id, department_id, title, description, location, severity, priority_score, priority_level, status, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'submitted', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
-            [
-              complaintCode,
-              studentId,
-              category_id,
-              validatedDeptId,
-              title.trim(),
-              description.trim(),
-              location.trim(),
-              severity,
-              priority.score,
-              priority.level
-            ]
+            `INSERT INTO complaints (${insertCols.join(', ')})
+             VALUES (${insertPlaceholders.join(', ')})`,
+            insertParams
           );
 
           complaintId = insertResult.insertId;
@@ -144,12 +295,38 @@ export class ComplaintService {
         throw new ApiError(500, 'Failed to generate a unique complaint reference code. Please retry.');
       }
 
-      // 5. Record initial status history entry
+      // 4b. Persist attachment metadata strictly supported by existing attachments table
+      for (const fileMeta of verifiedFiles) {
+        const [attRes] = await connection.query(
+          `INSERT INTO attachments
+            (complaint_id, resolution_id, uploaded_by, original_filename, stored_filename, mime_type, file_size, storage_path, uploaded_at)
+           VALUES (?, NULL, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)`,
+          [
+            complaintId,
+            studentId,
+            fileMeta.original_filename,
+            fileMeta.stored_filename,
+            fileMeta.mime_type,
+            fileMeta.file_size,
+            fileMeta.storage_path
+          ]
+        );
+        insertedAttachments.push({
+          id: attRes.insertId,
+          original_filename: fileMeta.original_filename,
+          mime_type: fileMeta.mime_type,
+          file_size: fileMeta.file_size,
+          download_url: `/api/complaints/${complaintId}/attachments/${attRes.insertId}`
+        });
+      }
+
+      // 5. Record initial status history entry with AI-assigned final deadline
+      const initialRemarks = `Initial complaint submission (AI-assigned deadline: ${aiDeadlineResult.deadlineMysql} | Priority: ${aiDeadlineResult.priorityLabel} | ${aiDeadlineResult.reason})`;
       await connection.query(
         `INSERT INTO complaint_status_history 
           (complaint_id, previous_status, new_status, changed_by, remarks, changed_at)
-         VALUES (?, NULL, 'submitted', ?, 'Initial complaint submission by student', CURRENT_TIMESTAMP)`,
-        [complaintId, studentId]
+         VALUES (?, NULL, 'submitted', ?, ?, CURRENT_TIMESTAMP)`,
+        [complaintId, studentId, initialRemarks]
       );
 
       // 6. Record audit event
@@ -163,9 +340,13 @@ export class ComplaintService {
           title: title.trim(),
           category_id,
           department_id: validatedDeptId,
-          severity,
+          severity: effectiveSeverity,
           priority_score: priority.score,
-          priority_level: priority.level
+          priority_level: priority.level,
+          ai_deadline: aiDeadlineResult.deadlineIso,
+          ai_deadline_days: aiDeadlineResult.deadlineDays,
+          ai_deadline_reason: aiDeadlineResult.reason,
+          attachment_count: insertedAttachments.length
         },
         ipAddress
       });
@@ -205,9 +386,29 @@ export class ComplaintService {
       await connection.commit();
     } catch (txError) {
       await connection.rollback();
+      await removeUploadedFiles(verifiedFiles.length ? verifiedFiles : files);
       throw txError;
     } finally {
       connection.release();
+    }
+
+    try {
+      await ClusterPriorityService.evaluateComplaintCluster(
+        {
+          id: complaintId,
+          student_id: studentId,
+          reporter_user_id: studentId,
+          category_id,
+          department_id: validatedDeptId,
+          title: title.trim(),
+          description: description.trim(),
+          location: location.trim(),
+          priority_level: priority.level
+        },
+        dbPool
+      );
+    } catch {
+      // Non-blocking if Migration 008 cluster tables are not applied yet
     }
 
     return {
@@ -221,10 +422,17 @@ export class ComplaintService {
       department_id: validatedDeptId,
       department_name: departmentName,
       location: location.trim(),
-      severity,
+      severity: effectiveSeverity,
       priority_score: priority.score,
       priority_level: priority.level,
+      ai_deadline: aiDeadlineResult.deadlineIso,
+      student_deadline: aiDeadlineResult.deadlineIso,
+      deadline: aiDeadlineResult.deadlineIso,
+      ai_deadline_days: aiDeadlineResult.deadlineDays,
+      ai_deadline_reason: aiDeadlineResult.reason,
+      deadline_source: aiDeadlineResult.source,
       status: 'submitted',
+      attachments: insertedAttachments,
       created_at: new Date()
     };
   }
@@ -244,22 +452,25 @@ export class ComplaintService {
     const queryParamsList = [];
     let joinAssignments = '';
 
-    // 1. Role-based scoping
-    if (user.role === 'Student') {
+    // 1. Role-based scoping across 6 canonical roles
+    const canonicalRole = normalizeCanonicalRole(user.role);
+    if (canonicalRole === CANONICAL_ROLES.STUDENT) {
       whereClauses.push('c.student_id = ?');
       queryParamsList.push(user.id);
-    } else if (user.role === 'Staff') {
-      joinAssignments = 'JOIN complaint_assignments ca ON c.id = ca.complaint_id AND ca.unassigned_at IS NULL';
-      whereClauses.push('ca.assigned_to = ?');
-      queryParamsList.push(user.id);
-    } else if (user.role === 'Department Head') {
+    } else if (canonicalRole === CANONICAL_ROLES.FACULTY) {
+      joinAssignments = 'LEFT JOIN complaint_assignments ca ON c.id = ca.complaint_id AND ca.unassigned_at IS NULL';
+      whereClauses.push('(ca.assigned_to = ? OR c.student_id = ?)');
+      queryParamsList.push(user.id, user.id);
+    } else if (canonicalRole === CANONICAL_ROLES.HOD) {
       if (!user.department_id) {
-        throw new ApiError(403, 'Department Head account is not associated with any department.');
+        throw new ApiError(403, 'HOD account is not associated with any department.');
       }
-      whereClauses.push('c.department_id = ?');
-      queryParamsList.push(user.department_id);
-    } else if (user.role === 'Administrator') {
-      // Administrator has global visibility across all departments
+      whereClauses.push('(c.department_id = ? OR c.student_id = ?)');
+      queryParamsList.push(user.department_id, user.id);
+    } else if (canonicalRole === CANONICAL_ROLES.MANAGEMENT) {
+      joinAssignments = 'JOIN management_requests mr ON c.id = mr.complaint_id';
+    } else if (canonicalRole === CANONICAL_ROLES.FACULTY_ADMIN || canonicalRole === CANONICAL_ROLES.SYSTEM_ADMIN) {
+      // Faculty Admin & System Admin have global visibility across departments
       if (department_id) {
         whereClauses.push('c.department_id = ?');
         queryParamsList.push(department_id);
@@ -300,27 +511,43 @@ export class ComplaintService {
     const total = countResult && countResult.length > 0 ? Number(countResult[0].totalCount) : 0;
 
     // 4. Fetch page records
+    const schemaFlags = await this._getSchemaFlags(dbPool);
     const selectSql = `
       SELECT 
         c.id,
         c.complaint_code,
         c.student_id,
+        ${schemaFlags.hasReporterUserId ? 'c.reporter_user_id,' : ''}
+        ${schemaFlags.hasIsConfidential ? 'c.is_confidential,' : '0 AS is_confidential,'}
         c.category_id,
         cat.category_name,
         c.department_id,
         dept.department_name,
         c.title,
+        c.description,
         c.location,
         c.severity,
         c.priority_score,
         c.priority_level,
         c.status,
+        ${schemaFlags.hasAdminRemarks ? 'c.admin_verification_remarks,' : ''}
+        ${schemaFlags.hasHodRemarks ? 'c.hod_verification_remarks,' : ''}
         c.created_at,
         c.updated_at,
         c.closed_at,
         u.student_identifier,
         active_assignee.assigned_to AS current_assigned_to,
-        staff_user.full_name AS current_assigned_staff_name
+        staff_user.full_name AS current_assigned_staff_name,
+        (SELECT cm.current_deadline
+         FROM commitments cm
+         WHERE cm.complaint_id = c.id
+         ORDER BY cm.id DESC
+         LIMIT 1) AS commitment_deadline,
+        (SELECT sh.remarks
+         FROM complaint_status_history sh
+         WHERE sh.complaint_id = c.id AND sh.previous_status IS NULL
+         ORDER BY sh.id ASC
+         LIMIT 1) AS initial_submission_remarks
       FROM complaints c
       ${joinAssignments}
       JOIN categories cat ON c.category_id = cat.id
@@ -338,7 +565,7 @@ export class ComplaintService {
     const totalPages = Math.ceil(total / limit) || 1;
 
     return {
-      complaints: rows,
+      complaints: (rows || []).map((row) => sanitizeComplaintForRole(this._attachDeadlineMetadata(row), user)),
       pagination: {
         total,
         page: Number(page),
@@ -358,11 +585,14 @@ export class ComplaintService {
    * @param {object} [dbPool] - Database pool.
    */
   static async getComplaintById(complaintId, user, dbPool = pool) {
+    const schemaFlags = await this._getSchemaFlags(dbPool);
     const [complaints] = await dbPool.query(
       `SELECT 
         c.id,
         c.complaint_code,
         c.student_id,
+        ${schemaFlags.hasReporterUserId ? 'c.reporter_user_id,' : ''}
+        ${schemaFlags.hasIsConfidential ? 'c.is_confidential,' : '0 AS is_confidential,'}
         c.category_id,
         cat.category_name,
         c.department_id,
@@ -374,6 +604,8 @@ export class ComplaintService {
         c.priority_score,
         c.priority_level,
         c.status,
+        ${schemaFlags.hasAdminRemarks ? 'c.admin_verification_remarks,' : ''}
+        ${schemaFlags.hasHodRemarks ? 'c.hod_verification_remarks,' : ''}
         c.created_at,
         c.updated_at,
         c.closed_at,
@@ -383,7 +615,17 @@ export class ComplaintService {
         ca.assigned_to AS current_assigned_to,
         staff.full_name AS current_assigned_staff_name,
         ca.assigned_at AS current_assigned_at,
-        ca.assignment_notes AS current_assignment_notes
+        ca.assignment_notes AS current_assignment_notes,
+        (SELECT cm.current_deadline
+         FROM commitments cm
+         WHERE cm.complaint_id = c.id
+         ORDER BY cm.id DESC
+         LIMIT 1) AS commitment_deadline,
+        (SELECT cm.original_deadline
+         FROM commitments cm
+         WHERE cm.complaint_id = c.id
+         ORDER BY cm.id DESC
+         LIMIT 1) AS commitment_original_deadline
       FROM complaints c
       JOIN categories cat ON c.category_id = cat.id
       LEFT JOIN departments dept ON c.department_id = dept.id
@@ -401,21 +643,29 @@ export class ComplaintService {
 
     const complaint = complaints[0];
 
-    // Ownership & visibility enforcement
-    if (user.role === 'Student') {
+    // Ownership & visibility enforcement across 6 canonical roles
+    const canonicalRole = normalizeCanonicalRole(user.role);
+    if (canonicalRole === CANONICAL_ROLES.STUDENT) {
       if (complaint.student_id !== user.id) {
-        // Return 404 to avoid leaking existence of another student's complaint
         throw new ApiError(404, 'Complaint not found.');
       }
-    } else if (user.role === 'Staff') {
-      if (complaint.current_assigned_to !== user.id) {
+    } else if (canonicalRole === CANONICAL_ROLES.FACULTY) {
+      if (complaint.current_assigned_to !== user.id && complaint.student_id !== user.id) {
         throw new ApiError(404, 'Complaint not found or not assigned to you.');
       }
-    } else if (user.role === 'Department Head') {
-      if (!user.department_id || complaint.department_id !== user.department_id) {
+    } else if (canonicalRole === CANONICAL_ROLES.HOD) {
+      if (!user.department_id || (complaint.department_id !== user.department_id && complaint.student_id !== user.id)) {
         throw new ApiError(404, 'Complaint not found in your department.');
       }
-    } else if (user.role !== 'Administrator') {
+    } else if (canonicalRole === CANONICAL_ROLES.MANAGEMENT) {
+      const [mgmtRows] = await dbPool.query(
+        'SELECT id FROM management_requests WHERE complaint_id = ? LIMIT 1',
+        [complaintId]
+      );
+      if (!mgmtRows || mgmtRows.length === 0) {
+        throw new ApiError(404, 'Complaint was not forwarded to Management.');
+      }
+    } else if (canonicalRole !== CANONICAL_ROLES.FACULTY_ADMIN && canonicalRole !== CANONICAL_ROLES.SYSTEM_ADMIN) {
       throw new ApiError(403, 'Access denied.');
     }
 
@@ -456,10 +706,81 @@ export class ComplaintService {
       [complaintId]
     );
 
-    return {
+    const [attachmentRows] = await dbPool.query(
+      `SELECT id, complaint_id, original_filename, mime_type, file_size, uploaded_at
+       FROM attachments
+       WHERE complaint_id = ? AND resolution_id IS NULL
+       ORDER BY id ASC`,
+      [complaintId]
+    );
+
+    if (
+      complaint.is_confidential &&
+      canViewConfidentialReporter(complaint, user) &&
+      Number(complaint.reporter_user_id || complaint.student_id) !== Number(user.id)
+    ) {
+      AuditService.logEvent(dbPool, {
+        actorUserId: user.id,
+        entityType: 'complaint',
+        entityId: complaint.id,
+        action: 'confidential_identity_accessed',
+        newValues: { role: canonicalRole }
+      }).catch((err) => console.warn('[Confidentiality Audit Warning]', err?.message));
+    }
+
+    return sanitizeComplaintForRole(this._attachDeadlineMetadata({
       ...complaint,
       status_history: statusHistory,
-      assignment_history: assignmentHistory
+      assignment_history: assignmentHistory,
+      attachments: (attachmentRows || []).map((a) => ({
+        ...a,
+        download_url: `/api/complaints/${complaintId}/attachments/${a.id}`
+      }))
+    }, statusHistory), user);
+  }
+
+  /**
+   * Retrieves a complaint attachment for authenticated download after enforcing
+   * complaint-level ownership and role-based scope boundaries.
+   */
+  static async getComplaintAttachment(complaintId, attachmentId, user, dbPool = pool) {
+    // Reuses getComplaintById to enforce Student ownership, Staff assignment, HOD dept scope, and Admin access
+    await this.getComplaintById(complaintId, user, dbPool);
+
+    const [attachments] = await dbPool.query(
+      `SELECT id, complaint_id, original_filename, stored_filename, mime_type, file_size, storage_path
+       FROM attachments
+       WHERE id = ? AND complaint_id = ? AND resolution_id IS NULL
+       LIMIT 1`,
+      [attachmentId, complaintId]
+    );
+
+    if (!attachments || attachments.length === 0) {
+      throw ApiError.notFound('Attachment not found.');
+    }
+
+    const attachment = attachments[0];
+    const storedName = String(attachment.stored_filename || '');
+    const rawStoragePath = String(attachment.storage_path || '');
+    if (!storedName || storedName.includes('..') || /[\\/]/.test(storedName) || rawStoragePath.includes('..')) {
+      throw ApiError.badRequest('Invalid attachment storage path.');
+    }
+
+    const uploadDirWithSep = COMPLAINT_UPLOAD_DIR.endsWith(path.sep)
+      ? COMPLAINT_UPLOAD_DIR
+      : `${COMPLAINT_UPLOAD_DIR}${path.sep}`;
+    const resolvedPath = path.resolve(COMPLAINT_UPLOAD_DIR, path.basename(storedName));
+    if (!resolvedPath.startsWith(uploadDirWithSep)) {
+      throw ApiError.badRequest('Invalid attachment storage path.');
+    }
+
+    if (!fs.existsSync(resolvedPath)) {
+      throw ApiError.notFound('Attachment file not found on server storage.');
+    }
+
+    return {
+      attachment,
+      filePath: resolvedPath
     };
   }
 
@@ -662,6 +983,25 @@ export class ComplaintService {
       connection.release();
     }
 
+    try {
+      await ClusterPriorityService.evaluateComplaintCluster(
+        {
+          id: complaintId,
+          student_id: studentId,
+          reporter_user_id: studentId,
+          category_id,
+          department_id: validatedDeptId,
+          title: title.trim(),
+          description: description.trim(),
+          location: location.trim(),
+          priority_level: priority.level
+        },
+        dbPool
+      );
+    } catch {
+      // Non-blocking if Migration 008 cluster tables are not applied yet
+    }
+
     return {
       complaint_id: complaintId,
       assigned_to,
@@ -822,6 +1162,25 @@ export class ComplaintService {
       throw txError;
     } finally {
       connection.release();
+    }
+
+    try {
+      await ClusterPriorityService.evaluateComplaintCluster(
+        {
+          id: complaintId,
+          student_id: studentId,
+          reporter_user_id: studentId,
+          category_id,
+          department_id: validatedDeptId,
+          title: title.trim(),
+          description: description.trim(),
+          location: location.trim(),
+          priority_level: priority.level
+        },
+        dbPool
+      );
+    } catch {
+      // Non-blocking if Migration 008 cluster tables are not applied yet
     }
 
     return {

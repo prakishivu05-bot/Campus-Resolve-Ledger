@@ -38,12 +38,15 @@ function Login() {
   // Validation patterns
   const usnPattern = /^1BI\d{2}[A-Z]{2}\d{3}$/;
   const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const phonePattern = /^[+]?[\d\s()-]{7,25}$/;
 
-  // Login ID validation: allows valid USN or email for Student, email for other roles
+  // Login ID validation: allows valid USN, email, or phone for Student; email or phone for other roles
   const isLoginIdValid =
     selectedRole === 'Student'
-      ? usnPattern.test(loginId.trim().toUpperCase()) || emailPattern.test(loginId.trim())
-      : emailPattern.test(loginId.trim());
+      ? usnPattern.test(loginId.trim().toUpperCase()) ||
+        emailPattern.test(loginId.trim()) ||
+        phonePattern.test(loginId.trim())
+      : emailPattern.test(loginId.trim()) || phonePattern.test(loginId.trim());
 
   // Password validation
   const isPasswordValid = password.trim().length > 0;
@@ -74,18 +77,19 @@ function Login() {
 
     const enteredLoginId = loginId.trim();
 
-    // Student USN or Email validation
+    // Student USN, Email, or Phone validation
     if (selectedRole === 'Student') {
       if (
         !usnPattern.test(enteredLoginId.toUpperCase()) &&
-        !emailPattern.test(enteredLoginId)
+        !emailPattern.test(enteredLoginId) &&
+        !phonePattern.test(enteredLoginId)
       ) {
-        setLoginIdError('Invalid USN format (e.g. 1BI24CS001) or email address.');
+        setLoginIdError('Enter a valid USN (e.g. 1BI24CS001), email address, or phone number.');
         return;
       }
     } else {
-      if (!emailPattern.test(enteredLoginId)) {
-        setLoginIdError('Please enter a valid email address.');
+      if (!emailPattern.test(enteredLoginId) && !phonePattern.test(enteredLoginId)) {
+        setLoginIdError('Please enter a valid email address or phone number.');
         return;
       }
     }
@@ -96,20 +100,24 @@ function Login() {
       return;
     }
 
-    // Resolve email for student if USN was provided
-    let loginEmail = enteredLoginId;
-    if (selectedRole === 'Student' && !enteredLoginId.includes('@')) {
+    // Resolve email for student if USN was provided (leave email or phone as-is)
+    let loginIdentifier = enteredLoginId;
+    if (
+      selectedRole === 'Student' &&
+      !enteredLoginId.includes('@') &&
+      !phonePattern.test(enteredLoginId)
+    ) {
       const storedEmail = localStorage.getItem(`crl_usn_email_${enteredLoginId.toUpperCase()}`);
       if (storedEmail) {
-        loginEmail = storedEmail;
+        loginIdentifier = storedEmail;
       } else {
-        loginEmail = `${enteredLoginId.toLowerCase()}@campus.edu`;
+        loginIdentifier = `${enteredLoginId.toLowerCase()}@campus.edu`;
       }
     }
 
     setSubmitting(true);
     try {
-      const authenticatedUser = await login(loginEmail, password);
+      const authenticatedUser = await login(loginIdentifier, password);
       // Map authenticated role to canonical dashboard route
       const targetRoute = getDashboardRouteForRole(authenticatedUser.role);
       navigate(targetRoute, { replace: true });
@@ -241,7 +249,7 @@ function Login() {
             <div className="login-field">
 
               <label>
-                {selectedRole === 'Student' ? 'USN' : 'Email Address'}
+                {selectedRole === 'Student' ? 'USN / Email / Phone' : 'Email or Phone Number'}
               </label>
 
               <div className="login-input-wrapper">
@@ -253,50 +261,36 @@ function Login() {
                 )}
 
                 <input
-                  type={selectedRole === 'Student' ? 'text' : 'email'}
+                  type="text"
                   placeholder={
                     selectedRole === 'Student'
-                      ? 'Enter your USN'
-                      : 'Enter your email address'
+                      ? 'Enter USN, email, or phone number'
+                      : 'Enter email address or phone number'
                   }
                   value={loginId}
                   onChange={(e) => {
-
-                    const value =
-                      selectedRole === 'Student'
-                        ? e.target.value.toUpperCase()
-                        : e.target.value;
-
+                    const value = e.target.value;
                     setLoginId(value);
+                    const trimmed = value.trim();
 
-                    if (value.trim() === '') {
-
+                    if (trimmed === '') {
                       setLoginIdError('');
-
                     } else if (
                       selectedRole === 'Student' &&
-                      !usnPattern.test(value.trim())
+                      !usnPattern.test(trimmed.toUpperCase()) &&
+                      !emailPattern.test(trimmed) &&
+                      !phonePattern.test(trimmed)
                     ) {
-
-                      setLoginIdError(
-                        'Invalid USN format. Example: 1BI24CS001'
-                      );
-
+                      setLoginIdError('Enter a valid USN, email address, or phone number.');
                     } else if (
                       selectedRole !== 'Student' &&
-                      !emailPattern.test(value.trim())
+                      !emailPattern.test(trimmed) &&
+                      !phonePattern.test(trimmed)
                     ) {
-
-                      setLoginIdError(
-                        'Please enter a valid email address.'
-                      );
-
+                      setLoginIdError('Please enter a valid email address or phone number.');
                     } else {
-
                       setLoginIdError('');
-
                     }
-
                   }}
                   required
                 />

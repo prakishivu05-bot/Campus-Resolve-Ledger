@@ -12,7 +12,19 @@ export const queryUsersSchema = z
     page: z.coerce.number().int().min(1).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(20),
     search: z.string().trim().max(100).optional(),
-    role: z.enum(['Student', 'Staff', 'Department Head', 'Administrator']).optional(),
+    role: z.enum([
+      'Student',
+      'Staff',
+      'Faculty',
+      'Faculty Admin',
+      'Department Head',
+      'HOD',
+      'Management',
+      'Administrator',
+      'System Admin'
+    ]).optional(),
+    approval_status: z.enum(['pending', 'approved', 'rejected']).optional(),
+    privileged_only: z.enum(['true', 'false']).optional(),
     department_id: z.union([
       z.literal('unassigned'),
       z.coerce.number().int().positive()

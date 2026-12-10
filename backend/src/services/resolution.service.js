@@ -5,6 +5,7 @@ import pool from '../config/database.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { ApiError } from '../utils/errors.js';
+import { isHodRole, isSameCanonicalRole } from '../utils/roles.js';
 import {
   detectVerifiedMimeType,
   removeUploadedFiles,
@@ -720,8 +721,16 @@ export class ResolutionService {
       const attachment = attachments[0];
 
       // Safe path resolution: verify file is strictly inside RESOLUTION_UPLOAD_DIR
-      const resolvedPath = path.resolve(attachment.storage_path);
-      if (!resolvedPath.startsWith(RESOLUTION_UPLOAD_DIR)) {
+      const storedName = String(attachment.stored_filename || '');
+      const rawStoragePath = String(attachment.storage_path || '');
+      if (!storedName || storedName.includes('..') || /[\\/]/.test(storedName) || rawStoragePath.includes('..')) {
+        throw ApiError.badRequest('Invalid storage path.');
+      }
+      const uploadDirWithSep = RESOLUTION_UPLOAD_DIR.endsWith(path.sep)
+        ? RESOLUTION_UPLOAD_DIR
+        : `${RESOLUTION_UPLOAD_DIR}${path.sep}`;
+      const resolvedPath = path.resolve(RESOLUTION_UPLOAD_DIR, path.basename(storedName));
+      if (!resolvedPath.startsWith(uploadDirWithSep)) {
         throw ApiError.badRequest('Invalid storage path.');
       }
 
@@ -828,97 +837,207 @@ export class ResolutionService {
       let historyRemarks;
 
       if (decision === 'accepted') {
-        newResolutionStatus = 'accepted';
-        newComplaintStatus = 'closed';
         verificationRemarks = remarks ? remarks.trim() : 'Resolution accepted by student';
-        historyRemarks = 'Complaint closed upon student resolution acceptance';
 
-        // 3f. Update resolution status to 'accepted'
-        await connection.query(
-          `UPDATE resolutions 
-           SET status = 'accepted' 
-           WHERE id = ?`,
+        const [verifRows] = await connection.query(
+          `SELECT id, verified_by, verifier_role, is_legacy, verification_status
+           FROM resolution_verifications
+           WHERE resolution_id = ?`,
           [resolution.id]
         );
 
-        // Test-only failure injection point (active strictly in test environment)
-        if (process.env.NODE_ENV === 'test') {
-          const activeHook = options?._testFailureHook || testFailureHook;
-          if (typeof activeHook === 'function') {
-            await activeHook({
-              stage: 'after_resolution_update',
-              decision: 'accepted',
-              resolutionId: resolution.id,
-              complaintId: complaint.id,
-              connection
-            });
+        const activeVerifs = (verifRows || []).filter((v) => !v.is_legacy);
+        const alreadyConfirmedByStudent = activeVerifs.some(
+          (v) =>
+            v.verification_status === 'accepted' &&
+            (isSameCanonicalRole(v.verifier_role, ['Student']) ||
+              (!v.verifier_role && Number(v.verified_by) === Number(user.id)))
+        );
+        if (alreadyConfirmedByStudent) {
+          throw ApiError.conflict('Student has already confirmed this resolution.');
+        }
+
+        const hasHodConfirmation = activeVerifs.some(
+          (v) => v.verification_status === 'accepted' && isHodRole(v.verifier_role)
+        );
+
+        // 3f. Insert student resolution verification row (recording verifier_role when Migration 005+ schema is present)
+        let verResult;
+        try {
+          [verResult] = await connection.query(
+            `INSERT INTO resolution_verifications (
+              resolution_id,
+              verified_by,
+              verifier_role,
+              is_legacy,
+              verification_status,
+              remarks,
+              verified_at
+            ) VALUES (?, ?, 'Student', FALSE, 'accepted', ?, CURRENT_TIMESTAMP)`,
+            [resolution.id, user.id, verificationRemarks]
+          );
+        } catch (insertErr) {
+          if (insertErr?.code === 'ER_BAD_FIELD_ERROR' || insertErr?.errno === 1054) {
+            [verResult] = await connection.query(
+              `INSERT INTO resolution_verifications (
+                resolution_id,
+                verified_by,
+                verification_status,
+                remarks,
+                verified_at
+              ) VALUES (?, ?, 'accepted', ?, CURRENT_TIMESTAMP)`,
+              [resolution.id, user.id, verificationRemarks]
+            );
+          } else {
+            throw insertErr;
           }
         }
 
-        // 3g. Insert resolution verification row
-        const [verResult] = await connection.query(
-          `INSERT INTO resolution_verifications (
-            resolution_id,
-            verified_by,
-            verification_status,
-            remarks,
-            verified_at
-          ) VALUES (?, ?, 'accepted', ?, CURRENT_TIMESTAMP)`,
-          [resolution.id, user.id, verificationRemarks]
-        );
+        if (hasHodConfirmation) {
+          newResolutionStatus = 'accepted';
+          newComplaintStatus = 'closed';
+          historyRemarks = 'Complaint closed upon dual (HOD + Student) resolution acceptance';
 
-        // 3h. Update complaint status to 'closed' and record closed_at
-        await connection.query(
-          `UPDATE complaints 
-           SET status = 'closed', closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP 
-           WHERE id = ?`,
-          [complaint.id]
-        );
+          // 3g. Update resolution status to 'accepted'
+          await connection.query(
+            `UPDATE resolutions
+             SET status = 'accepted'
+             WHERE id = ?`,
+            [resolution.id]
+          );
 
-        // 3i. Insert complaint status history
-        await connection.query(
-          `INSERT INTO complaint_status_history (
-            complaint_id,
-            previous_status,
-            new_status,
-            changed_by,
-            remarks,
-            changed_at
-          ) VALUES (?, 'awaiting_verification', 'closed', ?, ?, CURRENT_TIMESTAMP)`,
-          [complaint.id, user.id, historyRemarks]
-        );
+          // Test-only failure injection point (active strictly in test environment)
+          if (process.env.NODE_ENV === 'test') {
+            const activeHook = options?._testFailureHook || testFailureHook;
+            if (typeof activeHook === 'function') {
+              await activeHook({
+                stage: 'after_resolution_update',
+                decision: 'accepted',
+                resolutionId: resolution.id,
+                complaintId: complaint.id,
+                connection
+              });
+            }
+          }
 
-        // 3j. Audit log: resolution_accepted
+          // 3h. Update complaint status to 'closed' and record closed_at
+          await connection.query(
+            `UPDATE complaints
+             SET status = 'closed', closed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+             WHERE id = ?`,
+            [complaint.id]
+          );
+
+          // 3i. Insert complaint status history
+          await connection.query(
+            `INSERT INTO complaint_status_history (
+              complaint_id,
+              previous_status,
+              new_status,
+              changed_by,
+              remarks,
+              changed_at
+            ) VALUES (?, 'awaiting_verification', 'closed', ?, ?, CURRENT_TIMESTAMP)`,
+            [complaint.id, user.id, historyRemarks]
+          );
+
+          // 3j. Audit log: resolution_accepted
+          await AuditService.logEvent(connection, {
+            actorUserId: user.id,
+            entityType: 'resolution',
+            entityId: resolution.id,
+            action: 'resolution_accepted',
+            oldValues: { status: 'submitted' },
+            newValues: { status: 'accepted', remarks: verificationRemarks },
+            ipAddress
+          });
+
+          // 3k. Audit log: complaint_closed
+          await AuditService.logEvent(connection, {
+            actorUserId: user.id,
+            entityType: 'complaint',
+            entityId: complaint.id,
+            action: 'complaint_closed',
+            oldValues: { status: 'awaiting_verification' },
+            newValues: { status: 'closed', closed_at: new Date().toISOString() },
+            ipAddress
+          });
+
+          // Dispatch in-app notifications on closure
+          if (resolution.submitted_by && resolution.submitted_by !== user.id) {
+            await NotificationService.createNotification(
+              {
+                recipient_user_id: resolution.submitted_by,
+                complaint_id: complaint.id,
+                notification_type: 'resolution_accepted',
+                title: 'Resolution Accepted — Complaint Closed',
+                message: `Both the HOD and student have confirmed the resolution for complaint ${complaint.complaint_code}. The complaint is now closed.`
+              },
+              connection
+            );
+          }
+
+          if (complaint.department_id) {
+            const [deptRows] = await connection.query(
+              'SELECT department_head_id FROM departments WHERE id = ?',
+              [complaint.department_id]
+            );
+            const hodId = deptRows[0]?.department_head_id;
+            if (hodId && hodId !== user.id && hodId !== resolution.submitted_by) {
+              await NotificationService.createNotification(
+                {
+                  recipient_user_id: hodId,
+                  complaint_id: complaint.id,
+                  notification_type: 'resolution_accepted',
+                  title: 'Complaint Closed Upon Dual Confirmation',
+                  message: `Complaint ${complaint.complaint_code} has been closed following both HOD and student resolution acceptance.`
+                },
+                connection
+              );
+            }
+          }
+
+          await connection.commit();
+
+          return {
+            resolution_id: resolution.id,
+            complaint_id: complaint.id,
+            decision: 'accepted',
+            resolution_status: 'accepted',
+            complaint_status: 'closed',
+            verification: {
+              id: verResult.insertId,
+              verification_status: 'accepted',
+              remarks: verificationRemarks,
+              verified_at: new Date().toISOString()
+            }
+          };
+        }
+
+        // Student-only confirmation: preserve 'submitted' / 'awaiting_verification' until HOD also confirms
         await AuditService.logEvent(connection, {
           actorUserId: user.id,
           entityType: 'resolution',
           entityId: resolution.id,
           action: 'resolution_accepted',
           oldValues: { status: 'submitted' },
-          newValues: { status: 'accepted', remarks: verificationRemarks },
+          newValues: {
+            status: 'submitted',
+            student_confirmed: true,
+            awaiting_role: 'Department Head',
+            remarks: verificationRemarks
+          },
           ipAddress
         });
 
-        // 3k. Audit log: complaint_closed
-        await AuditService.logEvent(connection, {
-          actorUserId: user.id,
-          entityType: 'complaint',
-          entityId: complaint.id,
-          action: 'complaint_closed',
-          oldValues: { status: 'awaiting_verification' },
-          newValues: { status: 'closed', closed_at: new Date().toISOString() },
-          ipAddress
-        });
-
-        // Dispatch in-app notifications on acceptance
         if (resolution.submitted_by && resolution.submitted_by !== user.id) {
           await NotificationService.createNotification(
             {
               recipient_user_id: resolution.submitted_by,
               complaint_id: complaint.id,
               notification_type: 'resolution_accepted',
-              title: 'Resolution Accepted by Student',
-              message: `The student has accepted the resolution for complaint ${complaint.complaint_code}. The complaint is now closed.`
+              title: 'Student Confirmed Resolution (Awaiting HOD)',
+              message: `The student has confirmed the resolution for complaint ${complaint.complaint_code}. Awaiting HOD confirmation to close.`
             },
             connection
           );
@@ -936,8 +1055,8 @@ export class ResolutionService {
                 recipient_user_id: hodId,
                 complaint_id: complaint.id,
                 notification_type: 'resolution_accepted',
-                title: 'Complaint Closed Upon Resolution Acceptance',
-                message: `Complaint ${complaint.complaint_code} has been closed following student resolution acceptance.`
+                title: 'Student Confirmed Resolution — HOD Confirmation Required',
+                message: `The student confirmed resolution for complaint ${complaint.complaint_code}. Your HOD confirmation is required before closure.`
               },
               connection
             );
@@ -950,8 +1069,10 @@ export class ResolutionService {
           resolution_id: resolution.id,
           complaint_id: complaint.id,
           decision: 'accepted',
-          resolution_status: 'accepted',
-          complaint_status: 'closed',
+          resolution_status: 'submitted',
+          complaint_status: 'awaiting_verification',
+          awaiting_role: 'Department Head',
+          dual_confirmation_pending: true,
           verification: {
             id: verResult.insertId,
             verification_status: 'accepted',

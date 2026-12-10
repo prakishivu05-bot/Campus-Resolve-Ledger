@@ -258,7 +258,7 @@ describe('Task 25 — Secondary Dashboard Tabs Integration & Static Data Removal
         false,
         'HODDashboard.jsx must not expose unsupported Resolution Verification tab'
       );
-      assert.ok(hodDash.includes("user?.role !== 'Department Head'"));
+      assert.ok(hodDash.includes("isRoleAllowed(user?.role, ['HOD'])"));
       assert.ok(hodDash.includes('Loading department complaints...'));
       assert.ok(hodDash.includes('Unable to load department complaints'));
       assert.ok(hodDash.includes('mapHodComplaintRow'));

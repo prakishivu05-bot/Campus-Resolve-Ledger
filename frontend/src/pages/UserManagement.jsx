@@ -21,16 +21,28 @@ import {
 } from 'lucide-react';
 
 import { api } from '../utils/api';
+import {
+  getPendingUserApprovals,
+  approvePrivilegedUser,
+  rejectPrivilegedUser,
+} from '../utils/lifecycle-api';
 import '../UserManagement.css';
 
 const mapBackendRoleToDisplay = (role) => {
   switch (role) {
     case 'Staff':
+    case 'Faculty':
       return 'Faculty';
     case 'Department Head':
+    case 'HOD':
       return 'HOD';
     case 'Administrator':
+    case 'System Admin':
       return 'Admin';
+    case 'Faculty Admin':
+      return 'Faculty Admin';
+    case 'Management':
+      return 'Management';
     default:
       return role || 'Student';
   }
@@ -44,6 +56,10 @@ const mapDisplayRoleToBackend = (displayRole) => {
       return 'Department Head';
     case 'Admin':
       return 'Administrator';
+    case 'Faculty Admin':
+      return 'Faculty Admin';
+    case 'Management':
+      return 'Management';
     default:
       return displayRole;
   }
@@ -123,6 +139,82 @@ function UserManagement() {
   const [summaryCounts, setSummaryCounts] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
   const [summaryError, setSummaryError] = useState(false);
+  const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [pendingLoading, setPendingLoading] = useState(true);
+  const [pendingError, setPendingError] = useState('');
+  const [pendingFeedback, setPendingFeedback] = useState('');
+  const [pendingSearch, setPendingSearch] = useState('');
+  const [pendingRoleFilter, setPendingRoleFilter] = useState('All');
+  const [pendingStatusFilter, setPendingStatusFilter] = useState('pending');
+  const [approvalViewTab, setApprovalViewTab] = useState('Pending Approvals');
+  const [pendingPage, setPendingPage] = useState(1);
+  const [approvalHistory, setApprovalHistory] = useState([]);
+  const [approvalHistoryLoading, setApprovalHistoryLoading] = useState(false);
+  const [approvalHistoryError, setApprovalHistoryError] = useState('');
+  const [approvalHistoryPage, setApprovalHistoryPage] = useState(1);
+  const [approvalHistoryPagination, setApprovalHistoryPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+  const [selectedPendingUser, setSelectedPendingUser] = useState(null);
+  const [approvalBusyId, setApprovalBusyId] = useState(null);
+
+  const loadApprovalHistory = useCallback(async () => {
+    if (approvalViewTab !== 'Approved Accounts' && approvalViewTab !== 'Rejected Accounts') return;
+    setApprovalHistoryLoading(true);
+    setApprovalHistoryError('');
+    try {
+      const params = new URLSearchParams({
+        privileged_only: 'true',
+        approval_status: approvalViewTab === 'Approved Accounts' ? 'approved' : 'rejected',
+        page: String(approvalHistoryPage),
+        limit: '20',
+      });
+      if (pendingSearch.trim()) params.set('search', pendingSearch.trim());
+      if (pendingRoleFilter !== 'All') params.set('role', pendingRoleFilter);
+      const res = await api.get(`/users?${params.toString()}`);
+      const list = res?.data?.users || [];
+      const pag = res?.data?.pagination || {};
+      setApprovalHistory(Array.isArray(list) ? list : []);
+      setApprovalHistoryPagination({
+        total: Number(pag.total ?? list.length),
+        page: Number(pag.page ?? approvalHistoryPage),
+        limit: Number(pag.limit ?? 20),
+        totalPages: Math.max(1, Number(pag.totalPages ?? 1)),
+        hasNextPage: Boolean(pag.hasNextPage),
+        hasPrevPage: Boolean(pag.hasPrevPage),
+      });
+    } catch (err) {
+      setApprovalHistory([]);
+      setApprovalHistoryError(err?.message || 'Unable to load account approval history.');
+    } finally {
+      setApprovalHistoryLoading(false);
+    }
+  }, [approvalViewTab, approvalHistoryPage, pendingSearch, pendingRoleFilter]);
+
+  useEffect(() => {
+    Promise.resolve().then(() => {
+      loadApprovalHistory();
+    });
+  }, [loadApprovalHistory]);
+
+  const loadPendingApprovals = useCallback(async () => {
+    setPendingLoading(true);
+    setPendingError('');
+    try {
+      const list = await getPendingUserApprovals();
+      setPendingApprovals(Array.isArray(list) ? list : []);
+    } catch (err) {
+      setPendingApprovals([]);
+      setPendingError(err?.message || 'Unable to load pending privileged account approvals.');
+    } finally {
+      setPendingLoading(false);
+    }
+  }, []);
 
   const loadSummaryCounts = useCallback(async () => {
     setSummaryLoading(true);
@@ -198,13 +290,55 @@ function UserManagement() {
   }, [page, searchQuery, roleFilter, departmentFilter, statusFilter]);
 
   const loadData = useCallback(async () => {
-    await Promise.all([loadUsers(), loadDepartments(), loadSummaryCounts()]);
-  }, [loadUsers, loadDepartments, loadSummaryCounts]);
+    await Promise.all([loadUsers(), loadDepartments(), loadSummaryCounts(), loadPendingApprovals(), loadApprovalHistory()]);
+  }, [loadUsers, loadDepartments, loadSummaryCounts, loadPendingApprovals, loadApprovalHistory]);
 
   useEffect(() => {
     loadDepartments();
     loadSummaryCounts();
-  }, [loadDepartments, loadSummaryCounts]);
+    loadPendingApprovals();
+  }, [loadDepartments, loadSummaryCounts, loadPendingApprovals]);
+
+  const handleApprovePending = async (userId) => {
+    if (approvalBusyId) return;
+    setApprovalBusyId(userId);
+    setPendingError('');
+    setPendingFeedback('');
+    try {
+      const approved = await approvePrivilegedUser(userId, 'Approved by System Admin.');
+      setSelectedPendingUser(null);
+      setPendingFeedback(`Approved ${approved?.full_name || 'account'} (${approved?.role || 'Privileged'}).`);
+      await loadData();
+    } catch (err) {
+      setPendingError(err?.message || 'Failed to approve user.');
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
+
+  const handleRejectPending = async (userId) => {
+    if (approvalBusyId) return;
+    const reason = window.prompt('Enter mandatory rejection reason (minimum 5 characters):', '');
+    if (reason === null) return;
+    const trimmed = reason.trim();
+    if (trimmed.length < 5) {
+      setPendingError('Rejection reason must be at least 5 characters.');
+      return;
+    }
+    setApprovalBusyId(userId);
+    setPendingError('');
+    setPendingFeedback('');
+    try {
+      const rejected = await rejectPrivilegedUser(userId, trimmed);
+      setSelectedPendingUser(null);
+      setPendingFeedback(`Rejected ${rejected?.full_name || 'account'} (${rejected?.role || 'Privileged'}).`);
+      await loadData();
+    } catch (err) {
+      setPendingError(err?.message || 'Failed to reject user.');
+    } finally {
+      setApprovalBusyId(null);
+    }
+  };
 
   useEffect(() => {
     loadUsers();
@@ -485,6 +619,298 @@ function UserManagement() {
         </div>
       </section>
 
+      {/* PENDING / APPROVED / REJECTED PRIVILEGED ACCOUNT APPROVALS */}
+      <section className="um-list-section" style={{ marginBottom: '20px' }}>
+        <div className="um-list-header">
+          <div>
+            <h2>Pending Approvals</h2>
+            <p>Review Faculty Admin, HOD, and Management registration requests before granting portal access.</p>
+          </div>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            {['Pending Approvals', 'Approved Accounts', 'Rejected Accounts'].map((tabName) => (
+              <button
+                key={tabName}
+                type="button"
+                className="um-action-btn"
+                style={{
+                  fontWeight: approvalViewTab === tabName ? 700 : 500,
+                  background: approvalViewTab === tabName ? '#e0e7ff' : undefined,
+                  color: approvalViewTab === tabName ? '#1e3a8a' : undefined,
+                }}
+                onClick={() => {
+                  setApprovalViewTab(tabName);
+                  setPendingPage(1);
+                }}
+              >
+                {tabName}
+              </button>
+            ))}
+            <span className="um-record-count">{pendingApprovals.length} Pending</span>
+          </div>
+        </div>
+
+        <div className="um-filter-section">
+          <div className="um-search">
+            <Search size={18} />
+            <input
+              type="text"
+              placeholder="Search applicant name, email or department..."
+              value={pendingSearch}
+              onChange={(e) => {
+                setPendingSearch(e.target.value);
+                setPendingPage(1);
+              }}
+            />
+          </div>
+
+          <select
+            value={pendingRoleFilter}
+            onChange={(e) => {
+              setPendingRoleFilter(e.target.value);
+              setPendingPage(1);
+            }}
+            aria-label="Filter pending role"
+          >
+            <option value="All">All Privileged Roles</option>
+            <option value="Faculty Admin">Faculty Admin</option>
+            <option value="HOD">HOD</option>
+            <option value="Management">Management</option>
+          </select>
+
+          <select
+            value={pendingStatusFilter}
+            onChange={(e) => {
+              setPendingStatusFilter(e.target.value);
+              setPendingPage(1);
+            }}
+            aria-label="Filter approval status"
+          >
+            <option value="pending">Pending</option>
+            <option value="All">All Statuses</option>
+          </select>
+        </div>
+
+        {pendingFeedback && (
+          <p className="um-empty" style={{ color: '#166534', background: '#dcfce7', padding: '10px 14px', borderRadius: '6px' }}>
+            {pendingFeedback}
+          </p>
+        )}
+        {pendingError && (
+          <p className="um-empty" style={{ color: '#991b1b', background: '#fee2e2', padding: '10px 14px', borderRadius: '6px' }}>
+            {pendingError}
+          </p>
+        )}
+
+        {pendingLoading ? (
+          <p className="um-empty">Loading pending approvals...</p>
+        ) : approvalViewTab === 'Approved Accounts' || approvalViewTab === 'Rejected Accounts' ? (() => {
+          if (approvalHistoryLoading) {
+            return <p className="um-empty">Loading {approvalViewTab.toLowerCase()}...</p>;
+          }
+          if (approvalHistoryError) {
+            return <p className="um-empty" role="alert">{approvalHistoryError}</p>;
+          }
+          if (approvalHistory.length === 0) {
+            return (
+              <p className="um-empty">
+                {approvalViewTab === 'Approved Accounts'
+                  ? 'No approved Faculty Admin, HOD, or Management accounts found.'
+                  : 'No rejected Faculty Admin, HOD, or Management accounts found.'}
+              </p>
+            );
+          }
+          return (
+            <div className="um-table-wrapper">
+              <table className="um-table">
+                <thead>
+                  <tr>
+                    <th>Applicant Name</th>
+                    <th>Registered Email</th>
+                    <th>Role</th>
+                    <th>Department</th>
+                    <th>Registration Date</th>
+                    <th>Approval Status</th>
+                    {approvalViewTab === 'Rejected Accounts' && <th>Rejection Reason</th>}
+                  </tr>
+                </thead>
+                <tbody>
+                  {approvalHistory.map((u) => (
+                    <tr key={u.id}>
+                      <td><strong>{u.full_name}</strong></td>
+                      <td>{u.email}</td>
+                      <td>{u.role}</td>
+                      <td>{u.department_name || 'Not applicable'}</td>
+                      <td>{u.created_at ? new Date(u.created_at).toLocaleDateString('en-GB') : '—'}</td>
+                      <td>
+                        {u.approval_status}
+                        {u.approval_status === 'approved' && !u.is_active ? ' (Inactive)' : ''}
+                      </td>
+                      {approvalViewTab === 'Rejected Accounts' && (
+                        <td>{u.approval_remarks || '—'}</td>
+                      )}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '10px', fontSize: '13px' }}>
+                <span>
+                  Page {approvalHistoryPagination.page} of {approvalHistoryPagination.totalPages} · {approvalHistoryPagination.total} records
+                </span>
+                <div style={{ display: 'flex', gap: '8px' }}>
+                  <button
+                    type="button"
+                    className="um-action-btn"
+                    disabled={!approvalHistoryPagination.hasPrevPage || approvalHistoryPage <= 1}
+                    onClick={() => setApprovalHistoryPage((p) => Math.max(1, p - 1))}
+                  >
+                    Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="um-action-btn"
+                    disabled={!approvalHistoryPagination.hasNextPage || approvalHistoryPage >= approvalHistoryPagination.totalPages}
+                    onClick={() => setApprovalHistoryPage((p) => p + 1)}
+                  >
+                    Next
+                  </button>
+                </div>
+              </div>
+            </div>
+          );
+        })() : (() => {
+          const term = pendingSearch.trim().toLowerCase();
+          const filteredPending = pendingApprovals.filter((u) => {
+            const matchesRole = pendingRoleFilter === 'All' || u.role === pendingRoleFilter;
+            const statusVal = u.approval_status || 'pending';
+            const matchesStatus = pendingStatusFilter === 'All' || statusVal === pendingStatusFilter;
+            const haystack = `${u.full_name || ''} ${u.email || ''} ${u.department_name || ''} ${u.role || ''}`.toLowerCase();
+            const matchesSearch = !term || haystack.includes(term);
+            return matchesRole && matchesStatus && matchesSearch;
+          });
+          const pageSize = 10;
+          const totalPages = Math.max(1, Math.ceil(filteredPending.length / pageSize));
+          const safePage = Math.min(pendingPage, totalPages);
+          const pageRows = filteredPending.slice((safePage - 1) * pageSize, safePage * pageSize);
+
+          if (filteredPending.length === 0) {
+            return <p className="um-empty">No pending Faculty Admin, HOD, or Management registrations found.</p>;
+          }
+
+          return (
+            <>
+              <div className="um-table-wrapper">
+                <table className="um-table">
+                  <thead>
+                    <tr>
+                      <th>Applicant Name</th>
+                      <th>Registered Email</th>
+                      <th>Requested Role</th>
+                      <th>Department</th>
+                      <th>Registration Date</th>
+                      <th>Approval Status</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pageRows.map((u) => (
+                      <tr key={u.id}>
+                        <td><strong>{u.full_name}</strong></td>
+                        <td>{u.email}</td>
+                        <td>{u.role}</td>
+                        <td>{u.department_name || 'Not applicable'}</td>
+                        <td>{u.created_at ? new Date(u.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : 'N/A'}</td>
+                        <td>{u.approval_status || 'pending'}</td>
+                        <td>
+                          <div className="um-actions">
+                            <button
+                              type="button"
+                              className="um-action-btn"
+                              onClick={() => setSelectedPendingUser(u)}
+                              title="View Applicant Details"
+                            >
+                              <Eye size={16} />
+                            </button>
+                            <button
+                              type="button"
+                              className="um-action-btn"
+                              disabled={approvalBusyId === u.id}
+                              onClick={() => handleApprovePending(u.id)}
+                              title="Approve Account"
+                            >
+                              <Check size={16} /> Approve
+                            </button>
+                            <button
+                              type="button"
+                              className="um-action-btn"
+                              disabled={approvalBusyId === u.id}
+                              onClick={() => handleRejectPending(u.id)}
+                              title="Reject Account"
+                            >
+                              <X size={16} /> Reject
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              {totalPages > 1 && (
+                <div className="um-pagination" style={{ display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '12px' }}>
+                  <button type="button" className="um-action-btn" disabled={safePage <= 1} onClick={() => setPendingPage((p) => Math.max(1, p - 1))}>
+                    Previous
+                  </button>
+                  <span>Page {safePage} of {totalPages}</span>
+                  <button type="button" className="um-action-btn" disabled={safePage >= totalPages} onClick={() => setPendingPage((p) => Math.min(totalPages, p + 1))}>
+                    Next
+                  </button>
+                </div>
+              )}
+            </>
+          );
+        })()}
+      </section>
+
+      {selectedPendingUser && (
+        <div className="um-modal-backdrop" onClick={() => setSelectedPendingUser(null)}>
+          <div className="um-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="um-modal-header">
+              <h3>Applicant Details</h3>
+              <button type="button" className="um-close-btn" onClick={() => setSelectedPendingUser(null)} aria-label="Close">
+                <X size={18} />
+              </button>
+            </div>
+            <div className="um-modal-body">
+              <p><strong>Applicant Name:</strong> {selectedPendingUser.full_name}</p>
+              <p><strong>Registered Email:</strong> {selectedPendingUser.email}</p>
+              <p><strong>Requested Role:</strong> {selectedPendingUser.role}</p>
+              <p><strong>Department:</strong> {selectedPendingUser.department_name || 'Not applicable'}</p>
+              <p><strong>Phone:</strong> {selectedPendingUser.phone || 'Not provided'}</p>
+              <p><strong>Registration Date:</strong> {selectedPendingUser.created_at ? new Date(selectedPendingUser.created_at).toLocaleString('en-GB') : 'N/A'}</p>
+              <p><strong>Approval Status:</strong> {selectedPendingUser.approval_status || 'pending'}</p>
+            </div>
+            <div className="um-modal-footer">
+              <button
+                type="button"
+                className="um-action-btn"
+                disabled={approvalBusyId === selectedPendingUser.id}
+                onClick={() => handleApprovePending(selectedPendingUser.id)}
+              >
+                <Check size={16} /> Approve
+              </button>
+              <button
+                type="button"
+                className="um-action-btn"
+                disabled={approvalBusyId === selectedPendingUser.id}
+                onClick={() => handleRejectPending(selectedPendingUser.id)}
+              >
+                <X size={16} /> Reject
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* USERS TABLE */}
       <section className="um-list-section">
         <div className="um-list-header">
@@ -525,7 +951,9 @@ function UserManagement() {
             <option value="All">All Roles</option>
             <option value="Student">Student</option>
             <option value="Faculty">Faculty</option>
+            <option value="Faculty Admin">Faculty Admin</option>
             <option value="HOD">HOD</option>
+            <option value="Management">Management</option>
             <option value="Admin">Admin</option>
           </select>
 

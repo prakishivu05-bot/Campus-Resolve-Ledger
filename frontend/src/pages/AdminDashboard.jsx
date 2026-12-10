@@ -4,12 +4,18 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
 import api from '../utils/api';
+import { getPendingUserApprovals } from '../utils/lifecycle-api';
+import { getInstitutionalInsights, getDeadlinesIntelligence, formatAiErrorMessage } from '../utils/ai-api';
+import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import {
+  getUserFullName,
+  getUserInitials,
+} from '../utils/user-display';
 
 import {
   ShieldCheck,
   LayoutDashboard,
   ClipboardList,
-  ClipboardCheck,
   Users,
   Building2,
   UserCheck,
@@ -29,17 +35,176 @@ import {
   FileText,
   TrendingUp,
   ChevronRight,
+  Activity,
+  History,
+  Server,
 } from 'lucide-react';
 
 import '../AdminDashboard.css';
 
-import ComplaintVerification from './ComplaintVerification';
 import AllComplaints from './AllComplaints';
-import AssignComplaints from './AssignComplaints';
 import UserManagement from './UserManagement';
 import DepartmentManagement from './DepartmentManagement';
 import ReportsAnalytics from './ReportsAnalytics';
 import AdminNotifications from './AdminNotifications';
+
+function AdminAuditLogs() {
+  const [logs, setLogs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [unavailableMsg, setUnavailableMsg] = useState('');
+  const [search, setSearch] = useState('');
+  const [actionFilter, setActionFilter] = useState('All');
+  const [roleFilter, setRoleFilter] = useState('All');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({
+    total: 0,
+    page: 1,
+    limit: 20,
+    totalPages: 1,
+    hasNextPage: false,
+    hasPrevPage: false,
+  });
+
+  useEffect(() => {
+    let active = true;
+    const params = new URLSearchParams({ page: String(page), limit: '20' });
+    if (search.trim()) params.set('search', search.trim());
+    if (actionFilter !== 'All') params.set('action', actionFilter);
+    if (roleFilter !== 'All') params.set('role', roleFilter);
+
+    Promise.resolve().then(() => {
+      if (!active) return;
+      setLoading(true);
+      setUnavailableMsg('');
+    });
+
+    api.get(`/audit-logs?${params.toString()}`)
+      .then((res) => {
+        if (!active) return;
+        const list = Array.isArray(res?.data?.logs) ? res.data.logs : [];
+        const pag = res?.data?.pagination || {};
+        setLogs(list);
+        setPagination({
+          total: Number(pag.total ?? list.length),
+          page: Number(pag.page ?? page),
+          limit: Number(pag.limit ?? 20),
+          totalPages: Math.max(1, Number(pag.totalPages ?? 1)),
+          hasNextPage: Boolean(pag.hasNextPage),
+          hasPrevPage: Boolean(pag.hasPrevPage),
+        });
+      })
+      .catch((err) => {
+        if (!active) return;
+        setLogs([]);
+        setPagination({ total: 0, page: 1, limit: 20, totalPages: 1, hasNextPage: false, hasPrevPage: false });
+        setUnavailableMsg(
+          err?.status === 404
+            ? 'Global audit-log listing requires backend endpoint GET /api/audit-logs?search=&action=&role=&page=&limit= (currently not exposed by backend/src/app.js).'
+            : err?.message || 'Unable to load audit logs.'
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, [page, search, actionFilter, roleFilter]);
+
+  return (
+    <div className="admin-content">
+      <section className="admin-welcome">
+        <div>
+          <h1>Audit Logs</h1>
+          <p>Read-only institutional audit trail of administrative, lifecycle, and approval actions.</p>
+        </div>
+      </section>
+      <section className="admin-recent-section">
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
+          <input
+            type="text"
+            placeholder="Search actor, action, or target..."
+            value={search}
+            onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+            style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', minWidth: '240px' }}
+          />
+          <select value={actionFilter} onChange={(e) => { setActionFilter(e.target.value); setPage(1); }} style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+            <option value="All">All Actions</option>
+            <option value="privileged_account_approved">Privileged Account Approved</option>
+            <option value="privileged_account_rejected">Privileged Account Rejected</option>
+            <option value="login_success">Login Success</option>
+            <option value="login_failed">Login Failed</option>
+          </select>
+          <select value={roleFilter} onChange={(e) => { setRoleFilter(e.target.value); setPage(1); }} style={{ padding: '8px 12px', borderRadius: '6px', border: '1px solid #cbd5e1' }}>
+            <option value="All">All Roles</option>
+            <option value="System Admin">System Admin</option>
+            <option value="Faculty Admin">Faculty Admin</option>
+            <option value="HOD">HOD</option>
+            <option value="Management">Management</option>
+            <option value="Faculty">Faculty</option>
+            <option value="Student">Student</option>
+          </select>
+        </div>
+
+        {loading ? (
+          <p>Loading audit logs...</p>
+        ) : unavailableMsg ? (
+          <p style={{ color: '#92400e', background: '#fef3c7', padding: '12px 14px', borderRadius: '8px' }}>{unavailableMsg}</p>
+        ) : logs.length === 0 ? (
+          <p>No audit log entries match the current filters.</p>
+        ) : (
+          <div className="admin-table-wrapper">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Actor</th>
+                  <th>Role</th>
+                  <th>Action</th>
+                  <th>Target</th>
+                  <th>Timestamp</th>
+                  <th>Outcome</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>{entry.actor_name || entry.actor_email || 'System'}</td>
+                    <td>{entry.actor_role || '—'}</td>
+                    <td>{entry.action}</td>
+                    <td>{entry.entity_type ? `${entry.entity_type} #${entry.entity_id}` : '—'}</td>
+                    <td>{entry.created_at ? new Date(entry.created_at).toLocaleString('en-GB') : '—'}</td>
+                    <td>{entry.outcome || 'Recorded'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '12px', fontSize: '13px', flexWrap: 'wrap', gap: '8px' }}>
+              <span>
+                Page {pagination.page} of {pagination.totalPages} · {pagination.total} total entries
+              </span>
+              <div style={{ display: 'flex', gap: '8px' }}>
+                <button
+                  type="button"
+                  className="admin-view-all"
+                  disabled={!pagination.hasPrevPage || page <= 1 || loading}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  className="admin-view-all"
+                  disabled={!pagination.hasNextPage || page >= pagination.totalPages || loading}
+                  onClick={() => setPage((p) => p + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
 
 
 // =====================================
@@ -266,7 +431,7 @@ function AdminSettings() {
                   <span>Default Landing Page <b className="as-required">*</b></span>
                   <select value={settings.landingPage} onChange={(e) => updateSetting('landingPage', e.target.value)} required aria-required="true">
                     <option value="">Select landing page</option>
-                    <option>Dashboard</option><option>Complaint Verification</option><option>Notifications</option>
+                    <option>Dashboard</option><option>Notifications</option>
                   </select>
                 </label>
               </div>
@@ -425,6 +590,45 @@ function AdminDashboard() {
   const [analytics, setAnalytics] = useState(null);
   const [analyticsLoading, setAnalyticsLoading] = useState(false);
   const [analyticsError, setAnalyticsError] = useState(null);
+  const [trendDateFrom, setTrendDateFrom] = useState('');
+  const [trendDateTo, setTrendDateTo] = useState('');
+  const [pendingApprovals, setPendingApprovals] = useState([]);
+  const [pendingApprovalsError, setPendingApprovalsError] = useState(false);
+  const [roleDistribution, setRoleDistribution] = useState([]);
+  const [escalatedCount, setEscalatedCount] = useState(null);
+  const [recentNotifications, setRecentNotifications] = useState([]);
+  const [healthChecks, setHealthChecks] = useState({
+    api: 'checking',
+    database: 'checking',
+    auth: 'checking',
+    scheduler: 'checking',
+    storage: 'checking',
+    ai: 'checking',
+  });
+  const [aiInsights, setAiInsights] = useState(null);
+  const [aiInsightsLoading, setAiInsightsLoading] = useState(false);
+  const [aiInsightsError, setAiInsightsError] = useState('');
+
+  const handleLoadAiInsights = async () => {
+    if (aiInsightsLoading) return;
+    setAiInsightsLoading(true);
+    setAiInsightsError('');
+    try {
+      const [insightsRes, deadlinesRes] = await Promise.all([
+        getInstitutionalInsights(),
+        getDeadlinesIntelligence().catch(() => null),
+      ]);
+      setAiInsights({
+        insights: insightsRes?.ai_interpretation || null,
+        deadlines: deadlinesRes?.ai_interpretation || null,
+      });
+    } catch (err) {
+      setAiInsights(null);
+      setAiInsightsError(formatAiErrorMessage(err));
+    } finally {
+      setAiInsightsLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (!user?.id) {
@@ -435,21 +639,78 @@ function AdminDashboard() {
     let cancelled = false;
     setAnalyticsLoading(true);
     setAnalyticsError(null);
-    api.get('/analytics/admin')
-      .then((res) => {
-        if (!cancelled) setAnalytics(res?.data || null);
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setAnalytics(null);
-          setAnalyticsError(err.message || 'Failed to load analytics.');
+
+    const qs = new URLSearchParams();
+    if (trendDateFrom) qs.set('date_from', trendDateFrom);
+    if (trendDateTo) qs.set('date_to', trendDateTo);
+
+    Promise.allSettled([
+      qs.toString() ? api.get(`/analytics/admin?${qs.toString()}`) : api.get('/analytics/admin'),
+      getPendingUserApprovals(),
+      api.get('/escalations'),
+      api.get('/health/system'),
+      api.get('/notifications?limit=6'),
+    ]).then(([analyticsRes, pendingRes, escRes, sysHealthRes, notifRes]) => {
+      if (cancelled) return;
+
+      if (analyticsRes.status === 'fulfilled') {
+        const analyticsData = analyticsRes.value?.data || null;
+        setAnalytics(analyticsData);
+        const byRole = analyticsData?.user_counts?.by_role;
+        if (byRole && typeof byRole === 'object') {
+          setRoleDistribution(
+            Object.entries(byRole).map(([role, count]) => ({ role, count: Number(count) || 0 }))
+          );
         }
-      })
-      .finally(() => {
-        if (!cancelled) setAnalyticsLoading(false);
-      });
+      } else {
+        setAnalytics(null);
+        setAnalyticsError(analyticsRes.reason?.message || 'Failed to load analytics.');
+      }
+
+      if (pendingRes.status === 'fulfilled') {
+        setPendingApprovals(Array.isArray(pendingRes.value) ? pendingRes.value : []);
+        setPendingApprovalsError(false);
+      } else {
+        setPendingApprovals([]);
+        setPendingApprovalsError(true);
+      }
+
+      if (escRes.status === 'fulfilled') {
+        const escs = escRes.value?.data?.escalations || escRes.value?.data || [];
+        setEscalatedCount(Array.isArray(escs) ? escs.length : 0);
+      }
+
+      if (notifRes.status === 'fulfilled') {
+        const notifs = notifRes.value?.data?.notifications || notifRes.value?.data || [];
+        setRecentNotifications(Array.isArray(notifs) ? notifs.slice(0, 6) : []);
+      }
+
+      if (sysHealthRes.status === 'fulfilled' && sysHealthRes.value?.data) {
+        const h = sysHealthRes.value.data;
+        setHealthChecks({
+          api: h.api === 'healthy' ? 'Healthy' : 'Unavailable',
+          database: h.database === 'connected' ? 'Connected' : 'Error',
+          auth: h.authentication === 'verified' ? 'Verified' : 'Error',
+          scheduler: h.scheduler === 'active' ? 'Active' : 'Stopped',
+          storage: h.storage === 'configured' ? 'Configured' : 'Unavailable',
+          ai: h.ai?.enabled ? 'Enabled' : 'Disabled',
+        });
+      } else {
+        setHealthChecks({
+          api: 'Unavailable',
+          database: 'Unavailable',
+          auth: 'Unavailable',
+          scheduler: 'Unavailable',
+          storage: 'Unavailable',
+          ai: 'Unavailable',
+        });
+      }
+    }).finally(() => {
+      if (!cancelled) setAnalyticsLoading(false);
+    });
+
     return () => { cancelled = true; };
-  }, [activeMenu, user?.id]);
+  }, [activeMenu, user?.id, trendDateFrom, trendDateTo]);
 
   const handleViewComplaint = (complaintId) => {
     if (complaintId) {
@@ -464,69 +725,116 @@ function AdminDashboard() {
 
   const menuItems = [
     { name: 'Dashboard', icon: LayoutDashboard },
-    { name: 'Complaint Verification', icon: ClipboardCheck },
     { name: 'All Complaints', icon: ClipboardList },
-    { name: 'Assign Complaints', icon: UserCheck },
     { name: 'User Management', icon: Users },
     { name: 'Department Management', icon: Building2 },
     { name: 'Reports & Analytics', icon: BarChart3 },
     { name: 'Notifications', icon: Bell },
+    { name: 'Audit Logs', icon: History },
   ];
 
   // =====================================
-  // DASHBOARD SUMMARY CARDS (live data)
+  // DASHBOARD SUMMARY CARDS (8 live cards)
   // =====================================
 
   const ct = analytics?.complaint_totals || {};
+  const bs = ct.by_status || {};
   const uc = analytics?.user_counts || {};
+  const valOrState = (v) => (analyticsLoading ? '…' : analyticsError ? '—' : String(v ?? 0));
+
+  const pendingVerificationCount = (Number(bs.submitted) || 0) + (Number(bs.clarification_requested) || 0);
+  const activeComplaintsCount =
+    (Number(bs.admin_verified) || 0) +
+    (Number(bs.hod_verified) || 0) +
+    (Number(bs.management_pending) || 0) +
+    (Number(bs.management_approved) || 0) +
+    (Number(bs.under_review) || 0) +
+    (Number(bs.assigned) || 0) +
+    (Number(bs.in_progress) || 0) +
+    (Number(bs.reopened) || 0);
+  const awaitingConfirmationCount = Number(bs.awaiting_verification) || 0;
+  const closedComplaintsCount = (Number(bs.closed) || 0) + (Number(bs.resolved) || 0);
 
   const summaryCards = [
     {
       title: 'Total Complaints',
-      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.total ?? 0),
+      value: valOrState(ct.total),
       subtitle: 'Across all departments',
       icon: ClipboardList,
       color: 'purple',
+      targetMenu: 'All Complaints',
     },
     {
-      title: 'Pending Verification',
-      value: analyticsLoading
-        ? '…'
-        : analyticsError
-          ? '—'
-          : String((Number(ct.by_status?.submitted) || 0) + (Number(ct.by_status?.under_review) || 0)),
-      subtitle: 'Awaiting admin review',
+      title: 'Pending Complaint Verification',
+      value: valOrState(pendingVerificationCount),
+      subtitle: 'Submitted / awaiting triage',
       icon: Clock,
       color: 'orange',
+      targetMenu: 'All Complaints',
     },
     {
-      title: 'In Progress',
-      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.by_status?.in_progress ?? 0),
-      subtitle: 'Currently being resolved',
+      title: 'Active Complaints',
+      value: valOrState(activeComplaintsCount),
+      subtitle: 'In verification or investigation',
       icon: TrendingUp,
       color: 'blue',
+      targetMenu: 'All Complaints',
     },
     {
-      title: 'Resolved Complaints',
-      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.resolved_or_closed ?? 0),
-      subtitle: 'Successfully completed',
+      title: 'Awaiting Confirmation',
+      value: valOrState(awaitingConfirmationCount),
+      subtitle: 'Reporter & HOD confirmation',
+      icon: UserCheck,
+      color: 'teal',
+      targetMenu: 'All Complaints',
+    },
+    {
+      title: 'Closed Complaints',
+      value: valOrState(closedComplaintsCount),
+      subtitle: 'Completed & verified',
       icon: CheckCircle2,
       color: 'green',
+      targetMenu: 'All Complaints',
     },
     {
-      title: 'High Priority',
-      value: analyticsLoading ? '…' : analyticsError ? '—' : String(ct.by_severity?.high ?? 0),
-      subtitle: 'Require immediate attention',
+      title: 'Escalated Complaints',
+      value: analyticsLoading ? '…' : escalatedCount === null ? '—' : String(escalatedCount),
+      subtitle: 'Escalated commitments',
       icon: AlertCircle,
       color: 'red',
+      targetMenu: 'All Complaints',
     },
     {
-      title: 'Registered Users',
-      value: analyticsLoading ? '…' : analyticsError ? '—' : String(uc.total_users ?? 0),
-      subtitle: 'Across all user roles',
+      title: 'Total Registered Users',
+      value: valOrState(uc.total_users),
+      subtitle: 'Across all 6 roles',
       icon: Users,
-      color: 'teal',
+      color: 'purple',
+      targetMenu: 'User Management',
     },
+    {
+      title: 'Pending Privileged Account Approvals',
+      value: analyticsLoading ? '…' : pendingApprovalsError ? '—' : String(pendingApprovals.length),
+      subtitle: 'Faculty Admin, HOD & Management',
+      icon: ShieldCheck,
+      color: 'orange',
+      targetMenu: 'User Management',
+      highlight: true,
+    },
+  ];
+
+  const lifecycleStages = [
+    { label: 'Submitted', count: Number(bs.submitted) || 0 },
+    { label: 'Faculty Admin Verification', count: Number(bs.clarification_requested) || 0 },
+    { label: 'HOD Review', count: Number(bs.admin_verified) || 0 },
+    { label: 'Management Review', count: (Number(bs.management_pending) || 0) + (Number(bs.management_approved) || 0) + (Number(bs.management_rejected) || 0) + (Number(bs.management_clarification) || 0) },
+    { label: 'Faculty Assignment', count: (Number(bs.hod_verified) || 0) + (Number(bs.assigned) || 0) },
+    { label: 'Investigation', count: Number(bs.in_progress) || 0 },
+    { label: 'Resolution Submitted', count: Number(analytics?.resolution_performance?.submitted) || 0 },
+    { label: 'Awaiting Confirmation', count: Number(bs.awaiting_verification) || 0 },
+    { label: 'Closed', count: Number(bs.closed) || 0 },
+    { label: 'Reopened', count: Number(bs.reopened) || 0 },
+    { label: 'Escalated', count: escalatedCount ?? 0 },
   ];
 
   // =====================================
@@ -822,12 +1130,12 @@ function AdminDashboard() {
             <div className="admin-profile">
 
               <div className="admin-profile-avatar">
-                A
+                {getUserInitials(user, 'A', 1)}
               </div>
 
               <div className="admin-profile-info">
-                <strong>Administrator</strong>
-                <span>System Admin</span>
+                <strong>{getUserFullName(user, 'Administrator')}</strong>
+                <span>{user?.role || 'System Admin'}</span>
               </div>
 
             </div>
@@ -863,15 +1171,26 @@ function AdminDashboard() {
 
               </div>
 
-              <button
-                type="button"
-                className="admin-date"
-                onClick={() => handleNavigation('Reports & Analytics')}
-                aria-label="Open Reports and Analytics"
-              >
-                <FileText size={17} />
-                System Overview
-              </button>
+              <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  className="admin-date"
+                  onClick={() => handleNavigation('User Management')}
+                  aria-label="Open Pending Approvals"
+                >
+                  <Users size={17} />
+                  Pending Approvals
+                </button>
+                <button
+                  type="button"
+                  className="admin-date"
+                  onClick={() => handleNavigation('Reports & Analytics')}
+                  aria-label="Open Reports and Analytics"
+                >
+                  <FileText size={17} />
+                  System Overview
+                </button>
+              </div>
 
             </section>
 
@@ -883,9 +1202,16 @@ function AdminDashboard() {
                 const Icon = card.icon;
 
                 return (
-                  <div
+                  <button
+                    type="button"
                     className="admin-summary-card"
                     key={card.title}
+                    onClick={() => card.targetMenu && handleNavigation(card.targetMenu)}
+                    style={{
+                      textAlign: 'left',
+                      cursor: card.targetMenu ? 'pointer' : 'default',
+                      border: card.highlight ? '2px solid #f59e0b' : undefined,
+                    }}
                   >
 
                     <div className="admin-card-top">
@@ -910,7 +1236,7 @@ function AdminDashboard() {
                       {card.subtitle}
                     </p>
 
-                  </div>
+                  </button>
                 );
               })}
 
@@ -1037,13 +1363,236 @@ function AdminDashboard() {
 
             </section>
 
+            {/* READ-ONLY COMPLAINT LIFECYCLE OVERVIEW */}
+            <section className="admin-recent-section">
+              <div className="admin-section-header">
+                <div>
+                  <h2>Complaint Lifecycle Overview</h2>
+                  <p>Read-only institutional stage breakdown across the six-role workflow.</p>
+                </div>
+                <button type="button" className="admin-view-all" onClick={() => handleNavigation('All Complaints')}>
+                  Drill Down <ChevronRight size={17} />
+                </button>
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '12px' }}>
+                {lifecycleStages.map((stage) => (
+                  <button
+                    type="button"
+                    key={stage.label}
+                    onClick={() => handleNavigation('All Complaints')}
+                    style={{
+                      background: '#f8fafc',
+                      border: '1px solid #e2e8f0',
+                      borderRadius: '8px',
+                      padding: '12px',
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <div style={{ fontSize: '12px', color: '#64748b' }}>{stage.label}</div>
+                    <strong style={{ fontSize: '20px', color: '#0f172a' }}>{analyticsLoading ? '…' : stage.count}</strong>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* FOUR ANALYTICS CHARTS */}
+            <section className="admin-recent-section">
+              <div className="admin-section-header">
+                <div>
+                  <h2>Institutional Analytics Charts</h2>
+                  <p>Live complaint trends, department comparison, status distribution, and six-role user breakdown.</p>
+                </div>
+                <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+                  <input type="date" aria-label="Trend start date" value={trendDateFrom} onChange={(e) => setTrendDateFrom(e.target.value)} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                  <input type="date" aria-label="Trend end date" value={trendDateTo} onChange={(e) => setTrendDateTo(e.target.value)} style={{ padding: '6px 8px', borderRadius: '6px', border: '1px solid #cbd5e1' }} />
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '16px' }}>
+                {/* Chart A: Complaint Trends */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
+                  <h3 style={{ marginBottom: '10px' }}>A. Complaint Trends</h3>
+                  {analyticsLoading ? <p>Loading...</p> : (analytics?.monthly_trend || []).length === 0 ? <p>No monthly trend data available.</p> : (
+                    (analytics.monthly_trend || []).map((m) => {
+                      const maxVal = Math.max(1, ...(analytics.monthly_trend || []).map((x) => Number(x.submitted || x.total || 0)));
+                      const sub = Number(m.submitted || m.total || 0);
+                      const cls = Number(m.closed || m.resolved_or_closed || 0);
+                      return (
+                        <div key={m.month} style={{ marginBottom: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                            <span>{m.month}</span>
+                            <span>Submitted: {sub} · Closed: {cls}</span>
+                          </div>
+                          <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden', display: 'flex' }}>
+                            <div style={{ width: `${(sub / maxVal) * 100}%`, background: '#4f46e5' }} />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Chart B: Department Comparison */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
+                  <h3 style={{ marginBottom: '10px' }}>B. Department Comparison</h3>
+                  {analyticsLoading ? <p>Loading...</p> : (analytics?.department_breakdown || []).length === 0 ? <p>No department comparison data available.</p> : (
+                    (analytics.department_breakdown || []).map((d) => {
+                      const totalD = Number(d.total || 0);
+                      const resolvedD = Number(d.resolved_or_closed || d.resolved || 0);
+                      const unresolvedD = Math.max(0, totalD - resolvedD);
+                      const maxD = Math.max(1, ...(analytics.department_breakdown || []).map((x) => Number(x.total || 0)));
+                      return (
+                        <div key={d.department_name || d.department_code} style={{ marginBottom: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                            <span>{d.department_code || d.department_name}</span>
+                            <span>Total: {totalD} (Resolved: {resolvedD}, Open: {unresolvedD})</span>
+                          </div>
+                          <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
+                            <div style={{ width: `${(totalD / maxD) * 100}%`, height: '100%', background: '#0ea5e9' }} />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+
+                {/* Chart C: Complaint Status Distribution */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
+                  <h3 style={{ marginBottom: '10px' }}>C. Complaint Status Distribution</h3>
+                  {Object.entries(bs).filter(([, cnt]) => Number(cnt) > 0).length === 0 ? (
+                    <p>No status distribution data available.</p>
+                  ) : (
+                    Object.entries(bs)
+                      .filter(([, cnt]) => Number(cnt) > 0)
+                      .map(([st, cnt]) => {
+                        const denom = Math.max(1, Number(ct.total) || 1);
+                        return (
+                          <div key={st} style={{ marginBottom: '8px' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                              <span>{st}</span>
+                              <strong>{cnt}</strong>
+                            </div>
+                            <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
+                              <div style={{ width: `${(Number(cnt) / denom) * 100}%`, height: '100%', background: '#10b981' }} />
+                            </div>
+                          </div>
+                        );
+                      })
+                  )}
+                </div>
+
+                {/* Chart D: User Role Distribution */}
+                <div style={{ border: '1px solid #e2e8f0', borderRadius: '10px', padding: '14px' }}>
+                  <h3 style={{ marginBottom: '10px' }}>D. User Role Distribution</h3>
+                  {roleDistribution.length === 0 ? (
+                    <p>Loading role distribution...</p>
+                  ) : (
+                    roleDistribution.map((r) => {
+                      const maxR = Math.max(1, ...roleDistribution.map((x) => x.count));
+                      return (
+                        <div key={r.role} style={{ marginBottom: '8px' }}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px' }}>
+                            <span>{r.role}</span>
+                            <strong>{r.count}</strong>
+                          </div>
+                          <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
+                            <div style={{ width: `${(r.count / maxR) * 100}%`, height: '100%', background: '#8b5cf6' }} />
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {/* RECENT SYSTEM ACTIVITY & SYSTEM HEALTH */}
+            <section className="admin-recent-section">
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '16px' }}>
+                <div>
+                  <h2 style={{ marginBottom: '8px' }}>Recent System Activity</h2>
+                  {recentNotifications.length === 0 && pendingApprovals.length === 0 ? (
+                    <p>No recent system activity recorded.</p>
+                  ) : (
+                    <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
+                      {pendingApprovals.slice(0, 3).map((p) => (
+                        <li key={`pending-${p.id}`} style={{ padding: '8px 10px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', fontSize: '13px' }}>
+                          <strong>{p.full_name}</strong> ({p.role}) registered — pending approval · {p.created_at ? new Date(p.created_at).toLocaleString('en-GB') : ''}
+                        </li>
+                      ))}
+                      {recentNotifications.map((n) => (
+                        <li key={`notif-${n.id}`} style={{ padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '13px' }}>
+                          <strong>{n.title || n.notification_type}</strong> — {n.message} · {n.created_at ? new Date(n.created_at).toLocaleString('en-GB') : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+
+                <div>
+                  <h2 style={{ marginBottom: '8px' }}>System Health</h2>
+                  <div style={{ display: 'grid', gap: '8px' }}>
+                    {[
+                      ['Backend API', healthChecks.api],
+                      ['Database', healthChecks.database],
+                      ['Authentication', healthChecks.auth],
+                      ['Background Scheduler', healthChecks.scheduler],
+                      ['File Storage', healthChecks.storage],
+                      ['Resolve AI', healthChecks.ai],
+                    ].map(([svc, state]) => {
+                      const ok = ['Healthy', 'Connected', 'Verified', 'Active', 'Configured', 'Enabled'].includes(state);
+                      const isDisabled = state === 'Disabled';
+                      return (
+                        <div key={svc} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '13px' }}>
+                          <span><Server size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />{svc}</span>
+                          <strong style={{ color: ok ? '#166534' : isDisabled ? '#475569' : '#991b1b' }}>{state}</strong>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* RESOLVE AI INSTITUTIONAL INSIGHTS & DEADLINE INTELLIGENCE */}
+            <section className="admin-recent-section">
+              <div className="admin-section-header">
+                <div>
+                  <h2>Resolve AI Institutional Insights</h2>
+                  <p>Advisory interpretation of real database analytics, overdue commitments, and escalation patterns.</p>
+                </div>
+                <button
+                  type="button"
+                  className="admin-view-all"
+                  onClick={handleLoadAiInsights}
+                  disabled={aiInsightsLoading}
+                >
+                  {aiInsightsLoading ? 'Analyzing...' : 'Generate AI Insights'}
+                </button>
+              </div>
+              {aiInsightsError && (
+                <p style={{ color: '#92400e', background: '#fef3c7', padding: '10px 12px', borderRadius: '8px', fontSize: '13px' }}>
+                  {aiInsightsError}
+                </p>
+              )}
+              {aiInsights?.insights && (
+                <div style={{ display: 'grid', gap: '8px', fontSize: '13px', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                  <div><strong>Resolution-Time Patterns:</strong> {aiInsights.insights.resolutionTimePatterns}</div>
+                  {aiInsights.insights.recurringCategories?.length > 0 && (
+                    <div><strong>Recurring Categories:</strong> {aiInsights.insights.recurringCategories.join('; ')}</div>
+                  )}
+                  {aiInsights.insights.attentionAreas?.length > 0 && (
+                    <div><strong>Attention Areas:</strong> {aiInsights.insights.attentionAreas.join('; ')}</div>
+                  )}
+                  {aiInsights.deadlines?.overdueSummary && (
+                    <div><strong>Deadline &amp; Escalation Summary:</strong> {aiInsights.deadlines.overdueSummary}</div>
+                  )}
+                </div>
+              )}
+            </section>
+
           </div>
-
-        ) : activeMenu === 'Complaint Verification' ? (
-
-          /* COMPLAINT VERIFICATION */
-
-          <ComplaintVerification />
 
         ) : activeMenu === 'All Complaints' ? (
 
@@ -1051,11 +1600,11 @@ function AdminDashboard() {
 
           <AllComplaints globalSearchQuery={searchQuery} />
 
-        ) : activeMenu === 'Assign Complaints' ? (
+        ) : activeMenu === 'Audit Logs' ? (
 
-          /* ASSIGN COMPLAINTS */
+          /* AUDIT LOGS */
 
-          <AssignComplaints />
+          <AdminAuditLogs />
 
         ) : activeMenu === 'User Management' ? (
 
@@ -1112,6 +1661,7 @@ function AdminDashboard() {
 
       </main>
 
+      <ResolveAIAssistant />
     </div>
   );
 }

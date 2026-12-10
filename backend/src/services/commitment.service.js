@@ -3,6 +3,7 @@ import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { EscalationService } from './escalation.service.js';
 import { ApiError } from '../utils/errors.js';
+import { isFacultyRole, isHodRole, isSystemAdminRole } from '../utils/roles.js';
 
 /**
  * Valid status transitions for commitments.
@@ -89,7 +90,7 @@ export class CommitmentService {
       // 3. Determine and verify responsible user based on role and authorization
       let targetResponsibleUserId;
 
-      if (user.role === 'Staff') {
+      if (isFacultyRole(user.role)) {
         // Staff can only commit for complaints actively assigned to them
         if (complaint.current_assigned_to !== user.id) {
           throw ApiError.forbidden(
@@ -102,7 +103,7 @@ export class CommitmentService {
         }
 
         targetResponsibleUserId = user.id;
-      } else if (user.role === 'Department Head') {
+      } else if (isHodRole(user.role)) {
         // HOD boundary enforcement: Complaint must belong to HOD's department
         if (complaint.department_id !== user.department_id) {
           throw ApiError.forbidden(
@@ -116,7 +117,7 @@ export class CommitmentService {
             'Responsible staff member must be specified or complaint must have an assigned staff member.'
           );
         }
-      } else if (user.role === 'Administrator') {
+      } else if (isSystemAdminRole(user.role)) {
         targetResponsibleUserId = commitmentData.responsible_user_id || complaint.current_assigned_to;
         if (!targetResponsibleUserId) {
           throw ApiError.badRequest(
@@ -136,7 +137,7 @@ export class CommitmentService {
         [targetResponsibleUserId]
       );
 
-      if (!staffUsers || staffUsers.length === 0 || staffUsers[0].role_name !== 'Staff') {
+      if (!staffUsers || staffUsers.length === 0 || !isFacultyRole(staffUsers[0].role_name)) {
         throw ApiError.badRequest('Responsible user must be a registered Staff member.');
       }
 
@@ -146,7 +147,7 @@ export class CommitmentService {
         throw ApiError.badRequest('Cannot create commitment for an inactive staff member.');
       }
 
-      if (user.role === 'Department Head' && responsibleUser.department_id !== user.department_id) {
+      if (isHodRole(user.role) && responsibleUser.department_id !== user.department_id) {
         throw ApiError.forbidden(
           'Department Heads can only assign commitments to staff within their department.'
         );
@@ -463,7 +464,7 @@ export class CommitmentService {
       const currentStatus = commitment.status;
 
       // 1. Authorization check
-      if (user.role === 'Staff') {
+      if (isFacultyRole(user.role)) {
         if (commitment.responsible_user_id !== user.id) {
           throw ApiError.forbidden(
             'Access denied. Staff members can only update commitments assigned to them.'
@@ -479,7 +480,7 @@ export class CommitmentService {
         if (targetStatus === 'active') {
           throw ApiError.forbidden('Staff members cannot reopen commitments.');
         }
-      } else if (user.role === 'Department Head') {
+      } else if (isHodRole(user.role)) {
         if (
           commitment.responsible_department_id !== user.department_id &&
           commitment.complaint_department_id !== user.department_id

@@ -189,13 +189,15 @@ cd Campus-Resolve-Ledger
 # 2. Install backend dependencies
 cd backend
 npm install
-Copy-Item .env.example .env
-# Edit backend\.env with your local DB_USER, DB_PASSWORD, DB_NAME=campus_resolve_ledger_crl, and a 32+ char JWT_SECRET
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+# Generate a 64-char hex secret for JWT_SECRET:
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+# Edit backend\.env with your local DB_USER, DB_PASSWORD, DB_NAME=campus_resolve_ledger_crl, and the generated JWT_SECRET
 
 # 3. Install frontend dependencies
 cd ..\frontend
 npm install
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
 # Edit frontend\.env if your backend runs on a non-default URL
 ```
 
@@ -300,6 +302,7 @@ Designated local E2E test accounts in `campus_resolve_ledger_crl` (seeded by `ba
 
 ## P. Troubleshooting
 
+- **`[Security Error] JWT_SECRET environment variable is missing.` (or `< 32` chars):** Generate a strong key in PowerShell with `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` and set `JWT_SECRET=...` inside `backend/.env`.
 - **MySQL Connection Error / Missing Env Vars:** Ensure `backend/.env` exists with `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, and `JWT_SECRET` (`>= 32` chars).
 - **Port Already in Use (`5000` / `5173`):** Stop existing Node/Vite processes or set `PORT` in `backend/.env` and update `VITE_API_BASE_URL` in `frontend/.env`.
 - **CORS Errors:** Ensure `CLIENT_URL` in `backend/.env` matches the exact frontend origin (`http://localhost:5173`).

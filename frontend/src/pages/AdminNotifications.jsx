@@ -331,10 +331,6 @@ function AdminNotifications({ onViewComplaint }) {
           )}
         </div>
       </section>
-      <div className="an-info-note">
-        <Info size={16} />
-        These are sample frontend notifications. Live notifications will be connected to the database during backend integration.
-      </div>
     </div>
   );
 }

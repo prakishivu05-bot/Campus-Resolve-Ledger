@@ -308,7 +308,7 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
       submitted_by: 10
     };
 
-    test('9-15. Owner Student can accept: resolution becomes accepted, complaint closed, history & audits written', async () => {
+    test('9-15. Owner Student-only acceptance does NOT close complaint (awaits HOD confirmation)', async () => {
       const { mockPool, executedQueries, getTxState } = createMockDb({
         complaints: [mockComplaint],
         resolutions: [mockResolution],
@@ -323,11 +323,12 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         mockPool
       );
 
-      // 9 & 10. Resolution status becomes accepted
+      // Student-only acceptance must NOT close the complaint or mark resolution accepted
       assert.equal(res.decision, 'accepted');
-      assert.equal(res.resolution_status, 'accepted');
-      // 12. Complaint becomes closed
-      assert.equal(res.complaint_status, 'closed');
+      assert.equal(res.resolution_status, 'submitted');
+      assert.equal(res.complaint_status, 'awaiting_verification');
+      assert.equal(res.dual_confirmation_pending, true);
+      assert.equal(res.awaiting_role, 'Department Head');
       // 11. Verification row is returned and persisted
       assert.equal(res.verification.id, 601);
       assert.equal(res.verification.verification_status, 'accepted');
@@ -336,9 +337,12 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
       assert.equal(tx.txBegun, true);
       assert.equal(tx.txCommitted, true);
 
-      // Verify Resolution UPDATE
+      // Verify Resolution & Complaint were NOT closed
       const resUpdate = executedQueries.find((q) => q.sql.includes('UPDATE resolutions') && q.sql.includes("'accepted'"));
-      assert.ok(resUpdate, 'Resolution must be updated to accepted');
+      assert.equal(resUpdate, undefined, 'Resolution must remain submitted without HOD confirmation');
+
+      const cmpUpdate = executedQueries.find((q) => q.sql.includes('UPDATE complaints') && q.sql.includes("status = 'closed'"));
+      assert.equal(cmpUpdate, undefined, 'Complaint must NOT be closed on Student-only confirmation');
 
       // Verify Verification INSERT
       const verInsert = executedQueries.find((q) => q.sql.includes('INSERT INTO resolution_verifications'));
@@ -346,28 +350,51 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
       assert.equal(verInsert.params[1], 50); // verified_by
       assert.ok(verInsert.params[2].includes('Work looks clean')); // remarks
 
-      // 13. Complaint UPDATE populates closed_at
+      // Acceptance audit entry written
+      const auditInserts = executedQueries.filter((q) => q.sql.includes('INSERT INTO audit_logs'));
+      assert.equal(auditInserts.length, 1);
+      assert.equal(auditInserts[0].params[3], 'resolution_accepted');
+    });
+
+    test('15b. Dual confirmation: Owner Student acceptance WITH prior HOD confirmation closes complaint', async () => {
+      const { mockPool, executedQueries, getTxState } = createMockDb({
+        complaints: [mockComplaint],
+        resolutions: [mockResolution],
+        verifications: [{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }],
+        insertVerificationId: 602
+      });
+
+      const res = await ResolutionService.verifyResolution(
+        101,
+        { decision: 'accepted', remarks: 'Work looks clean and fully functional. Thank you!' },
+        studentOwner,
+        '127.0.0.1',
+        mockPool
+      );
+
+      assert.equal(res.decision, 'accepted');
+      assert.equal(res.resolution_status, 'accepted');
+      assert.equal(res.complaint_status, 'closed');
+      assert.equal(res.verification.id, 602);
+
+      const tx = getTxState();
+      assert.equal(tx.txBegun, true);
+      assert.equal(tx.txCommitted, true);
+
+      const resUpdate = executedQueries.find((q) => q.sql.includes('UPDATE resolutions') && q.sql.includes("'accepted'"));
+      assert.ok(resUpdate, 'Resolution must be updated to accepted');
+
       const cmpUpdate = executedQueries.find((q) => q.sql.includes('UPDATE complaints') && q.sql.includes("status = 'closed'"));
       assert.ok(cmpUpdate.sql.includes('closed_at = CURRENT_TIMESTAMP'), 'closed_at must be populated');
 
-      // 14. Status history written
       const histInsert = executedQueries.find((q) => q.sql.includes('INSERT INTO complaint_status_history'));
-      assert.equal(histInsert.params[0], 1); // complaint_id
-      assert.equal(histInsert.params[1], 50); // changed_by
+      assert.equal(histInsert.params[0], 1);
+      assert.equal(histInsert.params[1], 50);
 
-      // 15. Both acceptance and closure audit entries are written
       const auditInserts = executedQueries.filter((q) => q.sql.includes('INSERT INTO audit_logs'));
       assert.equal(auditInserts.length, 2);
-
-      const resAudit = auditInserts.find((q) => q.params[3] === 'resolution_accepted');
-      assert.equal(resAudit.params[0], 50);
-      assert.equal(resAudit.params[1], 'resolution');
-      assert.equal(resAudit.params[2], 101);
-
-      const cmpAudit = auditInserts.find((q) => q.params[3] === 'complaint_closed');
-      assert.equal(cmpAudit.params[0], 50);
-      assert.equal(cmpAudit.params[1], 'complaint');
-      assert.equal(cmpAudit.params[2], 1);
+      assert.ok(auditInserts.find((q) => q.params[3] === 'resolution_accepted'));
+      assert.ok(auditInserts.find((q) => q.params[3] === 'complaint_closed'));
     });
   });
 
@@ -615,6 +642,7 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
       const { mockPool, getTxState } = createMockDb({
         complaints: [mockComplaint],
         resolutions: [mockResolution],
+        verifications: [{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }],
         failOnQuery: 'UPDATE complaints' // Simulates failure during closure update
       });
 
@@ -678,13 +706,18 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
       resolution_description: 'Fix completed'
     };
 
-    function createStatefulMockDb({ initialResolutionStatus = 'submitted', initialComplaintStatus = 'awaiting_verification' } = {}) {
+    function createStatefulMockDb({
+      initialResolutionStatus = 'submitted',
+      initialComplaintStatus = 'awaiting_verification',
+      initialVerifications = [{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]
+    } = {}) {
       let resolutionStatus = initialResolutionStatus;
       let complaintStatus = initialComplaintStatus;
       let closedAt = null;
       let txBegun = false;
       let txCommitted = false;
       let txRolledBack = false;
+      const existingVerifications = [...initialVerifications];
       const verifications = [];
       const statusHistory = [];
       const auditLogs = [];
@@ -695,6 +728,9 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => { txRolledBack = true; },
         release: () => {},
         query: async (sql, params) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [existingVerifications];
+          }
           if (sql.includes('FROM resolutions')) {
             return [[{
               id: 101,
@@ -898,17 +934,20 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => { txRolledBack = true; },
         release: () => {},
         query: async (sql, params) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [[{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
+          }
           if (sql.includes('FROM resolutions')) {
             return [[mockResolution]];
           }
           if (sql.includes('FROM complaints')) {
             return [[mockComplaint]];
           }
-          if (sql.includes('UPDATE resolutions')) {
-            writeOccurred = true;
-            return [{ affectedRows: 1 }];
-          }
           if (sql.includes('INSERT INTO resolution_verifications')) {
+            writeOccurred = true;
+            return [{ insertId: 701 }];
+          }
+          if (sql.includes('UPDATE resolutions')) {
             throw new Error('Simulated verification insert error to test rollback');
           }
           return [[]];
@@ -946,6 +985,9 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => { txRolledBack = true; },
         release: () => {},
         query: async (sql, params) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [[{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
+          }
           if (sql.includes('FROM resolutions')) {
             return [[mockResolution]];
           }
@@ -997,6 +1039,9 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => { txRolledBack = true; },
         release: () => {},
         query: async (sql, params) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [[{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
+          }
           if (sql.includes('FROM resolutions')) {
             return [[mockResolution]];
           }
@@ -1152,6 +1197,9 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => { rollbackCalled = true; },
         release: () => { releasedCalled = true; },
         query: async (sql, params) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [[{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
+          }
           if (sql.includes('FROM resolutions')) return [[mockResolution]];
           if (sql.includes('FROM complaints')) return [[mockComplaint]];
           if (sql.includes('UPDATE resolutions')) {
@@ -1204,6 +1252,9 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => { rollbackCalled = true; },
         release: () => { releasedCalled = true; },
         query: async (sql, params) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [[{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
+          }
           if (sql.includes('FROM resolutions')) return [[mockResolution]];
           if (sql.includes('FROM complaints')) return [[mockComplaint]];
           if (sql.includes('UPDATE resolutions')) {
@@ -1260,6 +1311,9 @@ describe('Task 8.2B — Student Resolution Verification & Complaint Closure (Uni
         rollback: async () => {},
         release: () => {},
         query: async (sql) => {
+          if (sql.includes('FROM resolution_verifications')) {
+            return [[{ id: 500, resolution_id: 101, verified_by: 20, verifier_role: 'Department Head', is_legacy: 0, verification_status: 'accepted' }]];
+          }
           if (sql.includes('FROM resolutions')) return [[mockResolution]];
           if (sql.includes('FROM complaints')) return [[mockComplaint]];
           if (sql.includes('UPDATE resolutions')) return [{ affectedRows: 1 }];

@@ -6,6 +6,7 @@
 import { z } from 'zod';
 import { asyncHandler } from '../utils/async-handler.js';
 import { ApiError } from '../utils/errors.js';
+import { isSystemAdminRole, isHodRole, isFacultyRole } from '../utils/roles.js';
 import {
   getStudentAnalytics,
   getStaffAnalytics,
@@ -48,9 +49,9 @@ export const studentAnalytics = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/analytics/staff — Staff role only
+// GET /api/analytics/staff — Faculty / Staff role only
 export const staffAnalytics = asyncHandler(async (req, res) => {
-  if (req.user.role !== 'Staff') {
+  if (!isFacultyRole(req.user?.role)) {
     throw new ApiError(403, 'Access denied. Staff role required.');
   }
 
@@ -63,9 +64,9 @@ export const staffAnalytics = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/analytics/hod — Department Head only
+// GET /api/analytics/hod — Department Head / HOD only
 export const hodAnalytics = asyncHandler(async (req, res) => {
-  if (req.user.role !== 'Department Head') {
+  if (!isHodRole(req.user?.role)) {
     throw new ApiError(403, 'Access denied. Department Head role required.');
   }
 
@@ -82,9 +83,9 @@ export const hodAnalytics = asyncHandler(async (req, res) => {
   });
 });
 
-// GET /api/analytics/admin — Administrator only
+// GET /api/analytics/admin — System Admin / Administrator only
 export const adminAnalytics = asyncHandler(async (req, res) => {
-  if (req.user.role !== 'Administrator') {
+  if (!isSystemAdminRole(req.user.role)) {
     throw new ApiError(403, 'Access denied. Administrator role required.');
   }
 

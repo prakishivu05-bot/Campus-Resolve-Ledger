@@ -223,6 +223,21 @@ export function AuthProvider({ children }) {
     }
   };
 
+  /**
+   * Updates login credentials (email, phone, and/or password) for the authenticated user.
+   */
+  const updateCredentials = async (payload) => {
+    const res = await api.patch('/auth/credentials', payload);
+    const updatedUser = res?.data?.user;
+    if (updatedUser) {
+      setUser(updatedUser);
+      try {
+        sessionStorage.setItem(STORAGE_KEY_USER, JSON.stringify(updatedUser));
+      } catch {}
+    }
+    return updatedUser;
+  };
+
   const contextValue = {
     user,
     token,
@@ -232,6 +247,7 @@ export function AuthProvider({ children }) {
     register,
     logout,
     fetchCurrentUser,
+    updateCredentials,
     isAuthenticated: Boolean(user && token)
   };
 

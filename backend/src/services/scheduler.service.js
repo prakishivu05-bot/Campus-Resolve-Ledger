@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { loadEscalationPolicy } from '../config/escalation-policy.js';
 import { NotificationService } from './notification.service.js';
 import { AuditService } from './audit.service.js';
+import { extractDeadlineFromStatusRemarks } from './ai/ai-deadline.service.js';
 
 const ADVISORY_LOCK_NAME = 'crl_escalation_scheduler';
 
@@ -27,6 +28,23 @@ export class SchedulerService {
     if (ids === undefined || ids === null) return { clause: '', params: [], skip: false };
     if (!Array.isArray(ids) || ids.length === 0) return { clause: '', params: [], skip: true };
     return { clause: ` AND ${columnSql} IN (?)`, params: [ids], skip: false };
+  }
+
+  static async _getActiveUsersByRoles(connection, roleNames = []) {
+    if (!Array.isArray(roleNames) || roleNames.length === 0) return [];
+    try {
+      const [rows] = await connection.query(
+        `SELECT u.id
+         FROM users u
+         JOIN roles r ON u.role_id = r.id
+         WHERE r.role_name IN (?) AND u.is_active = 1
+         ORDER BY u.id ASC`,
+        [roleNames]
+      );
+      return Array.isArray(rows) ? rows.map((r) => Number(r.id)).filter((id) => Number.isInteger(id) && id > 0) : [];
+    } catch {
+      return [];
+    }
   }
 
   static async _getActiveAdmins(connection) {
@@ -116,6 +134,7 @@ export class SchedulerService {
          cm.complaint_id,
          cm.current_deadline,
          c.complaint_code,
+         COALESCE(c.department_id, cm.responsible_department_id) AS department_id,
          COALESCE(
            (SELECT ca.assigned_to
             FROM complaint_assignments ca
@@ -153,24 +172,131 @@ export class SchedulerService {
           continue;
         }
 
-        const dispatched = await this._dispatchReminderAtomic(conn, {
-          reminderType: 'deadline_reminder_approaching',
-          entityType: 'commitment',
-          entityId: row.commitment_id,
-          referenceAt: locked[0].current_deadline,
-          recipientUserId: row.recipient_user_id,
-          complaintId: row.complaint_id,
-          commitmentId: row.commitment_id,
-          title: 'Commitment Deadline Approaching',
-          message: `Commitment #${row.commitment_id} for complaint ${row.complaint_code || row.complaint_id} is due within ${policy.REMINDER_DEADLINE_HOURS} hours.`
-        });
+        const recipients = new Set();
+        if (row.recipient_user_id) recipients.add(Number(row.recipient_user_id));
+        if (row.department_id) {
+          const { recipientIds } = await this._resolveDepartmentRecipients(conn, row.department_id);
+          for (const hodId of recipientIds) recipients.add(Number(hodId));
+        }
+        const oversightIds = await this._getActiveUsersByRoles(conn, ['Faculty Admin', 'Management']);
+        for (const oversightId of oversightIds) recipients.add(Number(oversightId));
+
+        const hoursLeft = Math.max(
+          1,
+          Math.ceil((new Date(locked[0].current_deadline).getTime() - Date.now()) / (60 * 60 * 1000))
+        );
+        const daysLabel = hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} day(s)` : `${hoursLeft} hour(s)`;
+        let tierType = 'deadline_reminder_approaching';
+        if (!Array.isArray(scope?.commitmentIds)) {
+          if (hoursLeft <= 4) tierType = 'deadline_reminder_due_today';
+          else if (hoursLeft <= 24) tierType = 'deadline_reminder_1d';
+          else if (hoursLeft <= 48) tierType = 'deadline_reminder_2d';
+        }
+        const deadlineFormatted = new Date(locked[0].current_deadline).toLocaleDateString('en-GB');
+
+        for (const recipientId of recipients) {
+          const dispatched = await this._dispatchReminderAtomic(conn, {
+            reminderType: tierType,
+            entityType: 'commitment',
+            entityId: row.commitment_id,
+            referenceAt: locked[0].current_deadline,
+            recipientUserId: recipientId,
+            complaintId: row.complaint_id,
+            commitmentId: row.commitment_id,
+            title: hoursLeft <= 24 ? 'Urgent Deadline Reminder' : 'Deadline Approaching Reminder',
+            message: `Complaint ${row.complaint_code || row.complaint_id} (Commitment #${row.commitment_id}) is due in ~${daysLabel} (Deadline: ${deadlineFormatted}). Next action: complete & verify resolution before deadline.`
+          });
+          if (dispatched) summary.dispatchedReminders += 1;
+        }
 
         await conn.commit();
-        if (dispatched) summary.dispatchedReminders += 1;
       } catch (err) {
         await conn.rollback().catch(() => {});
         summary.failures += 1;
         logStructured('error', 'r1_reminder_failed', { commitmentId: row.commitment_id, error: err.message });
+      } finally {
+        conn.release();
+      }
+    }
+
+    // Also notify Faculty Admin, HOD, and Management ~3 days prior for open complaints
+    // carrying an AI-assigned deadline before a commitment row is created.
+    if (!Array.isArray(scope?.commitmentIds)) {
+      await this._processR1ComplaintAiDeadlines(dbPool, policy, summary);
+    }
+  }
+
+  static async _processR1ComplaintAiDeadlines(dbPool, policy, summary) {
+    let candidates = [];
+    try {
+      const [rows] = await dbPool.query(
+        `SELECT
+           c.id AS complaint_id,
+           c.complaint_code,
+           c.department_id,
+           sh.remarks AS initial_remarks
+         FROM complaints c
+         JOIN complaint_status_history sh
+           ON sh.complaint_id = c.id AND sh.previous_status IS NULL
+         WHERE c.status NOT IN ('resolved', 'closed', 'rejected')
+           AND (sh.remarks LIKE '%AI-assigned deadline:%' OR sh.remarks LIKE '%Requested deadline:%')
+           AND NOT EXISTS (
+             SELECT 1 FROM commitments cm WHERE cm.complaint_id = c.id
+           )`
+      );
+      candidates = Array.isArray(rows) ? rows : [];
+    } catch {
+      return;
+    }
+
+    const nowMs = Date.now();
+    const windowMs = policy.REMINDER_DEADLINE_HOURS * 60 * 60 * 1000;
+
+    for (const row of candidates) {
+      const extracted = extractDeadlineFromStatusRemarks(row.initial_remarks);
+      if (!extracted) continue;
+      const normalized = extracted.includes(' ') && !extracted.includes('T') ? `${extracted.replace(' ', 'T')}Z` : extracted;
+      const deadlineDate = new Date(normalized);
+      if (Number.isNaN(deadlineDate.getTime())) continue;
+
+      const msLeft = deadlineDate.getTime() - nowMs;
+      if (msLeft <= 0 || msLeft > windowMs) continue;
+
+      summary.eligibleReminders += 1;
+      const conn = await dbPool.getConnection();
+      try {
+        await conn.beginTransaction();
+        const recipients = new Set();
+        if (row.department_id) {
+          const { recipientIds } = await this._resolveDepartmentRecipients(conn, row.department_id);
+          for (const hodId of recipientIds) recipients.add(Number(hodId));
+        }
+        const oversightIds = await this._getActiveUsersByRoles(conn, ['Faculty Admin', 'Management']);
+        for (const oversightId of oversightIds) recipients.add(Number(oversightId));
+
+        const hoursLeft = Math.max(1, Math.ceil(msLeft / (60 * 60 * 1000)));
+        const daysLabel = hoursLeft >= 24 ? `${Math.ceil(hoursLeft / 24)} day(s)` : `${hoursLeft} hour(s)`;
+        const referenceAt = deadlineDate.toISOString().slice(0, 19).replace('T', ' ');
+
+        for (const recipientId of recipients) {
+          const dispatched = await this._dispatchReminderAtomic(conn, {
+            reminderType: 'deadline_reminder_approaching',
+            entityType: 'complaint',
+            entityId: row.complaint_id,
+            referenceAt,
+            recipientUserId: recipientId,
+            complaintId: row.complaint_id,
+            commitmentId: null,
+            title: '3-Day Deadline Reminder',
+            message: `Complaint ${row.complaint_code || row.complaint_id} has an AI-assigned deadline due in ~${daysLabel} (${policy.REMINDER_DEADLINE_HOURS}h window).`
+          });
+          if (dispatched) summary.dispatchedReminders += 1;
+        }
+        await conn.commit();
+      } catch (err) {
+        await conn.rollback().catch(() => {});
+        summary.failures += 1;
+        logStructured('error', 'r1_complaint_ai_reminder_failed', { complaintId: row.complaint_id, error: err.message });
       } finally {
         conn.release();
       }
@@ -314,6 +440,7 @@ export class SchedulerService {
          cm.complaint_id,
          cm.current_deadline,
          c.complaint_code,
+         COALESCE(c.department_id, cm.responsible_department_id) AS department_id,
          COALESCE(c.department_id, cm.responsible_department_id) AS department_id,
          COALESCE(
            (SELECT ca.assigned_to

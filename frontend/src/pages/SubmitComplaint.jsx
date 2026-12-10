@@ -23,8 +23,12 @@ function SubmitComplaint({ onSuccess }) {
       // addComplaint strictly extracts and maps backend-authorized fields
       const newComplaint = await addComplaint(issueData);
 
+      const deadlineNote =
+        newComplaint?.deadline && newComplaint.deadline !== 'Not assigned yet'
+          ? `\nAI-Assigned Deadline: ${newComplaint.deadline}`
+          : '';
       alert(
-        `Complaint submitted successfully!\n\nYour Complaint ID: ${newComplaint.complaint_code || newComplaint.id}\n\nYou can track its progress under My Complaints.`
+        `Complaint submitted successfully!\n\nYour Complaint ID: ${newComplaint.complaint_code || newComplaint.id}${deadlineNote}\n\nYou can track its progress under My Complaints.`
       );
 
       if (typeof onSuccess === 'function') {

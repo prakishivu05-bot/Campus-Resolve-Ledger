@@ -12,8 +12,9 @@ describe('Deadline Extension API Routes Integration Tests', () => {
   const originalPoolGetConnection = pool.getConnection;
 
   const baseNow = Date.now();
-  const currentDeadlineIso = '2026-11-28 17:00:00';
-  const laterDeadlineIso = '2026-12-05 18:00:00';
+  const toMysqlDateTime = (ms) => new Date(ms).toISOString().slice(0, 19).replace('T', ' ');
+  const currentDeadlineIso = toMysqlDateTime(baseNow + 7 * 24 * 60 * 60 * 1000);
+  const laterDeadlineIso = toMysqlDateTime(baseNow + 14 * 24 * 60 * 60 * 1000);
 
   // Users setup
   const staffUser = {

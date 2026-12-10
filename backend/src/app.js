@@ -14,12 +14,26 @@ import departmentRoutes from './routes/department.routes.js';
 import categoryRoutes from './routes/category.routes.js';
 import analyticsRoutes from './routes/analytics.routes.js';
 import escalationRoutes from './routes/escalation.routes.js';
+import aiRoutes from './routes/ai.routes.js';
+import lifecycleV2Routes from './routes/lifecycle-v2.routes.js';
+import auditRoutes from './routes/audit.routes.js';
+import healthRoutes from './routes/health.routes.js';
+import phase2Routes from './routes/phase2.routes.js';
 import { errorHandler } from './middleware/error-handler.js';
 import { ApiError } from './utils/errors.js';
 
 dotenv.config();
 
 const app = express();
+
+// Trust single immediate reverse proxy hop (e.g. Render) when in production or explicitly configured
+const trustProxyEnv = process.env.TRUST_PROXY;
+if (trustProxyEnv !== undefined && trustProxyEnv !== '') {
+  const parsedHops = Number(trustProxyEnv);
+  app.set('trust proxy', Number.isInteger(parsedHops) && parsedHops >= 0 ? parsedHops : 1);
+} else if (process.env.NODE_ENV === 'production') {
+  app.set('trust proxy', 1);
+}
 
 // Security HTTP headers
 app.use(helmet());
@@ -39,7 +53,7 @@ app.use(
 app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-// Health check endpoint
+// Health check endpoints
 app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
@@ -47,6 +61,7 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+app.use('/api/health', healthRoutes);
 
 // Mount authentication, complaint, commitment, and extension routes
 app.use('/api/auth', authRoutes);
@@ -61,6 +76,10 @@ app.use('/api/departments', departmentRoutes);
 app.use('/api/categories', categoryRoutes);
 app.use('/api/analytics', analyticsRoutes);
 app.use('/api/escalations', escalationRoutes);
+app.use('/api/ai', aiRoutes);
+app.use('/api/lifecycle', lifecycleV2Routes);
+app.use('/api/audit-logs', auditRoutes);
+app.use('/api/phase2', phase2Routes);
 
 // Catch-all handler for unknown endpoints (404)
 app.use((req, res, next) => {

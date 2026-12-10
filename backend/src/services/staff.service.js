@@ -1,5 +1,6 @@
 import pool from '../config/database.js';
 import { ApiError } from '../utils/errors.js';
+import { isHodRole, isSystemAdminRole, isFacultyRole } from '../utils/roles.js';
 
 export class StaffService {
   /**
@@ -10,13 +11,13 @@ export class StaffService {
    * @param {object} [dbPool] - Database connection pool.
    */
   static async getStaffDirectory(query, user, dbPool = pool) {
-    if (user.role === 'Student' || user.role === 'Staff') {
+    if (user.role === 'Student' || isFacultyRole(user.role)) {
       throw ApiError.forbidden('Access denied. Staff directory is restricted to Administrators and Department Heads.');
     }
 
     let targetDepartmentId = null;
 
-    if (user.role === 'Department Head') {
+    if (isHodRole(user.role)) {
       if (!user.department_id) {
         throw ApiError.badRequest('Department Head account has no assigned department.');
       }
@@ -30,7 +31,7 @@ export class StaffService {
       }
 
       targetDepartmentId = user.department_id;
-    } else if (user.role === 'Administrator') {
+    } else if (isSystemAdminRole(user.role)) {
       targetDepartmentId = query.department_id || null;
     } else {
       throw ApiError.forbidden('Access denied.');
@@ -45,21 +46,44 @@ export class StaffService {
         u.phone,
         u.department_id,
         d.department_name,
-        u.is_active
+        r.role_name AS designation,
+        u.is_active,
+        (SELECT COUNT(*)
+         FROM complaint_assignments ca
+         JOIN complaints c ON ca.complaint_id = c.id
+         WHERE ca.assigned_to = u.id
+           AND ca.unassigned_at IS NULL
+           AND c.status NOT IN ('resolved', 'closed', 'rejected')) AS active_assignments_count,
+        (SELECT COUNT(*)
+         FROM complaint_assignments ca
+         JOIN complaints c ON ca.complaint_id = c.id
+         WHERE ca.assigned_to = u.id
+           AND ca.unassigned_at IS NULL
+           AND c.status IN ('assigned', 'reopened')) AS pending_workload_count
       FROM users u
       JOIN roles r ON u.role_id = r.id
       LEFT JOIN departments d ON u.department_id = d.id
-      WHERE r.role_name = 'Staff'
+      WHERE r.role_name IN ('Staff', 'Faculty')
         AND u.is_active = 1
     `;
 
     if (targetDepartmentId) {
-      sql += ' AND u.department_id = ?';
+      if (isHodRole(user.role)) {
+        sql += ' AND (u.department_id = ? OR u.department_id IS NULL)';
+      } else {
+        sql += ' AND u.department_id = ?';
+      }
       params.push(targetDepartmentId);
-    } else if (user.role === 'Administrator' && query.assignment_status === 'unassigned') {
+    } else if (isSystemAdminRole(user.role) && query.assignment_status === 'unassigned') {
       sql += ' AND u.department_id IS NULL';
-    } else if (user.role === 'Administrator' && query.assignment_status === 'assigned') {
+    } else if (isSystemAdminRole(user.role) && query.assignment_status === 'assigned') {
       sql += ' AND u.department_id IS NOT NULL';
+    }
+
+    if (query.search && String(query.search).trim() !== '') {
+      const pattern = `%${String(query.search).trim()}%`;
+      sql += ' AND (u.full_name LIKE ? OR u.email LIKE ? OR COALESCE(u.phone, \'\') LIKE ?)';
+      params.push(pattern, pattern, pattern);
     }
 
     sql += ' ORDER BY u.full_name ASC';
@@ -73,6 +97,9 @@ export class StaffService {
       phone: staff.phone,
       department_id: staff.department_id,
       department_name: staff.department_name || 'Unassigned Department',
+      designation: staff.designation || 'Faculty',
+      active_assignments_count: Number(staff.active_assignments_count || 0),
+      pending_workload_count: Number(staff.pending_workload_count || 0),
       is_assigned: Boolean(staff.department_id),
       is_active: Boolean(staff.is_active)
     }));

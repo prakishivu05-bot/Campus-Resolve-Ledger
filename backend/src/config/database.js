@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import mysql from 'mysql2/promise';
 import dotenv from 'dotenv';
 
@@ -7,9 +9,20 @@ dotenv.config();
 /**
  * Validates database configuration.
  * Does not fall back to insecure defaults (e.g. root with blank password).
+ * Supports optional TLS for managed cloud MySQL when DB_SSL=true.
  */
-export function getDbConfig() {
-  const { DB_HOST, DB_PORT, DB_USER, DB_PASSWORD, DB_NAME, DB_CONNECTION_LIMIT } = process.env;
+export function getDbConfig(env = process.env) {
+  const {
+    DB_HOST,
+    DB_PORT,
+    DB_USER,
+    DB_PASSWORD,
+    DB_NAME,
+    DB_CONNECTION_LIMIT,
+    DB_SSL,
+    DB_SSL_CA,
+    DB_SSL_CA_PATH
+  } = env;
 
   const missing = [];
   if (!DB_HOST) missing.push('DB_HOST');
@@ -24,7 +37,7 @@ export function getDbConfig() {
     );
   }
 
-  return {
+  const config = {
     host: DB_HOST,
     port: parseInt(DB_PORT, 10) || 3306,
     user: DB_USER,
@@ -37,6 +50,25 @@ export function getDbConfig() {
     enableKeepAlive: true,
     keepAliveInitialDelay: 10000
   };
+
+  if (String(DB_SSL || '').toLowerCase() === 'true') {
+    const sslConfig = { rejectUnauthorized: true };
+    if (DB_SSL_CA && String(DB_SSL_CA).trim()) {
+      sslConfig.ca = String(DB_SSL_CA).replace(/\\n/g, '\n');
+    } else if (DB_SSL_CA_PATH && String(DB_SSL_CA_PATH).trim()) {
+      const resolvedCaPath = path.resolve(String(DB_SSL_CA_PATH).trim());
+      try {
+        sslConfig.ca = fs.readFileSync(resolvedCaPath, 'utf8');
+      } catch {
+        throw new Error(
+          `[Database Configuration Error] Unable to read DB_SSL_CA_PATH file at '${resolvedCaPath}'.`
+        );
+      }
+    }
+    config.ssl = sslConfig;
+  }
+
+  return config;
 }
 
 /**

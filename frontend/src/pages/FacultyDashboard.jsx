@@ -1,8 +1,21 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { loadPortalAppearance } from '../utils/portalAppearance';
 import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
 import api from '../utils/api';
+import {
+  startLifecycleInvestigation,
+  submitLifecycleResolution,
+  addLifecycleProgressNote,
+  formatLifecycleError
+} from '../utils/lifecycle-api';
+import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import {
+  getUserFirstName,
+  getUserFullName,
+  getUserInitials,
+} from '../utils/user-display';
 
 import {
   ShieldCheck,
@@ -32,17 +45,20 @@ import './FacultyDashboard.css';
 import IssueForm from '../components/issues/IssueForm';
 import IssueCard from '../components/issues/IssueCard';
 import IssueDetails from '../components/issues/IssueDetails';
+import ComplaintLifecycleTimeline from '../components/common/ComplaintLifecycleTimeline';
 import FacultyNotifications from './FacultyNotifications';
 import FacultyMyProfile from './FacultyMyProfile';
 import FacultySettings from './FacultySettings';
 
 function FacultyDashboard() {
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { user, logout } = useAuth();
   const {
     complaints = [],
     loading,
     error,
     fetchComplaints,
+    addComplaint,
     updateComplaint,
     fetchCommitmentsForComplaint,
     createCommitment,
@@ -66,17 +82,18 @@ function FacultyDashboard() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [submittingIssue, setSubmittingIssue] = useState(false);
+  const [submitFeedback, setSubmitFeedback] = useState(null);
 
-  // FACULTY REPORTED ISSUES
-  const [sampleReportedIssues, setSampleReportedIssues] = useState([]);
-
-  // Combine live complaints submitted by Faculty with any local submissions.
-  const reportedIssues = [
-    ...complaints.filter(
-      (complaint) => complaint.submitterRole === 'Faculty' || complaint.submitterRole === 'Staff'
-    ),
-    ...sampleReportedIssues,
-  ];
+  // Live complaints submitted by this Faculty user from backend
+  const reportedIssues = complaints.filter((complaint) => {
+    const reporterId = Number(
+      complaint.reporterUserId || complaint.reporter_user_id || complaint.studentId || complaint.student_id
+    );
+    if (user?.id && reporterId === Number(user.id)) return true;
+    const role = String(complaint.submitterRole || complaint.reporter_role || '').toLowerCase();
+    return (role === 'faculty' || role === 'staff') && (!reporterId || reporterId === Number(user?.id));
+  });
 
   // Derive the selected issue from the latest shared data instead of
   // copying it into state. This keeps the details panel current without
@@ -90,8 +107,16 @@ function FacultyDashboard() {
 
   useEffect(() => {
     if (complaints) {
+      const onlyAssignedToMe = complaints.filter((c) => {
+        if (!user?.id) return false;
+        if (c.current_assigned_to !== undefined && c.current_assigned_to !== null) {
+          return Number(c.current_assigned_to) === Number(user.id);
+        }
+        const reporterId = Number(c.reporterUserId || c.reporter_user_id || c.studentId || c.student_id);
+        return !reporterId || reporterId !== Number(user.id);
+      });
       setAssignedIssues(
-        complaints.map((c) => ({
+        onlyAssignedToMe.map((c) => ({
           ...c,
           assignedPerson: c.assignedTo || 'Assigned to Me',
           deadline: c.deadline || 'Not assigned yet',
@@ -100,7 +125,7 @@ function FacultyDashboard() {
         }))
       );
     }
-  }, [complaints]);
+  }, [complaints, user?.id]);
 
   // ASSIGNED ISSUE PAGE STATE
   const [assignedSearchTerm, setAssignedSearchTerm] = useState('');
@@ -134,6 +159,7 @@ function FacultyDashboard() {
   const [selectedCommitmentId, setSelectedCommitmentId] = useState('');
   const [evidenceFiles, setEvidenceFiles] = useState([]);
   const [submittingResolution, setSubmittingResolution] = useState(false);
+  const [resolutionFeedback, setResolutionFeedback] = useState(null);
   const [downloadingAttachmentId, setDownloadingAttachmentId] = useState(null);
 
   // Load all commitments across assigned issues for dashboard metrics
@@ -437,72 +463,31 @@ function FacultyDashboard() {
     { name: 'Notifications', icon: Bell },
   ];
 
-  // HANDLE ISSUE SUBMISSION
-  const handleIssueSubmit = (issueData) => {
-    const now = new Date();
-    const date = now.toLocaleDateString('en-GB');
-
-    // Generate the next complaint ID from the centralized complaint list.
-    const highestComplaintNumber = complaints.reduce((highest, complaint) => {
-      const match = String(complaint.id || '').match(/^CLR-(\d+)$/);
-      return match ? Math.max(highest, Number(match[1])) : highest;
-    }, 0);
-
-    const complaintId = `CLR-${String(highestComplaintNumber + 1).padStart(4, '0')}`;
-
-    // Store only attachment names in localStorage, not browser File objects.
-    const attachmentNames = (issueData.files || []).map((file) =>
-      typeof file === 'string' ? file : file.name
-    );
-
-    const newComplaint = {
-      id: complaintId,
-      title: issueData.title.trim(),
-      description: issueData.description.trim(),
-      student: 'Faculty Member',
-      submittedBy: 'Faculty Member',
-      submitterName: 'Faculty Member',
-      submitterRole: 'Faculty',
-      facultyName: 'Faculty Member',
-      usn: 'N/A',
-      submitterId: 'FACULTY',
-      department: issueData.department || 'Not specified',
-      category: issueData.category,
-      priority: issueData.priority,
-      date,
-      submittedDate: date,
-      createdAt: now.toISOString(),
-      location: issueData.location,
-      attachment: attachmentNames[0] || 'No attachment',
-      attachments: attachmentNames,
-      isConfidential: Boolean(issueData.isConfidential),
-      status: 'Pending Verification',
-      adminVerification: 'Pending',
-      hodVerification: 'Not Required',
-      verificationRoute: null,
-      assignedDepartment: 'Not assigned yet',
-      assignedPerson: 'Not assigned yet',
-      deadline: 'Not assigned yet',
-      resolutionEvidence: [],
-      history: [
-        {
-          action: 'Complaint Submitted',
-          description: 'Faculty member submitted a new complaint.',
-          performedBy: 'Faculty Member',
-          role: 'Faculty',
-          date: now.toISOString(),
-        },
-      ],
-    };
-
-    // Add the same complaint to the shared store used by the Admin dashboard.
-    setComplaints((previousComplaints) => [
-      ...previousComplaints,
-      newComplaint,
-    ]);
-
-    setActiveMenu('My Reported Issues');
-    alert(`Your complaint has been submitted successfully. Complaint ID: ${complaintId}`);
+  // HANDLE ISSUE SUBMISSION (persists via POST /api/complaints)
+  const handleIssueSubmit = async (issueData) => {
+    if (submittingIssue) return;
+    setSubmittingIssue(true);
+    setSubmitFeedback(null);
+    try {
+      const created = await addComplaint(issueData);
+      if (typeof fetchComplaints === 'function') {
+        await fetchComplaints().catch((refreshErr) => {
+          console.warn('Could not refresh complaints after submission:', refreshErr);
+        });
+      }
+      const createdCode = created?.complaint_code || created?.id || 'Submitted';
+      setSubmitFeedback({
+        type: 'success',
+        message: `Your complaint has been submitted successfully. Complaint ID: ${createdCode}`,
+      });
+      setActiveMenu('My Reported Issues');
+    } catch (err) {
+      const message = err?.message || 'Unable to submit complaint. Please verify all fields and try again.';
+      setSubmitFeedback({ type: 'error', message });
+      throw err;
+    } finally {
+      setSubmittingIssue(false);
+    }
   };
 
   // HANDLE NAVIGATION
@@ -562,24 +547,9 @@ function FacultyDashboard() {
     setSidebarOpen(false);
   };
 
-  // UPDATE REPORTED ISSUE IN THE SHARED STORE OR PRESERVED SAMPLE DATA
+  // UPDATE REPORTED ISSUE IN THE SHARED STORE
   const updateReportedIssue = (issueId, updates) => {
-    const isSharedComplaint = complaints.some(
-      (item) => String(item.id) === String(issueId) && item.submitterRole === 'Faculty'
-    );
-
-    if (isSharedComplaint) {
-      updateComplaint(issueId, updates);
-    } else {
-      setSampleReportedIssues((previousIssues) =>
-        previousIssues.map((item) =>
-          String(item.id) === String(issueId)
-            ? { ...item, ...updates }
-            : item
-        )
-      );
-    }
-
+    updateComplaint(issueId, updates);
   };
 
   // FACULTY VERIFIES RESOLUTION
@@ -679,8 +649,28 @@ function FacultyDashboard() {
     setSidebarOpen(false);
   };
 
-  // ADD PROGRESS UPDATE
-  const handleAddProgressNote = () => {
+  // START INVESTIGATION (Distinct one-time transition: assigned -> in_progress)
+  const handleStartInvestigation = async (remarks = '') => {
+    if (submittingResolution || !selectedAssignedIssue) return;
+    const targetId = selectedAssignedIssue.numericId || selectedAssignedIssue.id;
+    try {
+      setSubmittingResolution(true);
+      const res = await startLifecycleInvestigation(targetId, { remarks: String(remarks || '').trim() });
+      updateAssignedIssue(selectedAssignedIssue.id, {
+        status: res?.status || 'In Progress',
+        rawStatus: 'in_progress',
+      });
+      alert('Investigation started.');
+    } catch (err) {
+      alert(formatLifecycleError(err));
+    } finally {
+      setSubmittingResolution(false);
+    }
+  };
+
+  // ADD PROGRESS UPDATE (Real Task 71 backend persistence)
+  const handleAddProgressNote = async () => {
+    if (!selectedAssignedIssue) return;
     const note = progressNote.trim();
 
     if (!note) {
@@ -688,27 +678,21 @@ function FacultyDashboard() {
       return;
     }
 
-    if (!selectedAssignedIssue) return;
-
-    const newNote = {
-      text: note,
-      date: new Date().toLocaleString('en-IN'),
-      author: 'Faculty Member',
-    };
-
-    updateAssignedIssue(selectedAssignedIssue.id, {
-      progressNotes: [
-        ...(selectedAssignedIssue.progressNotes || []),
-        newNote,
-      ],
-      status:
-        selectedAssignedIssue.status === 'Pending'
-          ? 'In Progress'
-          : selectedAssignedIssue.status,
-    });
-
-    setProgressNote('');
-    alert('Progress update added successfully.');
+    const targetId = selectedAssignedIssue.complaintId || selectedAssignedIssue.id;
+    try {
+      setSubmittingResolution(true);
+      await addLifecycleProgressNote(targetId, { note_text: note });
+      updateAssignedIssue(selectedAssignedIssue.id, {
+        lastProgressNote: note,
+        updatedAt: new Date().toISOString(),
+      });
+      setProgressNote('');
+      alert('Progress update saved.');
+    } catch (err) {
+      alert(formatLifecycleError(err));
+    } finally {
+      setSubmittingResolution(false);
+    }
   };
 
   // RESOLUTION SUBMISSION & EVIDENCE UPLOAD (Real Backend Integration)
@@ -745,42 +729,58 @@ function FacultyDashboard() {
 
   const handleSubmitResolution = async (e) => {
     if (e && e.preventDefault) e.preventDefault();
-    if (!selectedAssignedIssue) return;
+    if (!selectedAssignedIssue || submittingResolution) return;
 
     const trimmedDesc = (resolutionDescription || '').trim();
     if (trimmedDesc.length < 20) {
-      alert('Resolution description must contain at least 20 non-whitespace characters detailing work done and outcome.');
+      setResolutionFeedback({
+        type: 'error',
+        message: 'Resolution description must contain at least 20 non-whitespace characters detailing work done and outcome.',
+      });
       return;
     }
     if (trimmedDesc.length > 5000) {
-      alert('Resolution description cannot exceed 5000 characters.');
+      setResolutionFeedback({
+        type: 'error',
+        message: 'Resolution description cannot exceed 5000 characters.',
+      });
       return;
     }
 
-    const confirmed = window.confirm(
-      'Are you sure you want to submit this resolution and evidence for verification? This will transition the complaint to Awaiting Verification.'
-    );
-    if (!confirmed) return;
-
+    setResolutionFeedback(null);
     setSubmittingResolution(true);
     try {
-      const payload = {
+      const targetId = selectedAssignedIssue.numericId || selectedAssignedIssue.id;
+      if (String(selectedAssignedIssue.rawStatus || '').toLowerCase() === 'assigned') {
+        await startLifecycleInvestigation(targetId, {
+          remarks: 'Investigation started upon resolution submission.',
+        }).catch((investigateErr) => {
+          console.warn('Could not auto-start investigation:', investigateErr);
+        });
+      }
+      await submitLifecycleResolution(targetId, {
         resolution_description: trimmedDesc,
-        ...(selectedCommitmentId ? { commitment_id: Number(selectedCommitmentId) } : {}),
+        commitment_id: selectedCommitmentId ? Number(selectedCommitmentId) : null,
         files: evidenceFiles,
-      };
-
-      await submitResolution(selectedAssignedIssue, payload);
-      alert('Resolution submitted successfully with evidence. Awaiting student verification.');
+      });
+      setResolutionFeedback({
+        type: 'success',
+        message: 'Resolution proposal submitted. Awaiting HOD and original reporter confirmation.',
+      });
       setResolutionDescription('');
       setEvidenceFiles([]);
       setSelectedCommitmentId('');
 
-      // Refresh resolutions for this issue
       const updatedList = await fetchResolutionsForComplaint(selectedAssignedIssue);
       setIssueResolutions(updatedList || []);
+      await fetchComplaints?.().catch((refreshErr) => {
+        console.warn('Could not refresh complaints after resolution submission:', refreshErr);
+      });
     } catch (err) {
-      alert(`Failed to submit resolution: ${err.message || 'Server error'}`);
+      setResolutionFeedback({
+        type: 'error',
+        message: formatLifecycleError(err),
+      });
     } finally {
       setSubmittingResolution(false);
     }
@@ -950,8 +950,9 @@ function FacultyDashboard() {
         <div className="student-sidebar-bottom">
           <button
             className="student-nav-item logout-item"
-            onClick={() => {
-              window.location.href = '/login';
+            onClick={async () => {
+              await logout();
+              navigate('/login', { replace: true });
             }}
           >
             <LogOut size={19} />
@@ -1001,8 +1002,8 @@ function FacultyDashboard() {
               title="My Profile"
               type="button"
             >
-              <span className="faculty-profile-avatar">FM</span>
-              <span className="faculty-profile-name">Faculty Member</span>
+              <span className="faculty-profile-avatar">{getUserInitials(user, 'FM')}</span>
+              <span className="faculty-profile-name">{getUserFullName(user, 'Faculty Member')}</span>
               <ChevronDown size={17} />
             </button>
           </div>
@@ -1022,6 +1023,23 @@ function FacultyDashboard() {
                   </p>
                 </div>
               </div>
+
+              {submitFeedback && (
+                <div
+                  role={submitFeedback.type === 'error' ? 'alert' : 'status'}
+                  style={{
+                    marginBottom: '12px',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    background: submitFeedback.type === 'error' ? '#fef2f2' : '#f0fdf4',
+                    color: submitFeedback.type === 'error' ? '#b91c1c' : '#166534',
+                    border: `1px solid ${submitFeedback.type === 'error' ? '#fecaca' : '#bbf7d0'}`,
+                  }}
+                >
+                  {submitFeedback.message}
+                </div>
+              )}
 
               <IssueForm onSubmit={handleIssueSubmit} />
             </div>
@@ -1074,6 +1092,33 @@ function FacultyDashboard() {
                   </select>
                 </div>
               </div>
+
+              {submitFeedback && submitFeedback.type === 'success' && (
+                <div
+                  role="status"
+                  style={{
+                    marginBottom: '12px',
+                    padding: '10px 14px',
+                    borderRadius: '8px',
+                    fontSize: '13px',
+                    background: '#f0fdf4',
+                    color: '#166534',
+                    border: '1px solid #bbf7d0',
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                  }}
+                >
+                  <span>{submitFeedback.message}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSubmitFeedback(null)}
+                    style={{ background: 'none', border: 'none', color: '#166534', cursor: 'pointer', fontWeight: 600 }}
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
 
               {/* ISSUE CARDS */}
               <div className="student-complaints-list">
@@ -1706,13 +1751,29 @@ function FacultyDashboard() {
                             </ul>
                           )}
 
+                          {resolutionFeedback && (
+                            <div
+                              role={resolutionFeedback.type === 'error' ? 'alert' : 'status'}
+                              style={{
+                                marginTop: '14px',
+                                padding: '10px 12px',
+                                borderRadius: '8px',
+                                fontSize: '13px',
+                                fontWeight: 600,
+                                background: resolutionFeedback.type === 'error' ? '#fef2f2' : '#ecfdf5',
+                                color: resolutionFeedback.type === 'error' ? '#b91c1c' : '#047857',
+                                border: `1px solid ${resolutionFeedback.type === 'error' ? '#fecaca' : '#a7f3d0'}`,
+                              }}
+                            >
+                              {resolutionFeedback.message}
+                            </div>
+                          )}
+
                           <button
                             type="submit"
                             className="new-complaint-btn"
                             style={{ marginTop: '18px' }}
-                            disabled={
-                              submittingResolution || resolutionDescription.trim().length < 20
-                            }
+                            disabled={submittingResolution}
                           >
                             <CheckCircle2 size={17} />
                             {submittingResolution
@@ -1721,6 +1782,8 @@ function FacultyDashboard() {
                           </button>
                         </form>
                       )}
+
+                    <ComplaintLifecycleTimeline complaint={selectedAssignedIssue} />
 
                     {/* SUBMITTED RESOLUTION HISTORY */}
                     {issueResolutions && issueResolutions.length > 0 && (
@@ -1877,7 +1940,7 @@ function FacultyDashboard() {
             <>
               <div className="student-welcome">
                 <div>
-                  <h1>Welcome back, Faculty Member! 👋</h1>
+                  <h1>Welcome back, {getUserFirstName(user, 'Faculty Member')}! 👋</h1>
                   <p>
                     Manage your reported issues and track
                     the issues assigned to you.
@@ -2182,6 +2245,15 @@ function FacultyDashboard() {
           onClick={() => setSidebarOpen(false)}
         ></div>
       )}
+      <ResolveAIAssistant
+        complaintId={
+          selectedAssignedIssue?.numericId ||
+          selectedAssignedIssue?.id ||
+          selectedIssue?.numericId ||
+          selectedIssue?.id ||
+          null
+        }
+      />
     </div>
   );
 }

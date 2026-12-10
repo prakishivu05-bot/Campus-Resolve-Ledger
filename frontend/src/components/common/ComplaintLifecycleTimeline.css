@@ -1,0 +1,209 @@
+.crl-timeline-wrap {
+  background: rgba(248, 250, 252, 0.9);
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  padding: 18px;
+  margin-top: 16px;
+}
+
+.crl-timeline-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.crl-timeline-header h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.crl-timeline-header p {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.crl-timeline-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-transform: capitalize;
+}
+
+.crl-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.crl-timeline-item {
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  gap: 12px;
+}
+
+.crl-timeline-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.crl-timeline-node {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 2px solid #cbd5e1;
+  background: #ffffff;
+  color: #94a3b8;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.crl-timeline-item.state-completed .crl-timeline-node {
+  background: #ecfdf5;
+  border-color: #10b981;
+  color: #059669;
+}
+
+.crl-timeline-item.state-active .crl-timeline-node {
+  background: #eff6ff;
+  border-color: #2563eb;
+  color: #2563eb;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.14);
+}
+
+.crl-timeline-item.state-warning .crl-timeline-node,
+.crl-timeline-item.state-rejected .crl-timeline-node {
+  background: #fffbeb;
+  border-color: #f59e0b;
+  color: #d97706;
+}
+
+.crl-timeline-connector {
+  width: 2px;
+  flex: 1;
+  min-height: 18px;
+  background: #e2e8f0;
+  margin: 4px 0;
+}
+
+.crl-timeline-item.state-completed .crl-timeline-connector {
+  background: #a7f3d0;
+}
+
+.crl-timeline-body {
+  padding-bottom: 14px;
+}
+
+.crl-timeline-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.crl-timeline-row strong {
+  font-size: 13.5px;
+  color: #0f172a;
+}
+
+.crl-timeline-role {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.crl-route-badge {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.crl-route-badge.is-local {
+  background: #ecfeff;
+  color: #0e7490;
+  border: 1px solid #a5f3fc;
+}
+
+.crl-route-badge.is-mgmt {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+}
+
+.crl-timeline-remarks {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.crl-timeline-time {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #64748b;
+}
+
+.crl-timeline-raw {
+  margin-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  padding-top: 10px;
+  font-size: 12px;
+}
+
+.crl-timeline-raw summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: #1e40af;
+}
+
+.crl-timeline-raw ul {
+  margin: 8px 0 0 16px;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.crl-timeline-raw li p {
+  margin: 2px 0 0;
+  color: #64748b;
+}
+
+.crl-spin {
+  animation: crlSpin 1s linear infinite;
+}
+
+@keyframes crlSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crl-spin {
+    animation: none;
+  }
+}

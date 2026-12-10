@@ -203,6 +203,8 @@ export function ComplaintProvider({ children }) {
       setComplaints([]);
       setNotifications([]);
       setUnreadNotificationCount(0);
+      setCommitmentsByComplaint({});
+      setResolutionsByComplaint({});
       setLoading(false);
       setError(null);
     }
@@ -224,12 +226,14 @@ export function ComplaintProvider({ children }) {
     else if (rawPriority === 'high') severity = 'high';
     else if (rawPriority === 'critical') severity = 'critical';
 
+    const isConfidential = Boolean(issueData.isConfidential ?? issueData.is_confidential);
     const payload = {
       title: (issueData.title || '').trim(),
       description: (issueData.description || '').trim(),
       category_id: Number(categoryId),
       location: (issueData.location || '').trim(),
       severity,
+      is_confidential: isConfidential,
       ...(issueData.department_id ? { department_id: Number(issueData.department_id) } : {})
     };
 
@@ -243,7 +247,26 @@ export function ComplaintProvider({ children }) {
       throw new Error('Location must be at least 2 characters.');
     }
 
-    const response = await api.post('/complaints', payload);
+    const files = Array.isArray(issueData.files) ? issueData.files : [];
+    let body = payload;
+    if (files.length > 0 && typeof FormData !== 'undefined') {
+      const fd = new FormData();
+      fd.append('title', payload.title);
+      fd.append('description', payload.description);
+      fd.append('category_id', String(payload.category_id));
+      fd.append('location', payload.location);
+      fd.append('severity', payload.severity);
+      fd.append('is_confidential', String(isConfidential));
+      if (payload.department_id) {
+        fd.append('department_id', String(payload.department_id));
+      }
+      files.forEach((file) => {
+        fd.append('evidence', file);
+      });
+      body = fd;
+    }
+
+    const response = await api.post('/complaints', body);
     const createdRaw = response?.data?.complaint || response?.data;
     const normalized = normalizeComplaint(createdRaw);
 
@@ -543,6 +566,17 @@ export function ComplaintProvider({ children }) {
       )
     );
   };
+
+  useEffect(() => {
+    if (!user?.id || typeof document === 'undefined') return undefined;
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        fetchComplaints().catch(() => {});
+        fetchUnreadNotificationCount().catch(() => {});
+      }
+    }, 30000);
+    return () => clearInterval(intervalId);
+  }, [user?.id, fetchComplaints, fetchUnreadNotificationCount]);
 
   return (
     <ComplaintContext.Provider

@@ -1,6 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import { api } from '../utils/api';
+import {
+  buildFacultyRegistrationPayload,
+  buildPrivilegedRegistrationPayload,
+  resolveDepartmentId,
+} from '../utils/registration-payload';
 
 import {
   ShieldCheck,
@@ -42,6 +48,23 @@ function Register() {
   const [submitting, setSubmitting] = useState(false);
   const [registerError, setRegisterError] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  const [departments, setDepartments] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.get('/departments')
+      .then((res) => {
+        if (!active) return;
+        const list = res?.data?.departments || res?.departments || [];
+        if (Array.isArray(list)) setDepartments(list);
+      })
+      .catch(() => {
+        // Keep empty list fallback if backend is unreachable
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Validation messages
   const [usnError, setUsnError] = useState('');
@@ -76,6 +99,7 @@ function Register() {
   const roles = [
     { name: 'Student', icon: GraduationCap },
     { name: 'Faculty', icon: Users },
+    { name: 'Faculty Admin', icon: ShieldCheck },
     { name: 'HOD', icon: Building2 },
     { name: 'Management', icon: BriefcaseBusiness },
   ];
@@ -94,13 +118,6 @@ function Register() {
     setRegisterError('');
     setSuccessMessage('');
 
-    if (selectedRole !== 'Student') {
-      setRegisterError(
-        `${selectedRole} accounts are provisioned directly by the College Administration. Please sign in or contact the administrator.`
-      );
-      return;
-    }
-
     const formData = new FormData(e.target);
 
     const enteredFullName = (formData.get('fullName') || '').trim();
@@ -113,13 +130,80 @@ function Register() {
       .trim()
       .toUpperCase();
 
-    const enteredPhone = formData.get('phone');
+    const enteredPhone = (formData.get('phone') || '').trim();
 
     const enteredEmail = (formData.get('email') || '').trim();
 
     // Full Name validation
     if (!enteredFullName) {
       setRegisterError('Please enter your full name.');
+      return;
+    }
+
+    // Password matching & length validation
+    if (enteredPassword !== enteredConfirmPassword) {
+      setRegisterError('Passwords do not match. Please try again.');
+      return;
+    }
+    if (!enteredPassword || enteredPassword.length < 8) {
+      setRegisterError('Password must contain at least 8 characters.');
+      return;
+    }
+
+    if (selectedRole !== 'Student') {
+      if (!emailPattern.test(enteredEmail)) {
+        setRegisterError('Please enter a valid institutional email address.');
+        return;
+      }
+      if (!/^[0-9]{10}$/.test(enteredPhone)) {
+        setRegisterError(`A valid 10-digit phone number is required for ${selectedRole} registration.`);
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        if (selectedRole === 'Faculty') {
+          await api.post(
+            '/auth/register-faculty',
+            buildFacultyRegistrationPayload({
+              fullName: enteredFullName,
+              email: enteredEmail,
+              phone: enteredPhone,
+              password: enteredPassword,
+              selectedDepartment: enteredDepartment,
+              departments,
+            })
+          );
+          setSuccessMessage('Faculty account registered successfully! Redirecting to login...');
+          setTimeout(() => {
+            navigate('/login', {
+              replace: true,
+              state: {
+                registeredLoginId: enteredEmail,
+                successMessage: 'Faculty account created! Please sign in with your email and password.',
+              },
+            });
+          }, 1200);
+        } else {
+          await api.post(
+            '/auth/register-privileged',
+            buildPrivilegedRegistrationPayload({
+              fullName: enteredFullName,
+              email: enteredEmail,
+              phone: enteredPhone,
+              password: enteredPassword,
+              requestedRole: selectedRole,
+              selectedDepartment: enteredDepartment,
+              departments,
+            })
+          );
+          setSuccessMessage(`${selectedRole} account request submitted for System Admin approval. You will be able to sign in once approved.`);
+        }
+      } catch (err) {
+        setRegisterError(err?.message || 'Registration failed. Please check your details and try again.');
+      } finally {
+        setSubmitting(false);
+      }
       return;
     }
 
@@ -158,11 +242,13 @@ function Register() {
 
     setSubmitting(true);
     try {
+      const studentDeptId = resolveDepartmentId(enteredDepartment, departments);
       await register({
         full_name: enteredFullName,
         email: studentEmail,
         password: enteredPassword,
         student_identifier: enteredUSN,
+        ...(studentDeptId !== null ? { department_id: studentDeptId } : {}),
       });
 
       // Cache mapping for seamless student login by USN

@@ -56,6 +56,9 @@ export function normalizeNotification(item) {
     if (!item.priority && !item.payload?.priority) {
       priority = 'High';
     }
+  } else if (rawType.includes('duplicate_review')) {
+    type = 'progress';
+    category = 'Complaints';
   } else if (rawType.includes('status')) {
     type = 'progress';
     category = 'Complaints';

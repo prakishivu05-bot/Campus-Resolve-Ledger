@@ -3,6 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
 import api from '../utils/api';
+import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import {
+  getUserFirstName,
+  getUserFullName,
+  getUserInitials,
+} from '../utils/user-display';
 
 import {
   ShieldCheck,
@@ -108,11 +114,18 @@ function StudentDashboard() {
   const totalCount = studentAnalytics?.total;
 
   const pendingCount = studentAnalytics?.by_status
-    ? (studentAnalytics.by_status.submitted || 0) + (studentAnalytics.by_status.under_review || 0)
+    ? (studentAnalytics.by_status.submitted || 0) +
+      (studentAnalytics.by_status.under_review || 0) +
+      (studentAnalytics.by_status.clarification_requested || 0) +
+      (studentAnalytics.by_status.admin_verified || 0)
     : undefined;
 
   const progressCount = studentAnalytics?.by_status
-    ? (studentAnalytics.by_status.assigned || 0) +
+    ? (studentAnalytics.by_status.hod_verified || 0) +
+      (studentAnalytics.by_status.management_pending || 0) +
+      (studentAnalytics.by_status.management_approved || 0) +
+      (studentAnalytics.by_status.management_clarification || 0) +
+      (studentAnalytics.by_status.assigned || 0) +
       (studentAnalytics.by_status.in_progress || 0) +
       (studentAnalytics.by_status.awaiting_verification || 0) +
       (studentAnalytics.by_status.reopened || 0)
@@ -288,17 +301,11 @@ function StudentDashboard() {
         <div className="student-sidebar-profile">
 
           <div className="student-avatar">
-            {(user?.full_name || 'Amulya K A')
-              .split(' ')
-              .filter(Boolean)
-              .map((n) => n[0])
-              .slice(0, 2)
-              .join('')
-              .toUpperCase()}
+            {getUserInitials(user, 'S')}
           </div>
 
           <div className="student-profile-info">
-            <strong>{user?.full_name || 'Amulya K A'}</strong>
+            <strong>{getUserFullName(user, 'Student')}</strong>
             <span>{user?.student_identifier || user?.role || 'Student'}</span>
           </div>
 
@@ -371,7 +378,7 @@ function StudentDashboard() {
                   aria-label="Open student profile"
                     title="My Profile"
 >
-  AK
+  {getUserInitials(user, 'S')}
 </button>
 
           </div>
@@ -449,7 +456,7 @@ function StudentDashboard() {
               <div className="student-welcome">
 
                 <div>
-                  <h1>Welcome back, Amulya! 👋</h1>
+                  <h1>Welcome back, {getUserFirstName(user, 'Student')}! 👋</h1>
 
                   <p>
                     Here's what's happening with your campus concerns today.
@@ -467,6 +474,12 @@ function StudentDashboard() {
               </div>
 
               {/* STATISTICS CARDS */}
+              {analyticsError && (
+                <div role="alert" style={{ marginBottom: '14px', padding: '10px 14px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px' }}>
+                  {analyticsError}
+                </div>
+              )}
+
               <div className="student-stats-grid">
 
                 {statistics.map((stat) => {
@@ -498,6 +511,54 @@ function StudentDashboard() {
                   );
                 })}
 
+              </div>
+
+              {/* COMPLAINT ANALYSIS */}
+              <div className="student-section" style={{ marginBottom: '20px' }}>
+                <div className="student-section-heading">
+                  <div>
+                    <h2>Complaint Analysis</h2>
+                    <p>Live severity distribution, resolution speed, and reopening metrics from your ledger.</p>
+                  </div>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>High / Critical Severity</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#dc2626', marginTop: '4px' }}>
+                      {analyticsLoading ? '…' : (studentAnalytics?.by_severity?.high ?? 0)}
+                    </div>
+                  </div>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Medium Severity</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#d97706', marginTop: '4px' }}>
+                      {analyticsLoading ? '…' : (studentAnalytics?.by_severity?.medium ?? 0)}
+                    </div>
+                  </div>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Low Severity</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#16a34a', marginTop: '4px' }}>
+                      {analyticsLoading ? '…' : (studentAnalytics?.by_severity?.low ?? 0)}
+                    </div>
+                  </div>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Avg Resolution Time</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
+                      {analyticsLoading
+                        ? '…'
+                        : studentAnalytics?.avg_resolution_hours !== null && studentAnalytics?.avg_resolution_hours !== undefined
+                          ? `${studentAnalytics.avg_resolution_hours}h`
+                          : 'N/A'}
+                    </div>
+                  </div>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
+                    <span style={{ fontSize: '12px', color: '#64748b' }}>Reopened (Current / Total)</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#4f46e5', marginTop: '4px' }}>
+                      {analyticsLoading
+                        ? '…'
+                        : `${studentAnalytics?.reopen_metrics?.currently_reopened ?? 0} / ${studentAnalytics?.reopen_metrics?.ever_reopened ?? 0}`}
+                    </div>
+                  </div>
+                </div>
               </div>
 
               {/* RECENT COMPLAINTS */}
@@ -663,6 +724,7 @@ function StudentDashboard() {
 
       )}
 
+      <ResolveAIAssistant complaintId={activeMenu === 'Complaint Details' ? selectedComplaint?.numericId || selectedComplaint?.id : null} />
     </div>
   );
 }
