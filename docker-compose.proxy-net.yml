@@ -1,0 +1,21 @@
+# Optional Compose override for servers where the existing Caddy runs inside
+# Docker or Podman on a shared external bridge network.
+#
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.proxy-net.yml --env-file .env.prod up -d
+#   podman-compose -f docker-compose.yml -f docker-compose.proxy-net.yml --env-file .env.prod up -d
+#
+# Ensure PROXY_NETWORK_NAME in .env.prod matches the existing Caddy container's network.
+
+services:
+  backend:
+    networks:
+      crl_internal: {}
+      proxy_net:
+        aliases:
+          - crl-backend
+
+networks:
+  proxy_net:
+    external: true
+    name: ${PROXY_NETWORK_NAME:-caddy}

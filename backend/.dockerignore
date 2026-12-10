@@ -1,0 +1,16 @@
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+uploads/*
+!uploads/.gitkeep
+tests
+*.ps1
+*.log
+*.tmp
+*.bak
+*.dump
+*.sql.gz
+.git
+.gitignore
