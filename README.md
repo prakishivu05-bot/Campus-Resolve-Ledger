@@ -328,3 +328,4 @@ Designated local E2E test accounts in `campus_resolve_ledger_crl` (seeded by `ba
 - Keep business logic in `backend/src/services/` with full ACID transaction boundaries and Zod validation.
 - Never commit `.env` files, uploaded evidence (`backend/uploads/resolutions/*`), database dumps, or secrets.
 - Run `npm test` (`backend/`) and `node --test tests/*.test.js` + `npm run build` (`frontend/`) before committing.
+- Frontend deployment is configured for Vercel (`frontend/` root directory, Vite `dist/` output, SPA rewrites in `frontend/vercel.json`).
