@@ -7,6 +7,7 @@ import {
 import { ExtensionService } from '../services/extension.service.js';
 import { asyncHandler } from '../utils/async-handler.js';
 import { ApiError } from '../utils/errors.js';
+import { isFacultyRole } from '../utils/roles.js';
 
 /**
  * Validates and parses positive integer ID from request params.
@@ -24,7 +25,7 @@ function parseIdParam(req, paramName = 'id') {
  * Submits a deadline extension request for an active commitment (Staff only).
  */
 export const requestExtension = asyncHandler(async (req, res) => {
-  if (req.user.role !== 'Staff') {
+  if (!isFacultyRole(req.user.role)) {
     throw ApiError.forbidden('Access denied. Only Staff members can submit deadline extension requests.');
   }
 

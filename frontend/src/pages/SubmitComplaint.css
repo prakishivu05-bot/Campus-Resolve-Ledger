@@ -540,3 +540,57 @@
   outline: 2px solid #a99cff;
   outline-offset: 3px;
 }
+
+
+/* ============================================================================
+   SUBMIT COMPLAINT TOKEN OVERRIDES (CENTERED FORM, READABLE TYPE, LIGHT/DARK)
+   ============================================================================ */
+.submit-complaint-page {
+  max-width: 820px;
+  margin: 0 auto;
+  padding-bottom: 40px;
+}
+
+.submit-complaint-page .issue-form-card,
+.submit-form-card {
+  background: var(--surface, #ffffff) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: var(--radius-lg, 16px) !important;
+  padding: 28px !important;
+  color: var(--text, #172033) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.submit-complaint-page label,
+.submit-complaint-page h1,
+.submit-complaint-page h2,
+.submit-complaint-page h3 {
+  color: var(--text, #172033) !important;
+}
+
+.submit-complaint-page p,
+.submit-complaint-page small {
+  color: var(--text-muted, #64748b) !important;
+}
+
+.submit-complaint-page input,
+.submit-complaint-page select,
+.submit-complaint-page textarea {
+  min-height: var(--control-height, 44px);
+  font-size: 0.9375rem !important;
+  background: var(--bg, #f5f7fb) !important;
+  color: var(--text, #172033) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: 12px !important;
+}
+
+.submit-complaint-page textarea {
+  min-height: 120px;
+}
+
+@media (max-width: 720px) {
+  .submit-complaint-page .issue-form-card,
+  .submit-form-card {
+    padding: 18px !important;
+  }
+}

@@ -2,6 +2,7 @@ import pool from '../config/database.js';
 import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { ApiError } from '../utils/errors.js';
+import { isFacultyRole, isHodRole, isSystemAdminRole } from '../utils/roles.js';
 import {
   requestExtensionSchema,
   approveExtensionSchema,
@@ -57,7 +58,7 @@ export class ExtensionService {
    */
   static async requestExtension(commitmentId, requestData, user, ipAddress = null, dbPool = pool) {
     // 1. Role enforcement: Only Staff can submit extension requests
-    if (user.role !== 'Staff') {
+    if (!isFacultyRole(user.role)) {
       throw ApiError.forbidden('Access denied. Only Staff members can submit deadline extension requests.');
     }
 
@@ -236,7 +237,7 @@ export class ExtensionService {
    */
   static async approveExtension(extensionId, reviewData = {}, user, ipAddress = null, dbPool = pool) {
     // 1. Role enforcement: Only Department Head and Administrator can approve
-    if (user.role !== 'Department Head' && user.role !== 'Administrator') {
+    if (!isHodRole(user.role) && !isSystemAdminRole(user.role)) {
       throw ApiError.forbidden(
         'Access denied. Only Department Heads and Administrators can approve extension requests.'
       );
@@ -312,7 +313,7 @@ export class ExtensionService {
       const commitment = commitments[0];
 
       // 6. Department boundary check for Department Heads
-      if (user.role === 'Department Head') {
+      if (isHodRole(user.role)) {
         if (
           commitment.responsible_department_id !== user.department_id &&
           commitment.complaint_department_id !== user.department_id
@@ -438,7 +439,7 @@ export class ExtensionService {
    */
   static async rejectExtension(extensionId, reviewData, user, ipAddress = null, dbPool = pool) {
     // 1. Role enforcement: Only Department Head and Administrator can reject
-    if (user.role !== 'Department Head' && user.role !== 'Administrator') {
+    if (!isHodRole(user.role) && !isSystemAdminRole(user.role)) {
       throw ApiError.forbidden(
         'Access denied. Only Department Heads and Administrators can reject extension requests.'
       );
@@ -514,7 +515,7 @@ export class ExtensionService {
       const commitment = commitments[0];
 
       // 6. Department boundary check for Department Heads
-      if (user.role === 'Department Head') {
+      if (isHodRole(user.role)) {
         if (
           commitment.responsible_department_id !== user.department_id &&
           commitment.complaint_department_id !== user.department_id
@@ -641,14 +642,14 @@ export class ExtensionService {
       if (commitment.student_id !== user.id) {
         throw ApiError.notFound('Commitment not found.');
       }
-    } else if (user.role === 'Staff') {
+    } else if (isFacultyRole(user.role)) {
       if (
         commitment.responsible_user_id !== user.id &&
         commitment.complaint_assigned_to !== user.id
       ) {
         throw ApiError.forbidden('Access denied. You are not authorized to view extensions for this commitment.');
       }
-    } else if (user.role === 'Department Head') {
+    } else if (isHodRole(user.role)) {
       if (
         commitment.responsible_department_id !== user.department_id &&
         commitment.complaint_department_id !== user.department_id
@@ -693,7 +694,7 @@ export class ExtensionService {
    * @param {object} [dbPool]
    */
   static async getReviewQueue(filters = {}, user, dbPool = pool) {
-    if (user.role !== 'Department Head' && user.role !== 'Administrator') {
+    if (!isHodRole(user.role) && !isSystemAdminRole(user.role)) {
       throw ApiError.forbidden(
         'Access denied. Only Department Heads and Administrators can view the review queue.'
       );
@@ -843,7 +844,7 @@ export class ExtensionService {
       if (row.student_id !== user.id) {
         throw ApiError.notFound('Extension request not found.');
       }
-    } else if (user.role === 'Staff') {
+    } else if (isFacultyRole(user.role)) {
       if (
         row.responsible_user_id !== user.id &&
         row.complaint_assigned_to !== user.id &&
@@ -851,7 +852,7 @@ export class ExtensionService {
       ) {
         throw ApiError.forbidden('Access denied. You are not authorized to view this extension request.');
       }
-    } else if (user.role === 'Department Head') {
+    } else if (isHodRole(user.role)) {
       if (
         row.responsible_department_id !== user.department_id &&
         row.complaint_department_id !== user.department_id

@@ -123,11 +123,22 @@ export function mapHodComplaintRow(row) {
   if (rawSev === 'low') priority = 'Low';
   else if (rawSev === 'high' || rawSev === 'critical' || rawSev === 'urgent') priority = 'High';
 
+  const isConfidential = Boolean(row.is_confidential ?? row.isConfidential);
+  const identityMasked = Boolean(row.reporter_identity_masked) || (
+    isConfidential &&
+    String(row.student_name || '').toLowerCase().includes('confidential')
+  );
+
   return {
     numericId: row.id,
     id: row.complaint_code || (row.id ? `CLR-${String(row.id).padStart(4, '0')}` : 'CLR-0000'),
     title: row.title || 'Untitled Complaint',
-    submittedBy: row.student_name || row.student_identifier || 'Registered Student',
+    submittedBy: identityMasked ? 'Confidential Reporter' : (row.student_name || row.student_identifier || 'Registered Student'),
+    student: identityMasked ? 'Confidential Reporter' : (row.student_name || row.student_identifier || 'Registered Student'),
+    usn: identityMasked ? 'Confidential' : (row.student_identifier || '—'),
+    isConfidential,
+    is_confidential: isConfidential,
+    reporterIdentityMasked: identityMasked,
     category: row.category_name || 'General',
     priority,
     date: formatDisplayDate(row.created_at),

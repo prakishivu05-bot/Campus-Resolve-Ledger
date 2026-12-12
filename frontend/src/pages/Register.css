@@ -310,3 +310,142 @@
   transform: none;
   box-shadow: none;
 }
+
+
+/* ============================================================================
+   REGISTER REDESIGN OVERRIDES (BALANCED WIDE CARD + LIGHT/DARK TOKENS)
+   ============================================================================ */
+.register-page {
+  min-height: 100vh;
+  padding: 32px 20px;
+  background:
+    radial-gradient(800px circle at 85% 10%, rgba(98, 84, 232, 0.12), transparent 55%),
+    var(--bg, #f5f7fb) !important;
+  color: var(--text, #172033);
+}
+
+.register-card {
+  width: 100%;
+  max-width: 680px !important;
+  padding: 32px 36px !important;
+  background: var(--surface, #ffffff) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: var(--radius-xl, 20px) !important;
+  box-shadow: var(--shadow-md) !important;
+  color: var(--text, #172033);
+}
+
+.register-card-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.register-back {
+  margin-bottom: 0 !important;
+  color: var(--text-muted, #64748b);
+}
+
+.register-card h1 {
+  color: var(--text, #172033);
+  font-size: 1.6rem;
+}
+
+.register-subtitle,
+.register-label,
+.register-field label,
+.register-footer {
+  color: var(--text-muted, #64748b);
+}
+
+.register-roles {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)) !important;
+  gap: 10px !important;
+  margin-bottom: 22px;
+}
+
+.register-role {
+  min-height: 44px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--bg, #f5f7fb);
+  color: var(--text, #172033);
+  font-weight: 600;
+}
+
+.register-role.active {
+  background: var(--surface-2, #eef0ff);
+  border-color: var(--primary, #6254e8);
+  color: var(--primary-text, #4338ca);
+}
+
+.register-card form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.register-field {
+  margin-bottom: 0 !important;
+}
+
+.register-card form > .usn-error,
+.register-card form > .password-valid,
+.register-submit {
+  grid-column: 1 / -1;
+}
+
+.register-input {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--border, #e2e8f0);
+  background: var(--bg, #f5f7fb);
+  color: var(--text, #172033);
+}
+
+.register-input input,
+.register-input select {
+  color: var(--text, #172033);
+  background: transparent;
+  min-height: 42px;
+}
+
+.register-submit {
+  min-height: 46px;
+  border-radius: 12px;
+  background: var(--primary-gradient) !important;
+  color: #ffffff !important;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(98, 84, 232, 0.28);
+}
+
+.register-submit:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.register-footer {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border, #e2e8f0);
+  text-align: center;
+}
+
+.register-footer a {
+  color: var(--primary, #6254e8);
+  font-weight: 600;
+}
+
+@media (max-width: 640px) {
+  .register-card {
+    padding: 24px 20px !important;
+  }
+
+  .register-card form {
+    grid-template-columns: 1fr;
+  }
+}

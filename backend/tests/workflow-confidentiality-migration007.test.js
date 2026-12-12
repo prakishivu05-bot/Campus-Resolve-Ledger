@@ -15,7 +15,7 @@ import { ComplaintService } from '../src/services/complaint.service.js';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-test('Confidentiality: allows reporter, Faculty Admin, and matching-department HOD; masks Staff, Management, System Admin, other Students, and other HODs', () => {
+test('Confidentiality: allows reporter, System Admin, and Management; masks Staff, Faculty Admin, HOD (including same-dept), and other Students', () => {
   const confidentialRow = {
     id: 101,
     complaint_code: 'CMP-2026-CONF1',
@@ -29,19 +29,19 @@ test('Confidentiality: allows reporter, Faculty Admin, and matching-department H
     title: 'Lab equipment safety concern'
   };
 
-  // Authorized
+  // Authorized: original reporter, System Admin, Management
   assert.equal(canViewConfidentialReporter(confidentialRow, { id: 11, role: 'Student' }), true);
-  assert.equal(canViewConfidentialReporter(confidentialRow, { id: 20, role: 'Faculty Admin' }), true);
-  assert.equal(canViewConfidentialReporter(confidentialRow, { id: 30, role: 'Department Head', department_id: 54 }), true);
+  assert.equal(canViewConfidentialReporter(confidentialRow, { id: 50, role: 'Management' }), true);
+  assert.equal(canViewConfidentialReporter(confidentialRow, { id: 60, role: 'Administrator' }), true);
+  assert.equal(canViewConfidentialReporter(confidentialRow, { id: 61, role: 'System Admin' }), true);
 
-  // Unauthorized
+  // Unauthorized: Faculty (Staff), Faculty Admin, HOD (even same dept), other Students
   const unauthorizedUsers = [
     { id: 40, role: 'Staff', department_id: 54 },
-    { id: 50, role: 'Management' },
-    { id: 60, role: 'Administrator' },
-    { id: 61, role: 'System Admin' },
-    { id: 12, role: 'Student' },
-    { id: 31, role: 'Department Head', department_id: 38 }
+    { id: 20, role: 'Faculty Admin' },
+    { id: 30, role: 'Department Head', department_id: 54 },
+    { id: 31, role: 'Department Head', department_id: 38 },
+    { id: 12, role: 'Student' }
   ];
 
   for (const u of unauthorizedUsers) {

@@ -271,6 +271,39 @@ function AssignComplaints() {
     setSubmittingAssign(true);
     try {
       const targetId = selectedComplaint.numericId || selectedComplaint.id;
+      const rawStatus = String(selectedComplaint.rawStatus || '').toLowerCase();
+      if (rawStatus === 'assigned') {
+        if (
+          selectedComplaint.current_assigned_to &&
+          Number(selectedComplaint.current_assigned_to) !== Number(faculty.id)
+        ) {
+          alert(
+            `This complaint is already assigned to ${selectedComplaint.assignedTo || 'another faculty member'}.`
+          );
+          return;
+        }
+        if (commitmentDeadline) {
+          await api.post(`/complaints/${targetId}/commitments`, {
+            required_action: assignmentRemarks.trim() || 'Resolve assigned department complaint',
+            expected_outcome: 'Complaint resolved and verified with evidence',
+            deadline: new Date(commitmentDeadline).toISOString(),
+          });
+          await fetchComplaints?.();
+          alert(`Target deadline recorded for ${faculty.name}.`);
+          closeModal();
+        } else {
+          alert(`Complaint ${selectedComplaint.id || selectedComplaint.complaint_code} is already assigned to ${faculty.name}.`);
+          closeModal();
+        }
+        return;
+      }
+
+      if (rawStatus === 'admin_verified') {
+        await hodRoutingDecision(targetId, {
+          route: 'handle_locally',
+          remarks: assignmentRemarks.trim() || 'Verified by HOD for department faculty assignment',
+        });
+      }
       await assignLifecycleComplaint(targetId, {
         assigned_to: Number(faculty.id),
         remarks: assignmentRemarks.trim() || ''
@@ -873,14 +906,45 @@ function AssignComplaints() {
                   type="datetime-local"
                   value={commitmentDeadline}
                   onChange={(e) => setCommitmentDeadline(e.target.value)}
-                  disabled={submittingAssign || ['resolved', 'closed', 'rejected'].includes(String(selectedComplaint.rawStatus || '').toLowerCase())}
+                  disabled={submittingAssign || ['resolved', 'closed', 'rejected', 'management_pending'].includes(String(selectedComplaint.rawStatus || '').toLowerCase())}
                 />
 
               </div>
 
+              <div className="as-assignment-field" style={{ marginTop: '6px' }}>
+                <button
+                  type="button"
+                  className="as-confirm-btn"
+                  onClick={handleAssign}
+                  disabled={
+                    submittingAssign ||
+                    loadingFaculty ||
+                    !selectedFaculty ||
+                    ['resolved', 'closed', 'rejected', 'management_pending'].includes(
+                      String(selectedComplaint.rawStatus || '').toLowerCase()
+                    )
+                  }
+                >
+                  <UserCheck size={16} />
+                  {submittingAssign ? 'Assigning & Forwarding...' : 'Assign & Forward to Faculty'}
+                </button>
+                {String(selectedComplaint.rawStatus || '').toLowerCase() === 'management_pending' && (
+                  <small style={{ color: '#b45309', marginTop: '4px', display: 'block' }}>
+                    Awaiting Management decision before assigning to Faculty.
+                  </small>
+                )}
+              </div>
+
               {/* FORWARD TO MANAGEMENT */}
-              {selectedComplaint.status !== 'Escalated to Management' && !selectedComplaint.isEscalatedToManagement && (
-                <div className="as-assignment-field">
+              {['admin_verified', 'hod_verified', 'management_clarification'].includes(
+                String(selectedComplaint.rawStatus || '').toLowerCase()
+              ) &&
+                selectedComplaint.status !== 'Escalated to Management' &&
+                !selectedComplaint.isEscalatedToManagement && (
+                <div
+                  className="as-assignment-field"
+                  style={{ borderTop: '1px solid #e2e8f0', paddingTop: '16px', marginTop: '10px' }}
+                >
                   <label>
                     <Building2 size={17} />
                     Forward to Management
@@ -905,20 +969,25 @@ function AssignComplaints() {
                   <button
                     type="button"
                     className="as-confirm-btn"
+                    style={{ background: '#0f172a', borderColor: '#0f172a' }}
                     onClick={handleEscalateToManagement}
+                    disabled={submittingAssign || !escalationReason}
                   >
                     <Building2 size={16} />
-                    Confirm Forward to Management
+                    {submittingAssign ? 'Forwarding...' : 'Confirm Forward to Management'}
                   </button>
                 </div>
               )}
 
-              {selectedComplaint.status === 'Escalated to Management' && (
+              {(selectedComplaint.status === 'Escalated to Management' ||
+                String(selectedComplaint.rawStatus || '').toLowerCase() === 'management_pending') && (
                 <div className="as-assigned-info">
                   <CheckCircle2 size={18} />
                   <div>
-                    <strong>Forwarded to Management</strong>
-                    <span>Reason: {selectedComplaint.escalationReason || 'Not specified'}</span>
+                    <strong>Forwarded to Management (Awaiting Management Decision)</strong>
+                    {selectedComplaint.escalationReason && (
+                      <span>Reason: {selectedComplaint.escalationReason}</span>
+                    )}
                     {selectedComplaint.escalationRemarks && <span>{selectedComplaint.escalationRemarks}</span>}
                   </div>
                 </div>
@@ -956,19 +1025,6 @@ function AssignComplaints() {
               >
                 Close
               </button>
-
-              {(selectedComplaint.status === 'Verified' || selectedComplaint.status === 'Pending Verification') && (
-
-                <button
-                  type="button"
-                  className="as-confirm-btn"
-                  onClick={handleAssign}
-                >
-                  <Check size={17} />
-                  Confirm Assignment
-                </button>
-
-              )}
 
             </div>
 

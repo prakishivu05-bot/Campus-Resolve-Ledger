@@ -42,6 +42,7 @@ import {
 import { assistComplaintInvestigation, formatAiErrorMessage } from '../../utils/ai-api';
 
 import { useComplaints } from '../../context/useComplaints';
+import { useAuth } from '../../context/useAuth';
 import './IssueDetails.css';
 
 function IssueDetails({
@@ -57,6 +58,7 @@ function IssueDetails({
   onHodVerify,
   onAssignIssue,
 }) {
+  const { user } = useAuth();
   const {
     fetchResolutionsForComplaint,
     downloadEvidenceAttachment,
@@ -234,6 +236,10 @@ function IssueDetails({
         : undefined),
   };
 
+  const numericComplaintId =
+    issue?.numericId ||
+    (Number.isInteger(Number(issue?.id)) ? Number(issue.id) : null);
+
   // Resolution and status derivation
   const activeResolution =
     resolutions.find((r) => r.status === 'submitted') || resolutions[0];
@@ -268,7 +274,13 @@ function IssueDetails({
     normalizedRole === 'faculty' && isReporter;
 
   const isAdmin = normalizedRole === 'admin';
-  const isHod = normalizedRole === 'hod';
+  const isHod = normalizedRole === 'hod' || normalizedRole === 'department head';
+  const isIdentityRestrictedRole = ['hod', 'department head', 'faculty', 'staff', 'faculty admin'].includes(
+    String(user?.role || role || '').trim().toLowerCase()
+  );
+  const shouldMaskReporter = Boolean(
+    issue.reporterIdentityMasked || (issue.isConfidential && isIdentityRestrictedRole)
+  );
 
   const adminVerified =
     issue.adminVerification === 'Verified';
@@ -811,19 +823,23 @@ function IssueDetails({
             type="button"
             className="details-action-button"
             disabled={
-              !adminVerified ||
-              !hodRequired ||
-              issue.hodVerification === 'Verified'
+              routingSubmitting ||
+              (!adminVerified && String(issue.rawStatus || '').toLowerCase() !== 'admin_verified') ||
+              ['hod_verified', 'assigned', 'in_progress', 'awaiting_verification', 'resolved', 'closed', 'rejected'].includes(
+                String(issue.rawStatus || '').toLowerCase()
+              ) ||
+              (issue.hodVerification === 'Verified' && String(issue.rawStatus || '').toLowerCase() !== 'admin_verified')
             }
-            onClick={() =>
-              handleAction(
-                onHodVerify,
-                'HOD verification completed!'
-              )
-            }
+            onClick={() => {
+              if (onHodVerify) {
+                onHodVerify(issue);
+              } else {
+                handleHodRoute('handle_locally');
+              }
+            }}
           >
             <UserCheck size={17} />
-            Verify Issue
+            Verify Issue (Keep in Department)
           </button>
 
           <button
@@ -1117,7 +1133,11 @@ function IssueDetails({
             <div className="details-information-grid">
               <div>
                 <span>Submitted By</span>
-                <strong>{issue.submittedBy || issue.student_name || issue.reporter_name || 'Registered Reporter'}</strong>
+                <strong>
+                  {shouldMaskReporter
+                    ? 'Confidential Reporter'
+                    : (issue.submittedBy || issue.student_name || issue.reporter_name || 'Registered Reporter')}
+                </strong>
               </div>
 
               <div>

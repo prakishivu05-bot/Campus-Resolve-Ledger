@@ -1,17 +1,17 @@
 import {
-  isFacultyAdminRole,
-  isHodRole
+  isManagementRole,
+  isSystemAdminRole
 } from './roles.js';
 
 /**
  * Least-privilege authorization check for confidential complaint reporter identity.
  * Authorized ONLY for:
  *  - Original reporter (owner)
- *  - Faculty Admin (within verification scope)
- *  - Relevant Department HOD (within complaint's department scope)
+ *  - System Admin (Administrator)
+ *  - Management
  *
- * Denied for: Assigned Faculty (Staff), Management, System Admin (Administrator),
- * other Students, and unrelated HODs.
+ * Denied for: Assigned Faculty (Staff), Faculty Admin, HOD (even same department),
+ * other Students, and unrelated roles.
  */
 export function canViewConfidentialReporter(complaint, user) {
   if (!complaint) return false;
@@ -24,16 +24,7 @@ export function canViewConfidentialReporter(complaint, user) {
     return true;
   }
 
-  if (isFacultyAdminRole(user.role)) {
-    return true;
-  }
-
-  if (
-    isHodRole(user.role) &&
-    user.department_id &&
-    complaint.department_id &&
-    Number(user.department_id) === Number(complaint.department_id)
-  ) {
+  if (isSystemAdminRole(user.role) || isManagementRole(user.role)) {
     return true;
   }
 
@@ -63,8 +54,10 @@ export function sanitizeComplaintForRole(complaint, user) {
     'student_name',
     'student_email',
     'student_identifier',
+    'student_phone',
     'reporter_name',
     'reporter_email',
+    'reporter_phone',
     'submitted_by_name',
     'submittedBy'
   ];

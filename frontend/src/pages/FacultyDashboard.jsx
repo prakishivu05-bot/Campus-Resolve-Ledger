@@ -11,6 +11,7 @@ import {
   formatLifecycleError
 } from '../utils/lifecycle-api';
 import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import {
   getUserFirstName,
   getUserFullName,
@@ -306,7 +307,7 @@ function FacultyDashboard() {
     setSubmittingCommitment(true);
     try {
       await createCommitment(selectedAssignedIssue, {
-        action_statement: commitmentAction.trim(),
+        required_action: commitmentAction.trim(),
         expected_outcome: commitmentOutcome.trim(),
         deadline: new Date(commitmentDeadline).toISOString(),
       });
@@ -985,6 +986,7 @@ function FacultyDashboard() {
               />
               <button type="submit" aria-label="Run search">Search</button>
             </form>
+            <ThemeToggle mode="portal" />
             <button
               className="faculty-notification-btn"
               onClick={() => handleNavigation('Notifications')}
@@ -1696,7 +1698,7 @@ function FacultyDashboard() {
                                 <option value="">-- No specific commitment linked --</option>
                                 {issueCommitments.map((c) => (
                                   <option key={c.id} value={c.id}>
-                                    Commitment #{c.id}: {c.action_statement.substring(0, 50)}...
+                                    Commitment #{c.id}: {String(c.required_action || c.action_statement || 'Commitment').substring(0, 50)}...
                                   </option>
                                 ))}
                               </select>

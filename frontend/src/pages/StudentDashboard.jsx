@@ -4,6 +4,7 @@ import { useAuth } from '../context/useAuth';
 import { useComplaints } from '../context/useComplaints';
 import api from '../utils/api';
 import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import {
   getUserFirstName,
   getUserFullName,
@@ -362,6 +363,8 @@ function StudentDashboard() {
               />
             </div>
 
+            <ThemeToggle mode="portal" />
+
             <button
               className="student-notification-button"
               onClick={() => handleNavigation('Notifications')}
@@ -475,8 +478,18 @@ function StudentDashboard() {
 
               {/* STATISTICS CARDS */}
               {analyticsError && (
-                <div role="alert" style={{ marginBottom: '14px', padding: '10px 14px', borderRadius: '8px', background: '#fef2f2', color: '#b91c1c', border: '1px solid #fecaca', fontSize: '13px' }}>
-                  {analyticsError}
+                <div role="alert" className="crl-inline-alert">
+                  <span>{analyticsError}</span>
+                  <button
+                    type="button"
+                    className="view-all-btn"
+                    onClick={() => {
+                      setAnalyticsError(null);
+                      fetchComplaints?.();
+                    }}
+                  >
+                    Retry
+                  </button>
                 </div>
               )}
 

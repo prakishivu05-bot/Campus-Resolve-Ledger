@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 
 import './Register.css';
+import ThemeToggle from '../components/ui/ThemeToggle';
 
 function Register() {
   const navigate = useNavigate();
@@ -281,10 +282,13 @@ function Register() {
 
       <div className="register-card">
 
-        <a href="/login" className="register-back">
-          <ArrowLeft size={17} />
-          Back to Login
-        </a>
+        <div className="register-card-topbar">
+          <a href="/login" className="register-back">
+            <ArrowLeft size={17} />
+            Back to Login
+          </a>
+          <ThemeToggle mode="public" />
+        </div>
 
         <div className="register-brand-icon">
           <ShieldCheck size={28} />

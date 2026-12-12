@@ -134,8 +134,8 @@ describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
       assert.equal(res.status, 404, `User ${deniedId} should receive 404`);
     }
 
-    // Authorized to see reporter identity: owner Student, same-dept HOD, Faculty Admin
-    for (const idWithIdentity of [10, 20, 40]) {
+    // Authorized to see reporter identity: owner Student, Management, System Admin
+    for (const idWithIdentity of [10, 50, 60]) {
       const res = await fetch(`${baseUrl}/api/phase2/complaints/500/reopen-cycles`, {
         headers: { Authorization: `Bearer ${tokenFor(idWithIdentity)}` }
       });
@@ -145,8 +145,8 @@ describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
       assert.equal(json.data.cycles[0].reopened_by_name, 'Confidential Reporter');
     }
 
-    // Authorized to view cycles but NOT confidential reporter identity: Assigned Faculty, Management, System Admin
-    for (const maskedId of [31, 50, 60]) {
+    // Authorized to view cycles but NOT confidential reporter identity: same-dept HOD, Assigned Faculty, Faculty Admin
+    for (const maskedId of [20, 31, 40]) {
       const res = await fetch(`${baseUrl}/api/phase2/complaints/500/reopen-cycles`, {
         headers: { Authorization: `Bearer ${tokenFor(maskedId)}` }
       });

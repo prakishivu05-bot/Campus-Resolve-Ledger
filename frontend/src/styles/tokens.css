@@ -1,0 +1,142 @@
+/* ============================================================================
+   CAMPUS RESOLVE LEDGER — UNIFIED DESIGN TOKENS (LIGHT & DARK MODE)
+   Defined once as CSS custom properties and consumed across public pages
+   and all six institutional role portals.
+   ============================================================================ */
+
+:root {
+  /* Palette — Light Mode (Section 3 Brief Tokens) */
+  --bg: #f5f7fb;
+  --surface: #ffffff;
+  --surface-2: #eef0ff;
+  --surface-hover: #f1f5f9;
+  --sidebar: linear-gradient(180deg, #14204a 0%, #0b1224 100%);
+  --sidebar-solid: #0b1224;
+  --border: #e2e8f0;
+  --border-subtle: rgba(15, 23, 42, 0.08);
+  --text: #172033;
+  --text-muted: #64748b;
+  --text-subtle: #94a3b8;
+  --primary: #6254e8;
+  --primary-2: #3b63e6;
+  --primary-gradient: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+  --primary-soft: rgba(98, 84, 232, 0.12);
+  --primary-text: #4338ca;
+
+  /* Semantic Status Colors (WCAG AA contrast) */
+  --success: #16a34a;
+  --success-bg: rgba(22, 163, 74, 0.12);
+  --success-text: #15803d;
+  --warning: #d97706;
+  --warning-bg: rgba(217, 119, 6, 0.12);
+  --warning-text: #b45309;
+  --danger: #dc2626;
+  --danger-bg: rgba(220, 38, 38, 0.1);
+  --danger-text: #b91c1c;
+  --info: #0284c7;
+  --info-bg: rgba(2, 132, 199, 0.12);
+  --info-text: #0369a1;
+
+  /* Legacy alias bridge for existing CSS */
+  --background: var(--bg);
+  --text-primary: var(--text);
+  --text-secondary: var(--text-muted);
+  --secondary: var(--primary);
+  --accent: var(--primary);
+  --highlight: var(--info);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --text-display: clamp(1.85rem, 3.2vw, 2.85rem);
+  --text-h1: clamp(1.45rem, 2.2vw, 1.85rem);
+  --text-h2: clamp(1.15rem, 1.5vw, 1.35rem);
+  --text-h3: 1.02rem;
+  --text-body: 0.9375rem;
+  --text-sm: 0.84rem;
+  --text-xs: 0.75rem;
+
+  /* Spacing Scale (4px / 8px base) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+
+  /* Shell & Component Geometry */
+  --sidebar-width: 268px;
+  --header-height: 72px;
+  --content-max-width: 1280px;
+  --control-height: 44px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-pill: 999px;
+
+  /* Elevation */
+  --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.05);
+  --shadow-md: 0 8px 24px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 18px 42px rgba(15, 23, 42, 0.14);
+  --shadow-focus: 0 0 0 3px rgba(98, 84, 232, 0.28);
+
+  /* Z-index Scale */
+  --z-base: 1;
+  --z-header: 30;
+  --z-sidebar: 45;
+  --z-assistant: 90;
+  --z-modal: 120;
+  --z-toast: 140;
+
+  /* Motion */
+  --duration-fast: 140ms;
+  --duration-base: 220ms;
+  --duration-slow: 360ms;
+  --ease-standard: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root[data-portal-theme="dark"] {
+  --bg: #0b1224;
+  --surface: #101a32;
+  --surface-2: #16223f;
+  --surface-hover: #1d2b4f;
+  --sidebar: linear-gradient(180deg, #0b1224 0%, #101a32 100%);
+  --sidebar-solid: #0b1224;
+  --border: #26324f;
+  --border-subtle: rgba(148, 163, 184, 0.16);
+  --text: #e8ecf8;
+  --text-muted: #9aa7c0;
+  --text-subtle: #7c8aa6;
+  --primary: #7468f0;
+  --primary-2: #4f7bff;
+  --primary-gradient: linear-gradient(135deg, var(--primary) 0%, var(--primary-2) 100%);
+  --primary-soft: rgba(116, 104, 240, 0.18);
+  --primary-text: #c7d2fe;
+
+  --success: #34d399;
+  --success-bg: rgba(52, 211, 153, 0.16);
+  --success-text: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-bg: rgba(251, 191, 36, 0.16);
+  --warning-text: #fde68a;
+  --danger: #f87171;
+  --danger-bg: rgba(248, 113, 113, 0.16);
+  --danger-text: #fca5a5;
+  --info: #38bdf8;
+  --info-bg: rgba(56, 189, 248, 0.16);
+  --info-text: #7dd3fc;
+
+  --shadow-sm: 0 2px 10px rgba(2, 6, 23, 0.36);
+  --shadow-md: 0 10px 28px rgba(2, 6, 23, 0.45);
+  --shadow-lg: 0 20px 48px rgba(2, 6, 23, 0.6);
+  --shadow-focus: 0 0 0 3px rgba(116, 104, 240, 0.38);
+}
+
+:root[data-portal-compact="true"] {
+  --space-4: 12px;
+  --space-6: 18px;
+  --control-height: 40px;
+}

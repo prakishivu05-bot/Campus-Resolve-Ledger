@@ -450,11 +450,11 @@ test('ReopenDisputeService.listCycles masks reopened_by and reopened_by_name on 
 
   const svc = new ReopenDisputeService(mockPool);
 
-  // Confidential complaint: assigned Faculty, Management, System Admin get masked identity
+  // Confidential complaint: assigned Faculty, Faculty Admin, and HOD get masked identity
   for (const maskedActor of [
     { id: 31, role: 'Faculty', department_id: 2 },
-    { id: 50, role: 'Management' },
-    { id: 60, role: 'System Admin' }
+    { id: 40, role: 'Faculty Admin' },
+    { id: 20, role: 'HOD', department_id: 2 }
   ]) {
     const cycles = await svc.listCycles(302, maskedActor);
     assert.equal(cycles[0].reopened_by, null);
@@ -462,10 +462,10 @@ test('ReopenDisputeService.listCycles masks reopened_by and reopened_by_name on 
     assert.equal(cycles[0].reopen_reason, 'Drainage still leaking');
   }
 
-  // Confidential complaint: Faculty Admin, same-dept HOD, and reporter retain identity
+  // Confidential complaint: Management, System Admin, and reporter retain identity
   for (const allowedActor of [
-    { id: 40, role: 'Faculty Admin' },
-    { id: 20, role: 'HOD', department_id: 2 },
+    { id: 50, role: 'Management' },
+    { id: 60, role: 'System Admin' },
     { id: 10, role: 'Student' }
   ]) {
     const cycles = await svc.listCycles(302, allowedActor);
@@ -473,12 +473,12 @@ test('ReopenDisputeService.listCycles masks reopened_by and reopened_by_name on 
     assert.equal(cycles[0].reopened_by_name, 'Priya Student');
   }
 
-  // Non-confidential complaint: Management, System Admin, and assigned Faculty retain identity
+  // Non-confidential complaint: Faculty, Faculty Admin, and HOD retain identity
   isConfidential = 0;
   for (const actor of [
     { id: 31, role: 'Faculty', department_id: 2 },
-    { id: 50, role: 'Management' },
-    { id: 60, role: 'System Admin' }
+    { id: 40, role: 'Faculty Admin' },
+    { id: 20, role: 'HOD', department_id: 2 }
   ]) {
     const cycles = await svc.listCycles(302, actor);
     assert.equal(cycles[0].reopened_by, 10);

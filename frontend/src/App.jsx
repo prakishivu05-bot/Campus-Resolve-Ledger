@@ -32,8 +32,17 @@ function PortalAppearanceSync() {
     if (isPortalRoute) {
       loadPortalAppearance(portal);
     } else {
-      // Public pages should not inherit a previous portal's theme.
-      document.documentElement.dataset.portalTheme = 'light';
+      // Public pages follow the public Light/Dark toggle choice without inheriting portal-specific flags.
+      let publicTheme = 'light';
+      try {
+        const savedPublic = localStorage.getItem('campusResolvePublicTheme');
+        if (savedPublic === 'dark' || savedPublic === 'light') {
+          publicTheme = savedPublic;
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+      document.documentElement.dataset.portalTheme = publicTheme;
       document.documentElement.dataset.portalCompact = 'false';
       delete document.documentElement.dataset.portalRole;
     }

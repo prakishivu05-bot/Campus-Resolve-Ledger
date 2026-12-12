@@ -7,6 +7,7 @@ import api from '../utils/api';
 import { getPendingUserApprovals } from '../utils/lifecycle-api';
 import { getInstitutionalInsights, getDeadlinesIntelligence, formatAiErrorMessage } from '../utils/ai-api';
 import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import {
   getUserFullName,
   getUserInitials,
@@ -1112,6 +1113,8 @@ function AdminDashboard() {
             </div>
 
             {/* NOTIFICATIONS */}
+
+            <ThemeToggle mode="portal" />
 
             <button
               type="button"

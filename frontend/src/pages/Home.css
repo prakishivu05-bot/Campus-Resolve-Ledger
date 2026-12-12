@@ -770,8 +770,6 @@
 
 .hero-section {
   position: relative;
-  background: radial-gradient(900px circle at var(--mx) var(--my), rgba(20, 184, 166, 0.18), transparent 55%),
-    linear-gradient(155deg, #040918 0%, #07142b 48%, #0a1f3d 100%) !important;
 }
 
 .hero-section::after {
@@ -828,4 +826,228 @@
 
 .home-page .hero-badge {
   animation: waterFloatSlow 4.5s ease-in-out infinite;
+}
+
+
+/* ============================================================================
+   UNIFIED LIGHT & DARK TOKEN OVERRIDES (NO DARK-TO-WHITE SEAM)
+   ============================================================================ */
+.home-page {
+  background: var(--bg, #f5f7fb);
+  color: var(--text, #172033);
+}
+
+.home-navbar-wrap {
+  background: var(--surface, #ffffff);
+  border-bottom: 1px solid var(--border, #e2e8f0);
+  backdrop-filter: blur(12px);
+}
+
+:root[data-portal-theme="dark"] .home-navbar-wrap {
+  background: rgba(16, 26, 50, 0.88);
+}
+
+.home-page .brand-name {
+  color: var(--text, #172033);
+}
+
+.home-page .brand-tagline {
+  color: var(--primary, #6254e8);
+}
+
+.home-page .brand-icon {
+  background: var(--primary-gradient);
+  color: #ffffff;
+}
+
+.home-page .nav-links a {
+  color: var(--text-muted, #64748b);
+}
+
+.home-page .nav-links a:hover {
+  color: var(--primary, #6254e8);
+}
+
+.home-page .nav-register {
+  color: var(--text, #172033);
+  border-color: var(--border, #e2e8f0);
+  background: var(--surface, #ffffff);
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+}
+
+.home-page .nav-login {
+  background: var(--primary-gradient);
+  color: #ffffff;
+  min-height: 40px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  padding: 0 16px;
+  font-weight: 600;
+}
+
+/* Continuous Hero & Sections (Light and Dark both seamless) */
+.home-page .hero-section {
+  position: relative;
+  padding: 56px 0 48px;
+  background:
+    radial-gradient(900px circle at 80% 10%, rgba(98, 84, 232, 0.12), transparent 55%),
+    radial-gradient(700px circle at 15% 85%, rgba(59, 99, 230, 0.08), transparent 50%),
+    var(--bg, #f5f7fb) !important;
+  border-bottom: 1px solid var(--border, #e2e8f0);
+}
+
+.home-page .hero-ambient-grid {
+  background-image: radial-gradient(var(--border, #cbd5e1) 1px, transparent 1px);
+  background-size: 24px 24px;
+  opacity: 0.45;
+}
+
+.home-page .hero-badge {
+  background: var(--surface-2, #eef0ff);
+  color: var(--primary-text, #4338ca);
+  border: 1px solid var(--border, #e2e8f0);
+}
+
+.home-page .hero-title,
+.home-page .hero-content h1,
+.home-page .section-heading h2,
+.home-page .resolve-ai-copy h2 {
+  color: var(--text, #172033) !important;
+}
+
+.home-page .hero-title span {
+  background: var(--primary-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.home-page .hero-description,
+.home-page .hero-content p,
+.home-page .section-heading p,
+.home-page .resolve-ai-copy p {
+  color: var(--text-muted, #475569) !important;
+}
+
+.home-page .primary-button,
+.home-page .hero-primary-btn {
+  background: var(--primary-gradient) !important;
+  color: #ffffff !important;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.home-page .secondary-button,
+.home-page .hero-secondary-btn {
+  background: var(--surface, #ffffff) !important;
+  color: var(--text, #172033) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  min-height: 44px;
+  border-radius: 12px;
+}
+
+.home-page .hero-live-status {
+  color: var(--text-muted, #475569) !important;
+  background: var(--surface, #ffffff) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+}
+
+.home-page .hero-panel,
+.home-page .hero-ledger-card,
+.home-page .metric-card,
+.home-page .lifecycle-card,
+.home-page .role-card,
+.home-page .resolve-ai-banner {
+  background: var(--surface, #ffffff) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: var(--radius-lg, 16px) !important;
+  color: var(--text, #172033) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.home-page .hero-panel-header strong,
+.home-page .hero-stat-tile strong {
+  color: var(--text, #172033) !important;
+}
+
+.home-page .hero-panel-header span,
+.home-page .hero-stat-tile span,
+.home-page .hero-panel-footer {
+  color: var(--text-muted, #475569) !important;
+}
+
+.home-page .hero-stat-tile {
+  background: var(--bg, #f5f7fb) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+}
+
+.home-page .hero-ledger-tile {
+  background: var(--surface-2, #eef0ff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 12px;
+}
+
+.home-page .hero-ledger-tile strong,
+.home-page .metric-card h3,
+.home-page .lifecycle-card h3,
+.home-page .role-card h3 {
+  color: var(--text, #172033);
+}
+
+.home-page .hero-ledger-tile span,
+.home-page .metric-card p,
+.home-page .lifecycle-card p,
+.home-page .role-card p {
+  color: var(--text-muted, #64748b);
+}
+
+.home-page .metrics-section,
+.home-page .lifecycle-section,
+.home-page .roles-section,
+.home-page .resolve-ai-section {
+  padding: 52px 0;
+  background: var(--bg, #f5f7fb);
+}
+
+.home-page .resolve-ai-banner {
+  padding: 36px;
+  display: grid;
+  grid-template-columns: minmax(240px, 320px) 1fr;
+  align-items: center;
+  gap: 32px;
+}
+
+.home-page .resolve-ai-orb-stage {
+  background: var(--surface-2, #eef0ff);
+  border: 1px solid var(--border, #e2e8f0);
+  border-radius: 20px;
+  padding: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.home-page .home-footer {
+  background: var(--surface, #ffffff);
+  border-top: 1px solid var(--border, #e2e8f0);
+  color: var(--text-muted, #64748b);
+}
+
+.home-page .home-footer-links a {
+  color: var(--text, #172033);
+}
+
+@media (max-width: 860px) {
+  .home-page .resolve-ai-banner {
+    grid-template-columns: 1fr;
+    padding: 24px;
+    text-align: center;
+  }
+
+  .home-page .resolve-ai-highlights {
+    justify-content: center;
+  }
 }

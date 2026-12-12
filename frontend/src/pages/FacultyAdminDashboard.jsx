@@ -28,6 +28,7 @@ import { facultyAdminVerifyComplaint, formatLifecycleError } from '../utils/life
 import { getUserFullName, getUserInitials } from '../utils/user-display';
 import AdminNotifications from './AdminNotifications';
 import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import ComplaintLifecycleTimeline from '../components/common/ComplaintLifecycleTimeline';
 import {
   ExternalReferralPanel,
@@ -436,6 +437,8 @@ function FacultyAdminDashboard() {
                 aria-label="Search complaints"
               />
             </div>
+
+            <ThemeToggle mode="portal" />
 
             <button
               type="button"

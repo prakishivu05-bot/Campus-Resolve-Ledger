@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 
 import './Login.css';
+import ThemeToggle from '../components/ui/ThemeToggle';
 
 function Login() {
   const navigate = useNavigate();
@@ -200,14 +201,14 @@ function Login() {
 
         <div className="login-card">
 
-          <div className="login-heading">
-
-            <h2>Welcome Back!</h2>
-
-            <p>
-              Select your role and sign in to continue.
-            </p>
-
+          <div className="login-card-topbar">
+            <div className="login-heading">
+              <h2>Welcome Back!</h2>
+              <p>
+                Select your role and sign in to continue.
+              </p>
+            </div>
+            <ThemeToggle mode="public" />
           </div>
 
           {/* ROLE SELECTION */}

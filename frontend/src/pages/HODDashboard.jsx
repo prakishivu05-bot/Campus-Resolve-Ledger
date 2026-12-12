@@ -11,6 +11,7 @@ import {
   formatLifecycleError,
 } from '../utils/lifecycle-api';
 import ResolveAIAssistant from '../components/ai/ResolveAIAssistant';
+import ThemeToggle from '../components/ui/ThemeToggle';
 import IssueDetails from '../components/issues/IssueDetails';
 import AssignComplaints from './AssignComplaints';
 import { normalizeComplaint } from '../utils/complaint-normalizer.js';
@@ -633,13 +634,16 @@ function HODDashboard() {
   // RECENT COMPLAINTS (live from ComplaintContext)
   // =====================================
 
-  const recentComplaints = (complaints || []).slice(0, 5).map((c) => ({
-    id: c.complaint_code || c.id || '',
-    title: c.title || '',
-    submittedBy: c.submittedBy || c.student || c.submitterName || 'N/A',
-    category: c.category || 'General',
-    status: c.status || '',
-  }));
+  const recentComplaints = (complaints || []).slice(0, 5).map((c) => {
+    const masked = Boolean(c.reporterIdentityMasked || c.reporter_identity_masked || c.isConfidential || c.is_confidential);
+    return {
+      id: c.complaint_code || c.id || '',
+      title: c.title || '',
+      submittedBy: masked ? 'Confidential Reporter' : (c.submittedBy || c.student || c.submitterName || 'N/A'),
+      category: c.category || 'General',
+      status: c.status || '',
+    };
+  });
 
   // =====================================
   // RAISE COMPLAINT HANDLERS
@@ -1157,6 +1161,8 @@ function HODDashboard() {
 
             {/* NOTIFICATIONS */}
 
+            <ThemeToggle mode="portal" />
+
             <button
               className="hod-notification-btn"
               onClick={() => handleNavigation('Notifications')}
@@ -1222,6 +1228,7 @@ function HODDashboard() {
                 fetchComplaints?.();
                 fetchDepartmentComplaints();
               }}
+              onHodVerify={(targetIssue) => handleApprove(targetIssue?.numericId || targetIssue?.id)}
               onAssignIssue={() => {
                 setDetailedComplaint(null);
                 setActiveMenu('Assign Complaints');
@@ -1863,7 +1870,7 @@ function HODDashboard() {
                         }
                       >
                         <CheckCircle2 size={17} />
-                        Approve
+                        Verify &amp; Handle Locally
                       </button>
 
                       <button

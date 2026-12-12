@@ -23,6 +23,7 @@ import {
 import { api } from '../utils/api';
 import ResolveOrb3D from '../components/three/ResolveOrb3D';
 import TiltCard3D from '../components/common/TiltCard3D';
+import ThemeToggle from '../components/ui/ThemeToggle';
 
 import './Home.css';
 
@@ -171,6 +172,7 @@ function Home() {
           </div>
 
           <div className="nav-cta-group">
+            <ThemeToggle mode="public" />
             <Link to="/register" className="nav-register">Register</Link>
             <Link to="/login" className="nav-login">Sign In</Link>
             <button
@@ -402,7 +404,7 @@ function Home() {
           <div className="resolve-ai-banner">
             <div className="resolve-ai-orb-col">
               <div className="resolve-ai-orb-stage">
-                <ResolveOrb3D size="lg" active />
+                <ResolveOrb3D variant="hero" size="lg" active />
               </div>
               <span className="resolve-ai-pill">
                 <Sparkles size={13} /> Role-Scoped Intelligence

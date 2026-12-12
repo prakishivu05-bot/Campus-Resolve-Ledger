@@ -157,3 +157,66 @@
 @media(max-width:1050px){.mg-report-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.mg-report-performance-content{grid-template-columns:1fr}.mg-report-performance-stats{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.mg-report-charts{grid-template-columns:1fr}.mg-report-filters{align-items:stretch}.mg-report-filters label{min-width:0;flex:1 1 180px}.mg-report-filters p{flex:1 1 100%;margin:4px 0}.mg-report-filters>.mg-btn{margin-left:0}}
 @media(max-width:520px){.mg-report-summary{grid-template-columns:1fr 1fr;gap:10px}.mg-report-summary-card{padding:15px}.mg-report-summary-card strong{font-size:25px}.mg-report-performance,.mg-report-chart-card{padding:17px}.mg-report-resolution{align-items:flex-start;flex-direction:column}.mg-report-rate-circle{width:120px;height:120px}.mg-report-performance-stats{grid-template-columns:1fr}.mg-report-performance-stats>div{min-height:0}.mg-report-performance-stats strong{margin-top:7px}}
+
+
+/* ============================================================================
+   MANAGEMENT PORTAL TOKEN OVERRIDES (4-COL METRICS, STYLED TABLES, LIGHT/DARK)
+   ============================================================================ */
+.mg-topbar {
+  min-height: var(--header-height, 72px) !important;
+  background: var(--surface, #ffffff) !important;
+  border-bottom: 1px solid var(--border, #e2e8f0) !important;
+  color: var(--text, #172033) !important;
+}
+
+.mg-topbar-left h2,
+.mg-user strong,
+.mg-metric strong,
+.mg-metric h3,
+.mg-panel h2 {
+  color: var(--text, #172033) !important;
+}
+
+.mg-topbar-left p,
+.mg-user span,
+.mg-metric p,
+.mg-panel p,
+.mg-empty,
+.mg-empty-text {
+  color: var(--text-muted, #64748b) !important;
+}
+
+.mg-metrics {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 18px !important;
+  margin-bottom: 24px;
+}
+
+.mg-metric {
+  background: var(--surface, #ffffff) !important;
+  border: 1px solid var(--border, #e2e8f0) !important;
+  border-radius: var(--radius-lg, 16px) !important;
+  padding: 20px !important;
+}
+
+.mg-overview-chip {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 10px;
+  background: var(--surface-2, #eef0ff);
+  color: var(--primary-text, #4338ca);
+  border: 1px solid var(--border, #e2e8f0);
+}
+
+@media (max-width: 1120px) {
+  .mg-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .mg-metrics {
+    grid-template-columns: 1fr !important;
+  }
+}

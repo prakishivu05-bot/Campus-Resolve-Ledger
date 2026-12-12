@@ -147,7 +147,11 @@ export class CommitmentService {
         throw ApiError.badRequest('Cannot create commitment for an inactive staff member.');
       }
 
-      if (isHodRole(user.role) && responsibleUser.department_id !== user.department_id) {
+      if (
+        isHodRole(user.role) &&
+        responsibleUser.department_id &&
+        Number(responsibleUser.department_id) !== Number(user.department_id)
+      ) {
         throw ApiError.forbidden(
           'Department Heads can only assign commitments to staff within their department.'
         );

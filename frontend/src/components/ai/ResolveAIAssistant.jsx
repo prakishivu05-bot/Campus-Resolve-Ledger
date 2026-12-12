@@ -248,28 +248,26 @@ function ResolveAIAssistant({ complaintId = null }) {
         <div className="resolve-ai-launcher-wrap">
           <button
             type="button"
-            className="resolve-ai-speech-prompt"
+            className={`resolve-ai-standing-trigger ${aiStatus?.enabled === false ? 'is-offline' : 'is-online'}`}
             onClick={() => {
               setIsOpen(true);
               setIsMinimized(false);
             }}
+            title={aiStatus?.enabled === false ? 'Resolve AI (Offline)' : 'Open Resolve AI Assistant'}
+            aria-label={aiStatus?.enabled === false ? 'Open Resolve AI Assistant (currently offline)' : 'Open Resolve AI Assistant'}
           >
-            <span>{aiStatus?.enabled === false ? 'AI offline' : 'Hi! Ask me anything'}</span>
-          </button>
-          <button
-            type="button"
-            className="resolve-ai-standing-trigger"
-            onClick={() => {
-              setIsOpen(true);
-              setIsMinimized(false);
-            }}
-            aria-label="Open Resolve AI Assistant"
-          >
+            <span
+              className={`resolve-ai-status-dot ${aiStatus?.enabled === false ? 'is-offline' : 'is-online'}`}
+              aria-hidden="true"
+            />
             <ResolveOrb3D
               variant="standing"
               active={!loading}
               unavailable={aiStatus?.enabled === false}
             />
+            <span className="resolve-ai-tooltip" role="tooltip">
+              {aiStatus?.enabled === false ? 'Resolve AI (Offline)' : 'Ask Resolve AI'}
+            </span>
           </button>
         </div>
       )}
@@ -348,11 +346,22 @@ function ResolveAIAssistant({ complaintId = null }) {
           </div>
 
           {aiStatus && aiStatus.enabled === false && (
-            <div className="resolve-ai-error" role="status" style={{ margin: '8px 12px 0' }}>
+            <div className="resolve-ai-offline-banner" role="status">
               <AlertCircle size={15} />
               <span>
-                Resolve AI is currently disabled on the server. Configure the Groq API key and set AI_ENABLED=true on the backend server to enable live responses.
+                Resolve AI is currently offline on the server.
               </span>
+              <button
+                type="button"
+                className="resolve-ai-retry-btn"
+                onClick={() => {
+                  getResolveAiStatus().then(setAiStatus).catch(() => {});
+                }}
+                disabled={loading}
+              >
+                <RotateCcw size={13} />
+                Retry
+              </button>
             </div>
           )}
 
