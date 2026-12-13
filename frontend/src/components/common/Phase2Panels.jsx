@@ -18,8 +18,9 @@ import {
 
 const cardStyle = {
   borderRadius: '14px',
-  border: '1px solid #e2e8f0',
-  background: '#ffffff',
+  border: '1px solid var(--border, #e2e8f0)',
+  background: 'var(--surface, #ffffff)',
+  color: 'var(--text, #172033)',
   padding: '16px',
   display: 'grid',
   gap: '12px',
@@ -54,15 +55,15 @@ export function DynamicJourneyPanel({ complaintId }) {
   return (
     <div style={cardStyle}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <strong style={{ fontSize: '15px', color: '#0f172a' }}>Live Complaint Journey Tracker</strong>
+        <strong style={{ fontSize: '15px', color: 'var(--text, #0f172a)' }}>Live Complaint Journey Tracker</strong>
         <span
           style={{
             padding: '4px 10px',
             borderRadius: '999px',
             fontSize: '12px',
             fontWeight: 600,
-            background: journey.deadlineStatus === 'overdue' ? '#fee2e2' : journey.deadlineStatus === 'approaching' ? '#fef3c7' : '#e0e7ff',
-            color: journey.deadlineStatus === 'overdue' ? '#b91c1c' : journey.deadlineStatus === 'approaching' ? '#92400e' : '#3730a3',
+            background: journey.deadlineStatus === 'overdue' ? 'var(--danger-bg, #fee2e2)' : journey.deadlineStatus === 'approaching' ? 'var(--warning-bg, #fef3c7)' : 'var(--primary-soft, #e0e7ff)',
+            color: journey.deadlineStatus === 'overdue' ? 'var(--danger-text, #b91c1c)' : journey.deadlineStatus === 'approaching' ? 'var(--warning-text, #92400e)' : 'var(--primary-text, #3730a3)',
           }}
         >
           {journey.deadlineStatus === 'overdue'
@@ -75,9 +76,9 @@ export function DynamicJourneyPanel({ complaintId }) {
         </span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', fontSize: '13px', background: '#f8fafc', padding: '10px 12px', borderRadius: '10px' }}>
-        <div><span style={{ color: '#64748b' }}>Current Action Owner:</span><br /><strong>{journey.whoNeedsToAct}</strong></div>
-        <div><span style={{ color: '#64748b' }}>Time in Current Stage:</span><br /><strong>{journey.timeInCurrentStageHours} hrs</strong></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '10px', fontSize: '13px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)', padding: '10px 12px', borderRadius: '10px' }}>
+        <div><span style={{ color: 'var(--text-muted, #64748b)' }}>Current Action Owner:</span><br /><strong>{journey.whoNeedsToAct}</strong></div>
+        <div><span style={{ color: 'var(--text-muted, #64748b)' }}>Time in Current Stage:</span><br /><strong>{journey.timeInCurrentStageHours} hrs</strong></div>
       </div>
 
       <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
@@ -93,18 +94,18 @@ export function DynamicJourneyPanel({ complaintId }) {
                 fontSize: '12px',
                 fontWeight: isCurrent ? 700 : 500,
                 border: st.isReopenedStage
-                  ? '1px solid #f97316'
+                  ? '1px solid var(--warning, #f97316)'
                   : isCurrent
-                    ? '1px solid #4f46e5'
-                    : '1px solid #cbd5e1',
+                    ? '1px solid var(--primary, #4f46e5)'
+                    : '1px solid var(--border, #cbd5e1)',
                 background: st.isReopenedStage
-                  ? '#fff7ed'
+                  ? 'var(--warning-bg, #fff7ed)'
                   : isCurrent
-                    ? '#eef2ff'
+                    ? 'var(--primary-soft, #eef2ff)'
                     : isDone
-                      ? '#ecfdf5'
-                      : '#f8fafc',
-                color: isDone ? '#047857' : isCurrent ? '#3730a3' : '#475569',
+                      ? 'var(--success-bg, #ecfdf5)'
+                      : 'var(--surface-2, #f8fafc)',
+                color: isDone ? 'var(--success-text, #047857)' : isCurrent ? 'var(--primary-text, #3730a3)' : 'var(--text-muted, #475569)',
               }}
             >
               {isDone ? '✓ ' : isCurrent ? '● ' : '○ '}
@@ -256,12 +257,12 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
   return (
     <div style={cardStyle}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-        <strong style={{ fontSize: '15px', color: '#0f172a' }}>External Department Routing (Exam / Placement)</strong>
+        <strong style={{ fontSize: '15px', color: 'var(--text, #0f172a)' }}>External Department Routing (Exam / Placement)</strong>
         {canRefer && (
           <button
             type="button"
             onClick={() => setShowAddDept((v) => !v)}
-            style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+            style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--border, #cbd5e1)', background: 'var(--surface-2, #f8fafc)', color: 'var(--text, #172033)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
           >
             {showAddDept ? 'Hide Add Dept' : '+ Add Department'}
           </button>
@@ -269,7 +270,7 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
       </div>
 
       {showAddDept && canRefer && (
-        <form onSubmit={handleQuickAddDept} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px', padding: '10px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #cbd5e1' }}>
+        <form onSubmit={handleQuickAddDept} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '8px', padding: '10px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #cbd5e1)' }}>
           <input required placeholder="Department Name (e.g. Exam Cell)" value={newDeptName} onChange={(e) => setNewDeptName(e.target.value)} style={{ padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
           <input placeholder="Key (e.g. exam, placement)" value={newDeptKey} onChange={(e) => setNewDeptKey(e.target.value)} style={{ padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
           <input type="email" placeholder="Official Email (optional)" value={newDeptEmail} onChange={(e) => setNewDeptEmail(e.target.value)} style={{ padding: '7px 9px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '12.5px' }} />
@@ -281,7 +282,7 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
       )}
 
       {referrals.map((r) => (
-        <div key={r.id} style={{ padding: '10px 12px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0', fontSize: '13px', display: 'grid', gap: '4px' }}>
+        <div key={r.id} style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)', fontSize: '13px', display: 'grid', gap: '4px' }}>
           <div><strong>Destination:</strong> {r.department_name} · <strong>Status:</strong> {r.referral_status}</div>
           {r.email_recipient && (
             <div>
@@ -292,13 +293,13 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
           <div><strong>Summary:</strong> {r.referral_summary}</div>
           {r.latest_update && <div><strong>Latest Update:</strong> {r.latest_update}</div>}
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '8px' }}>
-            <small style={{ color: '#64748b' }}>Referred on {new Date(r.created_at).toLocaleString()}</small>
+            <small style={{ color: 'var(--text-muted, #64748b)' }}>Referred on {new Date(r.created_at).toLocaleString()}</small>
             {canRefer && (
               <button
                 type="button"
                 disabled={submitting}
                 onClick={() => handleSendExistingReferralEmail(r)}
-                style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid #0284c7', background: '#e0f2fe', color: '#0369a1', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '4px 10px', borderRadius: '6px', border: '1px solid var(--info, #0284c7)', background: 'var(--info-bg, #e0f2fe)', color: 'var(--info-text, #0369a1)', fontSize: '12px', fontWeight: 600, cursor: 'pointer' }}
               >
                 {r.email_sent_at ? 'Resend Real Email' : 'Send Real Email'}
               </button>
@@ -366,7 +367,7 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => handleRecordReferral('portal_opened')}
-                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #4f46e5', color: '#3730a3', fontWeight: 600, textDecoration: 'none' }}
+                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--primary, #4f46e5)', color: 'var(--primary-text, #3730a3)', fontWeight: 600, textDecoration: 'none' }}
               >
                 Open Official Portal
               </a>
@@ -376,13 +377,13 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
                 type="button"
                 disabled={submitting}
                 onClick={() => handleRecordReferral('send_email')}
-                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #0284c7', background: '#e0f2fe', color: '#0369a1', fontWeight: 600, cursor: 'pointer' }}
+                style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--info, #0284c7)', background: 'var(--info-bg, #e0f2fe)', color: 'var(--info-text, #0369a1)', fontWeight: 600, cursor: 'pointer' }}
               >
                 Record &amp; Send Real Email ({effectiveEmail})
               </button>
             )}
           </div>
-          {feedback && <small style={{ color: '#3730a3' }}>{feedback}</small>}
+          {feedback && <small style={{ color: 'var(--primary-text, #3730a3)' }}>{feedback}</small>}
         </div>
       )}
     </div>
@@ -454,9 +455,9 @@ export function ReopenDisputePanel({ complaint, role, onUpdated }) {
 
   return (
     <div style={cardStyle}>
-      <strong style={{ fontSize: '15px', color: '#0f172a' }}>Reopening &amp; Dispute Verification Cycles</strong>
+      <strong style={{ fontSize: '15px', color: 'var(--text, #0f172a)' }}>Reopening &amp; Dispute Verification Cycles</strong>
       {cycles.map((c) => (
-        <div key={c.id} style={{ padding: '10px 12px', borderRadius: '10px', background: '#fff7ed', border: '1px solid #fed7aa', fontSize: '13px', display: 'grid', gap: '4px' }}>
+        <div key={c.id} style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--warning-bg, #fff7ed)', border: '1px solid var(--warning, #fed7aa)', fontSize: '13px', display: 'grid', gap: '4px' }}>
           <div><strong>Cycle #{c.cycle_number}</strong> · Reopened by {c.reopened_by_name || 'Reporter'}</div>
           <div><strong>Reason:</strong> {c.reopen_reason}</div>
           <div><strong>Faculty Inspection:</strong> {c.faculty_inspection_result} {c.faculty_explanation ? `— ${c.faculty_explanation}` : ''}</div>
@@ -546,9 +547,9 @@ export function DelayJustificationPanel({ complaint, isHod = false, onUpdated })
 
   return (
     <div style={cardStyle}>
-      <strong style={{ fontSize: '15px', color: '#0f172a' }}>Deadline Delay Justifications</strong>
+      <strong style={{ fontSize: '15px', color: 'var(--text, #0f172a)' }}>Deadline Delay Justifications</strong>
       {items.map((j) => (
-        <div key={j.id} style={{ padding: '10px 12px', borderRadius: '10px', background: '#fef2f2', border: '1px solid #fecaca', fontSize: '13px', display: 'grid', gap: '4px' }}>
+        <div key={j.id} style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--danger-bg, #fef2f2)', border: '1px solid var(--danger, #fecaca)', fontSize: '13px', display: 'grid', gap: '4px' }}>
           <div><strong>Reason:</strong> {j.delay_reason}</div>
           <div><strong>Current Progress:</strong> {j.current_progress} · <strong>Remaining:</strong> {j.remaining_work}</div>
           <div><strong>Revised Expected Date:</strong> {new Date(j.revised_expected_date).toLocaleDateString()} (Submitted by {j.submitted_by_name || 'HOD'})</div>
@@ -583,10 +584,10 @@ export function RepeatedClustersWidget() {
 
   return (
     <div style={cardStyle}>
-      <strong style={{ fontSize: '15px', color: '#0f172a' }}>Repeated Complaint Clusters &amp; Dynamic Priority</strong>
+      <strong style={{ fontSize: '15px', color: 'var(--text, #0f172a)' }}>Repeated Complaint Clusters &amp; Dynamic Priority</strong>
       <div style={{ display: 'grid', gap: '8px' }}>
         {clusters.slice(0, 6).map((c) => (
-          <div key={c.id} style={{ padding: '10px 12px', borderRadius: '10px', background: '#fffbeb', border: '1px solid #fde68a', fontSize: '13px' }}>
+          <div key={c.id} style={{ padding: '10px 12px', borderRadius: '10px', background: 'var(--warning-bg, #fffbeb)', border: '1px solid var(--warning, #fde68a)', fontSize: '13px' }}>
             <div>
               <strong>{c.common_location || 'Campus Location'}</strong> · {c.category_name || 'General'} ({c.department_name || 'Unassigned'})
             </div>
@@ -631,7 +632,7 @@ export function UnifiedReportingPanel() {
   return (
     <div style={cardStyle}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-        <strong style={{ fontSize: '16px', color: '#0f172a' }}>Dynamic Institutional Reports ({report?.periodLabel || period})</strong>
+        <strong style={{ fontSize: '16px', color: 'var(--text, #0f172a)' }}>Dynamic Institutional Reports ({report?.periodLabel || period})</strong>
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
           <select value={period} onChange={(e) => setPeriod(e.target.value)} style={{ padding: '7px 10px', borderRadius: '8px', border: '1px solid #cbd5e1' }}>
             <option value="daily">Daily Report</option>
@@ -648,7 +649,7 @@ export function UnifiedReportingPanel() {
           <button
             type="button"
             onClick={() => downloadUnifiedCsvReport({ period, date_from: dateFrom, date_to: dateTo })}
-            style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid #4f46e5', background: '#eef2ff', color: '#3730a3', fontWeight: 600, cursor: 'pointer' }}
+            style={{ padding: '7px 12px', borderRadius: '8px', border: '1px solid var(--primary, #4f46e5)', background: 'var(--primary-soft, #eef2ff)', color: 'var(--primary-text, #3730a3)', fontWeight: 600, cursor: 'pointer' }}
           >
             Download CSV / Excel
           </button>
@@ -678,9 +679,9 @@ export function UnifiedReportingPanel() {
             ['Overdue', report.summary.overdue_complaints],
             ['Repeated Groups', report.summary.repeated_issue_groups],
           ].map(([label, val]) => (
-            <div key={label} style={{ padding: '10px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-              <span style={{ color: '#64748b', display: 'block' }}>{label}</span>
-              <strong style={{ fontSize: '18px', color: '#0f172a' }}>{val}</strong>
+            <div key={label} style={{ padding: '10px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+              <span style={{ color: 'var(--text-muted, #64748b)', display: 'block' }}>{label}</span>
+              <strong style={{ fontSize: '18px', color: 'var(--text, #0f172a)' }}>{val}</strong>
             </div>
           ))}
         </div>

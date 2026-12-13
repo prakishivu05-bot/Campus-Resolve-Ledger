@@ -983,7 +983,7 @@ function IssueDetails({
           {issue.isConfidential && (
             <span
               className="details-status-badge"
-              style={{ background: '#f5f3ff', color: '#6d28d9', borderColor: '#ddd6fe' }}
+              style={{ background: 'var(--primary-soft, #f5f3ff)', color: 'var(--primary-text, #6d28d9)', borderColor: 'var(--border, #ddd6fe)' }}
             >
               Confidential{issue.reporterIdentityMasked ? ' · Identity Protected' : ''}
             </span>
@@ -1493,17 +1493,17 @@ function IssueDetails({
                 type="button"
                 onClick={handleInvestigationAssist}
                 disabled={aiAssistLoading}
-                style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid #cbd5e1', background: '#f8fafc', cursor: aiAssistLoading ? 'wait' : 'pointer', fontSize: '13px', fontWeight: 500 }}
+                style={{ padding: '7px 14px', borderRadius: '6px', border: '1px solid var(--border, #cbd5e1)', background: 'var(--surface-2, #f8fafc)', color: 'var(--text, #172033)', cursor: aiAssistLoading ? 'wait' : 'pointer', fontSize: '13px', fontWeight: 500 }}
               >
                 {aiAssistLoading ? 'Generating Advisory...' : 'Generate Investigation & Resolution Assist'}
               </button>
               {aiAssistError && (
-                <div style={{ marginTop: '8px', padding: '8px 10px', borderRadius: '6px', background: '#fef3c7', color: '#92400e', fontSize: '12px' }}>
+                <div style={{ marginTop: '8px', padding: '8px 10px', borderRadius: '6px', background: 'var(--warning-bg, #fef3c7)', color: 'var(--warning-text, #92400e)', fontSize: '12px' }}>
                   {aiAssistError}
                 </div>
               )}
               {aiAssist && (
-                <div style={{ marginTop: '10px', display: 'grid', gap: '6px', fontSize: '13px', background: '#f8fafc', padding: '10px', borderRadius: '6px', border: '1px solid #e2e8f0' }}>
+                <div style={{ marginTop: '10px', display: 'grid', gap: '6px', fontSize: '13px', background: 'var(--surface-2, #f8fafc)', color: 'var(--text, #172033)', padding: '10px', borderRadius: '6px', border: '1px solid var(--border, #e2e8f0)' }}>
                   <div><strong>History Summary:</strong> {aiAssist.historySummary}</div>
                   {aiAssist.unresolvedQuestions?.length > 0 && (
                     <div><strong>Unresolved Questions:</strong> {aiAssist.unresolvedQuestions.join('; ')}</div>

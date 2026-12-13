@@ -949,7 +949,8 @@
   border-radius: 12px;
 }
 
-.home-page .hero-live-status {
+.home-page .hero-live-status,
+.home-page .hero-live-chip {
   color: var(--text-muted, #475569) !important;
   background: var(--surface, #ffffff) !important;
   border: 1px solid var(--border, #e2e8f0) !important;
@@ -957,7 +958,9 @@
 
 .home-page .hero-panel,
 .home-page .hero-ledger-card,
+.home-page .hero-floating-kpi,
 .home-page .metric-card,
+.home-page .public-stat-card,
 .home-page .lifecycle-card,
 .home-page .role-card,
 .home-page .resolve-ai-banner {
@@ -969,17 +972,25 @@
 }
 
 .home-page .hero-panel-header strong,
-.home-page .hero-stat-tile strong {
+.home-page .hero-stat-tile strong,
+.home-page .visual-kpi-item strong,
+.home-page .public-stat-value,
+.home-page .visual-card-title,
+.home-page .visual-rate-row strong {
   color: var(--text, #172033) !important;
 }
 
 .home-page .hero-panel-header span,
 .home-page .hero-stat-tile span,
+.home-page .visual-kpi-item small,
+.home-page .public-stat-label,
+.home-page .visual-rate-row span,
 .home-page .hero-panel-footer {
   color: var(--text-muted, #475569) !important;
 }
 
-.home-page .hero-stat-tile {
+.home-page .hero-stat-tile,
+.home-page .visual-kpi-item {
   background: var(--bg, #f5f7fb) !important;
   border: 1px solid var(--border, #e2e8f0) !important;
 }
@@ -1005,6 +1016,7 @@
 }
 
 .home-page .metrics-section,
+.home-page .public-stats-section,
 .home-page .lifecycle-section,
 .home-page .roles-section,
 .home-page .resolve-ai-section {

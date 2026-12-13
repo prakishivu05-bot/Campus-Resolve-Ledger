@@ -2813,10 +2813,10 @@ function HODDashboard() {
                 </div>
 
                 <div>
-                  <h1 className="hod-profile-name" style={{ margin: '0 0 8px', color: '#17233b', fontSize: '22px' }}>
+                  <h1 className="hod-profile-name" style={{ margin: '0 0 8px', color: 'var(--text, #17233b)', fontSize: '22px' }}>
                     {profileData.name}
                   </h1>
-                  <p className="hod-profile-designation" style={{ margin: '0 0 12px', color: '#71809a', fontSize: '14px' }}>
+                  <p className="hod-profile-designation" style={{ margin: '0 0 12px', color: 'var(--text-muted, #71809a)', fontSize: '14px' }}>
                     {profileData.designation}
                   </p>
                   <span
@@ -2907,10 +2907,10 @@ function HODDashboard() {
                   }}
                 >
                   <div>
-                    <h2 className="hod-profile-card-title" style={{ margin: '0 0 8px', color: '#17233b', fontSize: '18px' }}>
+                    <h2 className="hod-profile-card-title" style={{ margin: '0 0 8px', color: 'var(--text, #17233b)', fontSize: '18px' }}>
                       Personal Information
                     </h2>
-                    <p className="hod-profile-card-subtitle" style={{ margin: 0, color: '#8a98ae', fontSize: '14px' }}>
+                    <p className="hod-profile-card-subtitle" style={{ margin: 0, color: 'var(--text-muted, #8a98ae)', fontSize: '14px' }}>
                       Your registered HOD details.
                     </p>
                   </div>
@@ -3038,10 +3038,10 @@ function HODDashboard() {
                     }}
                   >
                     <div>
-                      <h2 className="hod-profile-card-title" style={{ margin: '0 0 8px', color: '#17233b', fontSize: '18px' }}>
+                      <h2 className="hod-profile-card-title" style={{ margin: '0 0 8px', color: 'var(--text, #17233b)', fontSize: '18px' }}>
                         Account Information
                       </h2>
-                      <p className="hod-profile-card-subtitle" style={{ margin: 0, color: '#8a98ae', fontSize: '14px' }}>
+                      <p className="hod-profile-card-subtitle" style={{ margin: 0, color: 'var(--text-muted, #8a98ae)', fontSize: '14px' }}>
                         Your account overview.
                       </p>
                     </div>
@@ -3269,7 +3269,7 @@ function HODDashboard() {
 
                 {settingsTab === 'Notifications' && (
                   <>
-                    <div style={{ paddingBottom: '22px', borderBottom: '1px solid #edf0f5' }}>
+                    <div style={{ paddingBottom: '22px', borderBottom: '1px solid var(--border, #edf0f5)' }}>
                       <h2 style={{ margin: '0 0 7px', color: '#17233b', fontSize: '19px' }}>Notification Settings</h2>
                       <p style={{ margin: 0, color: '#8a98ae', fontSize: '13px' }}>Choose which updates you would like to receive.</p>
                     </div>
@@ -3301,12 +3301,12 @@ function HODDashboard() {
 
                 {settingsTab === 'Privacy' && (
                   <>
-                    <div style={{ paddingBottom: '22px', borderBottom: '1px solid #edf0f5' }}>
+                    <div style={{ paddingBottom: '22px', borderBottom: '1px solid var(--border, #edf0f5)' }}>
                       <h2 style={{ margin: '0 0 7px', color: '#17233b', fontSize: '19px' }}>Privacy Settings</h2>
                       <p style={{ margin: 0, color: '#8a98ae', fontSize: '13px' }}>Control how your profile information is displayed.</p>
                     </div>
                     <div style={{ padding: '21px 0', borderBottom: '1px solid #edf0f5' }}>
-                      <label htmlFor="hod-profile-visibility" style={{ display: 'block', marginBottom: '8px', color: '#25344e', fontSize: '14px', fontWeight: 650 }}>Profile Visibility</label>
+                      <label htmlFor="hod-profile-visibility" style={{ display: 'block', marginBottom: '8px', color: 'var(--text, #25344e)', fontSize: '14px', fontWeight: 650 }}>Profile Visibility</label>
                       <p style={{ margin: '0 0 12px', color: '#8795aa', fontSize: '13px' }}>Choose who can view your HOD profile details.</p>
                       <select id="hod-profile-visibility" value={settings.profileVisibility} onChange={(event) => updateSetting('profileVisibility', event.target.value)} style={{ ...departmentFilterStyle, maxWidth: '420px', padding: '12px' }}>
                         <option>Department administrators</option>
@@ -3399,12 +3399,12 @@ function HODDashboard() {
 
                 {settingsTab === 'Appearance' && (
                   <>
-                    <div style={{ paddingBottom: '22px', borderBottom: '1px solid #edf0f5' }}>
+                    <div style={{ paddingBottom: '22px', borderBottom: '1px solid var(--border, #edf0f5)' }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '13px' }}>
                         <Sun size={25} color="#6858ed" />
                         <div>
-                          <h2 style={{ margin: '0 0 7px', color: '#17233b', fontSize: '19px' }}>Appearance</h2>
-                          <p style={{ margin: 0, color: '#8a98ae', fontSize: '13px' }}>Choose your preferred dashboard appearance.</p>
+                          <h2 style={{ margin: '0 0 7px', color: 'var(--text, #17233b)', fontSize: '19px' }}>Appearance</h2>
+                          <p style={{ margin: 0, color: 'var(--text-muted, #8a98ae)', fontSize: '13px' }}>Choose your preferred dashboard appearance.</p>
                         </div>
                       </div>
                     </div>
@@ -3427,10 +3427,10 @@ function HODDashboard() {
                               position: 'relative',
                               minHeight: '145px',
                               padding: '19px',
-                              border: selected ? '1.5px solid #6554e8' : '1px solid #e1e8f2',
+                              border: selected ? '1.5px solid var(--primary, #4f46e5)' : '1px solid var(--border, #e1e8f2)',
                               borderRadius: '14px',
-                              background: selected ? '#f5f3ff' : '#ffffff',
-                              color: '#25344e',
+                              background: selected ? 'var(--primary-soft, #f5f3ff)' : 'var(--surface, #ffffff)',
+                              color: 'var(--text, #25344e)',
                               textAlign: 'left',
                               cursor: 'pointer',
                               fontFamily: 'inherit',
@@ -3438,18 +3438,18 @@ function HODDashboard() {
                           >
                             <ThemeIcon size={30} color={selected ? '#6554e8' : '#7d8ba3'} />
                             {selected && <CircleCheck size={21} color="#6554e8" style={{ position: 'absolute', top: '16px', right: '16px' }} />}
-                            <strong style={{ display: 'block', marginTop: '16px', fontSize: '14px' }}>{theme.name === 'System' ? 'System Default' : `${theme.name} Mode`}</strong>
-                            <span style={{ display: 'block', marginTop: '9px', color: '#8795aa', fontSize: '12px', lineHeight: 1.5 }}>{theme.description}</span>
+                            <strong style={{ display: 'block', marginTop: '16px', fontSize: '14px', color: 'var(--text, #25344e)' }}>{theme.name === 'System' ? 'System Default' : `${theme.name} Mode`}</strong>
+                            <span style={{ display: 'block', marginTop: '9px', color: 'var(--text-muted, #8795aa)', fontSize: '12px', lineHeight: 1.5 }}>{theme.description}</span>
                           </button>
                         );
                       })}
                     </div>
 
-                    <div style={{ marginTop: '20px', padding: '16px 18px', borderRadius: '11px', background: '#f6f5ff', color: '#71809a', fontSize: '13px' }}>
-                      Selected preference: <strong style={{ color: '#6554e8' }}>{settings.appearanceTheme}</strong>
+                    <div style={{ marginTop: '20px', padding: '16px 18px', borderRadius: '11px', background: 'var(--surface-2, #f6f5ff)', border: '1px solid var(--border, #e2e8f0)', color: 'var(--text-muted, #71809a)', fontSize: '13px' }}>
+                      Selected preference: <strong style={{ color: 'var(--primary-text, #6554e8)' }}>{settings.appearanceTheme}</strong>
                     </div>
 
-                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', paddingTop: '22px', borderTop: '1px solid #edf0f5' }}>
+                    <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', paddingTop: '22px', borderTop: '1px solid var(--border, #edf0f5)' }}>
                       <button type="button" className="hod-raise-btn" onClick={handleSaveSettings} style={{ padding: '14px 22px', fontSize: '14px' }}>
                         <Save size={18} /> Save Appearance
                       </button>

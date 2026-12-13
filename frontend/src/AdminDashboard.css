@@ -1799,3 +1799,54 @@
   background: var(--primary-gradient) !important;
   color: #ffffff !important;
 }
+
+/* DARK THEME TEXT VISIBILITY FOR ADMIN & SECURITY SETTINGS */
+:root[data-portal-theme="dark"] .admin-dashboard,
+:root[data-portal-theme="dark"] .as-page {
+  color: var(--text, #e8ecf8);
+}
+
+:root[data-portal-theme="dark"] .as-heading h1,
+:root[data-portal-theme="dark"] .as-panel-title h2,
+:root[data-portal-theme="dark"] .as-form-grid label,
+:root[data-portal-theme="dark"] .as-security-card strong,
+:root[data-portal-theme="dark"] .admin-section-header h2,
+:root[data-portal-theme="dark"] .admin-recent-section h2,
+:root[data-portal-theme="dark"] .admin-recent-section h3 {
+  color: var(--text, #e8ecf8);
+}
+
+:root[data-portal-theme="dark"] .as-heading p,
+:root[data-portal-theme="dark"] .as-panel-title p,
+:root[data-portal-theme="dark"] .as-security-card p,
+:root[data-portal-theme="dark"] .admin-section-header p,
+:root[data-portal-theme="dark"] .admin-recent-section p {
+  color: var(--text-muted, #a3b1cc);
+}
+
+:root[data-portal-theme="dark"] .as-tabs,
+:root[data-portal-theme="dark"] .as-panel {
+  background: var(--surface, #101a32);
+  border-color: var(--border, #26324f);
+}
+
+:root[data-portal-theme="dark"] .as-tabs button {
+  color: var(--text-muted, #a3b1cc);
+}
+
+:root[data-portal-theme="dark"] .as-tabs button:hover {
+  background: var(--surface-2, #16223f);
+  color: var(--text, #e8ecf8);
+}
+
+:root[data-portal-theme="dark"] .as-tabs button.active {
+  background: var(--primary-soft, rgba(116, 104, 240, 0.18));
+  color: var(--primary-text, #c7d2fe);
+}
+
+:root[data-portal-theme="dark"] .as-form-grid input,
+:root[data-portal-theme="dark"] .as-form-grid select {
+  background: var(--surface-2, #16223f);
+  border-color: var(--border, #26324f);
+  color: var(--text, #e8ecf8);
+}

@@ -535,27 +535,27 @@ function StudentDashboard() {
                   </div>
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px' }}>
-                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>High / Critical Severity</span>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#dc2626', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>High / Critical Severity</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--danger-text, #dc2626)', marginTop: '4px' }}>
                       {analyticsLoading ? '…' : (studentAnalytics?.by_severity?.high ?? 0)}
                     </div>
                   </div>
-                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>Medium Severity</span>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#d97706', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>Medium Severity</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--warning-text, #d97706)', marginTop: '4px' }}>
                       {analyticsLoading ? '…' : (studentAnalytics?.by_severity?.medium ?? 0)}
                     </div>
                   </div>
-                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>Low Severity</span>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#16a34a', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>Low Severity</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--success-text, #16a34a)', marginTop: '4px' }}>
                       {analyticsLoading ? '…' : (studentAnalytics?.by_severity?.low ?? 0)}
                     </div>
                   </div>
-                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>Avg Resolution Time</span>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#0f172a', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>Avg Resolution Time</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--text, #0f172a)', marginTop: '4px' }}>
                       {analyticsLoading
                         ? '…'
                         : studentAnalytics?.avg_resolution_hours !== null && studentAnalytics?.avg_resolution_hours !== undefined
@@ -563,9 +563,9 @@ function StudentDashboard() {
                           : 'N/A'}
                     </div>
                   </div>
-                  <div style={{ padding: '14px', borderRadius: '10px', background: '#f8fafc', border: '1px solid #e2e8f0' }}>
-                    <span style={{ fontSize: '12px', color: '#64748b' }}>Reopened (Current / Total)</span>
-                    <div style={{ fontSize: '20px', fontWeight: 700, color: '#4f46e5', marginTop: '4px' }}>
+                  <div style={{ padding: '14px', borderRadius: '10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)' }}>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>Reopened (Current / Total)</span>
+                    <div style={{ fontSize: '20px', fontWeight: 700, color: 'var(--primary-text, #4f46e5)', marginTop: '4px' }}>
                       {analyticsLoading
                         ? '…'
                         : `${studentAnalytics?.reopen_metrics?.currently_reopened ?? 0} / ${studentAnalytics?.reopen_metrics?.ever_reopened ?? 0}`}

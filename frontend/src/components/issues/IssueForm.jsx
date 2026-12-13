@@ -554,7 +554,7 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
               <AlertCircle size={16} />
               Priority Level (Auto-Filled by AI)
             </label>
-            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', padding: '10px 12px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#f8fafc' }}>
+            <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', padding: '10px 12px', borderRadius: '10px', border: '1px solid var(--border, #cbd5e1)', background: 'var(--surface-2, #f8fafc)' }}>
               {['Low', 'Medium', 'High'].map((level) => {
                 const checked = aiAssignedPriority === level;
                 return (
@@ -566,7 +566,7 @@ function IssueForm({ onSubmit, submitButtonText = 'Submit Issue' }) {
                       gap: '6px',
                       fontSize: '13px',
                       fontWeight: checked ? 700 : 500,
-                      color: checked ? '#3730a3' : '#64748b',
+                      color: checked ? 'var(--primary-text, #3730a3)' : 'var(--text-muted, #64748b)',
                       cursor: 'not-allowed'
                     }}
                   >

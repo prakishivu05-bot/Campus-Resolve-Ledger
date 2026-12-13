@@ -526,3 +526,68 @@
     justify-content: stretch;
   }
 }
+
+/* DARK THEME TEXT & BANNER VISIBILITY */
+:root[data-portal-theme="dark"] .settings-page {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .settings-intro h1,
+:root[data-portal-theme="dark"] .settings-section-heading h2,
+:root[data-portal-theme="dark"] .settings-option h3,
+:root[data-portal-theme="dark"] .settings-field label,
+:root[data-portal-theme="dark"] .settings-theme-card strong {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .settings-intro p,
+:root[data-portal-theme="dark"] .settings-section-heading p,
+:root[data-portal-theme="dark"] .settings-option p,
+:root[data-portal-theme="dark"] .settings-theme-card span,
+:root[data-portal-theme="dark"] .settings-security-item span {
+  color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .settings-tabs,
+:root[data-portal-theme="dark"] .settings-content {
+  background: var(--surface, #101a32);
+  border-color: var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .settings-tab {
+  color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .settings-tab:hover {
+  background: var(--surface-2, #16223f);
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .settings-tab.active {
+  background: var(--primary-soft, rgba(116, 104, 240, 0.18));
+  color: var(--primary-text, #c7d2fe);
+}
+:root[data-portal-theme="dark"] .settings-field input,
+:root[data-portal-theme="dark"] .settings-field select {
+  background: var(--surface-2, #16223f);
+  border-color: var(--border, #26324f);
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .settings-privacy-note {
+  background: var(--primary-soft, rgba(116, 104, 240, 0.18));
+  color: var(--primary-text, #c7d2fe);
+  border: 1px solid var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .settings-privacy-note p {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .settings-security-note {
+  background: var(--success-bg, rgba(52, 211, 153, 0.16));
+  color: var(--success-text, #6ee7b7);
+  border: 1px solid var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .settings-security-note p {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .settings-theme-info {
+  background: var(--surface-2, #16223f);
+  color: var(--text-muted, #a3b1cc);
+  border: 1px solid var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .settings-theme-info strong {
+  color: var(--primary-text, #c7d2fe);
+}

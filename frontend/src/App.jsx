@@ -27,7 +27,7 @@ function PortalAppearanceSync() {
 
   useEffect(() => {
     const portal = getCurrentPortal();
-    const isPortalRoute = /\/(student|faculty|hod|admin|management)-dashboard/i.test(location.pathname);
+    const isPortalRoute = /\/(student|faculty|faculty-admin|hod|admin|management)-dashboard/i.test(location.pathname);
 
     if (isPortalRoute) {
       loadPortalAppearance(portal);

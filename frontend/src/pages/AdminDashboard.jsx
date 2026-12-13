@@ -148,7 +148,7 @@ function AdminAuditLogs() {
         {loading ? (
           <p>Loading audit logs...</p>
         ) : unavailableMsg ? (
-          <p style={{ color: '#92400e', background: '#fef3c7', padding: '12px 14px', borderRadius: '8px' }}>{unavailableMsg}</p>
+          <p style={{ color: 'var(--warning-text, #92400e)', background: 'var(--warning-bg, #fef3c7)', border: '1px solid var(--border, #e2e8f0)', padding: '12px 14px', borderRadius: '8px' }}>{unavailableMsg}</p>
         ) : logs.length === 0 ? (
           <p>No audit log entries match the current filters.</p>
         ) : (
@@ -1384,16 +1384,16 @@ function AdminDashboard() {
                     key={stage.label}
                     onClick={() => handleNavigation('All Complaints')}
                     style={{
-                      background: '#f8fafc',
-                      border: '1px solid #e2e8f0',
+                      background: 'var(--surface-2, #f8fafc)',
+                      border: '1px solid var(--border, #e2e8f0)',
                       borderRadius: '8px',
                       padding: '12px',
                       textAlign: 'left',
                       cursor: 'pointer',
                     }}
                   >
-                    <div style={{ fontSize: '12px', color: '#64748b' }}>{stage.label}</div>
-                    <strong style={{ fontSize: '20px', color: '#0f172a' }}>{analyticsLoading ? '…' : stage.count}</strong>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>{stage.label}</div>
+                    <strong style={{ fontSize: '20px', color: 'var(--text, #0f172a)' }}>{analyticsLoading ? '…' : stage.count}</strong>
                   </button>
                 ))}
               </div>
@@ -1427,7 +1427,7 @@ function AdminDashboard() {
                             <span>{m.month}</span>
                             <span>Submitted: {sub} · Closed: {cls}</span>
                           </div>
-                          <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden', display: 'flex' }}>
+                          <div style={{ background: 'var(--surface-2, #e2e8f0)', height: '8px', borderRadius: '4px', overflow: 'hidden', display: 'flex' }}>
                             <div style={{ width: `${(sub / maxVal) * 100}%`, background: '#4f46e5' }} />
                           </div>
                         </div>
@@ -1451,7 +1451,7 @@ function AdminDashboard() {
                             <span>{d.department_code || d.department_name}</span>
                             <span>Total: {totalD} (Resolved: {resolvedD}, Open: {unresolvedD})</span>
                           </div>
-                          <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
+                          <div style={{ background: 'var(--surface-2, #e2e8f0)', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
                             <div style={{ width: `${(totalD / maxD) * 100}%`, height: '100%', background: '#0ea5e9' }} />
                           </div>
                         </div>
@@ -1476,7 +1476,7 @@ function AdminDashboard() {
                               <span>{st}</span>
                               <strong>{cnt}</strong>
                             </div>
-                            <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
+                            <div style={{ background: 'var(--surface-2, #e2e8f0)', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
                               <div style={{ width: `${(Number(cnt) / denom) * 100}%`, height: '100%', background: '#10b981' }} />
                             </div>
                           </div>
@@ -1499,7 +1499,7 @@ function AdminDashboard() {
                             <span>{r.role}</span>
                             <strong>{r.count}</strong>
                           </div>
-                          <div style={{ background: '#e2e8f0', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
+                          <div style={{ background: 'var(--surface-2, #e2e8f0)', height: '8px', borderRadius: '4px', overflow: 'hidden' }}>
                             <div style={{ width: `${(r.count / maxR) * 100}%`, height: '100%', background: '#8b5cf6' }} />
                           </div>
                         </div>
@@ -1520,12 +1520,12 @@ function AdminDashboard() {
                   ) : (
                     <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: '8px' }}>
                       {pendingApprovals.slice(0, 3).map((p) => (
-                        <li key={`pending-${p.id}`} style={{ padding: '8px 10px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', fontSize: '13px' }}>
+                        <li key={`pending-${p.id}`} style={{ padding: '8px 10px', background: 'var(--warning-bg, #fffbeb)', border: '1px solid var(--warning, #fde68a)', color: 'var(--text, #172033)', borderRadius: '6px', fontSize: '13px' }}>
                           <strong>{p.full_name}</strong> ({p.role}) registered — pending approval · {p.created_at ? new Date(p.created_at).toLocaleString('en-GB') : ''}
                         </li>
                       ))}
                       {recentNotifications.map((n) => (
-                        <li key={`notif-${n.id}`} style={{ padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '13px' }}>
+                        <li key={`notif-${n.id}`} style={{ padding: '8px 10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)', color: 'var(--text, #172033)', borderRadius: '6px', fontSize: '13px' }}>
                           <strong>{n.title || n.notification_type}</strong> — {n.message} · {n.created_at ? new Date(n.created_at).toLocaleString('en-GB') : ''}
                         </li>
                       ))}
@@ -1547,9 +1547,9 @@ function AdminDashboard() {
                       const ok = ['Healthy', 'Connected', 'Verified', 'Active', 'Configured', 'Enabled'].includes(state);
                       const isDisabled = state === 'Disabled';
                       return (
-                        <div key={svc} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: '6px', fontSize: '13px' }}>
+                        <div key={svc} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 10px', background: 'var(--surface-2, #f8fafc)', border: '1px solid var(--border, #e2e8f0)', borderRadius: '6px', fontSize: '13px', color: 'var(--text, #172033)' }}>
                           <span><Server size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />{svc}</span>
-                          <strong style={{ color: ok ? '#166534' : isDisabled ? '#475569' : '#991b1b' }}>{state}</strong>
+                          <strong style={{ color: ok ? 'var(--success-text, #166534)' : isDisabled ? 'var(--text-muted, #475569)' : 'var(--danger-text, #991b1b)' }}>{state}</strong>
                         </div>
                       );
                     })}
@@ -1575,12 +1575,12 @@ function AdminDashboard() {
                 </button>
               </div>
               {aiInsightsError && (
-                <p style={{ color: '#92400e', background: '#fef3c7', padding: '10px 12px', borderRadius: '8px', fontSize: '13px' }}>
+                <p style={{ color: 'var(--warning-text, #92400e)', background: 'var(--warning-bg, #fef3c7)', border: '1px solid var(--border, #e2e8f0)', padding: '10px 12px', borderRadius: '8px', fontSize: '13px' }}>
                   {aiInsightsError}
                 </p>
               )}
               {aiInsights?.insights && (
-                <div style={{ display: 'grid', gap: '8px', fontSize: '13px', background: '#f8fafc', padding: '12px', borderRadius: '8px', border: '1px solid #e2e8f0' }}>
+                <div style={{ display: 'grid', gap: '8px', fontSize: '13px', background: 'var(--surface-2, #f8fafc)', color: 'var(--text, #172033)', padding: '12px', borderRadius: '8px', border: '1px solid var(--border, #e2e8f0)' }}>
                   <div><strong>Resolution-Time Patterns:</strong> {aiInsights.insights.resolutionTimePatterns}</div>
                   {aiInsights.insights.recurringCategories?.length > 0 && (
                     <div><strong>Recurring Categories:</strong> {aiInsights.insights.recurringCategories.join('; ')}</div>

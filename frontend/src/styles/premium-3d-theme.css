@@ -77,16 +77,36 @@
   min-width: 0;
 }
 
-/* 4. UNIFIED DEEP-NAVY SIDEBAR IN BOTH LIGHT & DARK MODES */
+/* 4. THEME-AWARE SIDEBAR (LIGHT IN LIGHT MODE, DARK IN DARK MODE — D1) */
 .student-sidebar,
 .admin-sidebar,
 .hod-sidebar,
 .mg-sidebar {
   width: var(--sidebar-width, 268px) !important;
-  background: var(--sidebar, linear-gradient(180deg, #14204a 0%, #0b1224 100%)) !important;
-  border-right: 1px solid rgba(148, 163, 184, 0.14) !important;
-  color: #e8ecf8 !important;
+  background: var(--sidebar, #ffffff) !important;
+  border-right: 1px solid var(--sidebar-border, #e2e8f0) !important;
+  color: var(--sidebar-text, #475569) !important;
   z-index: var(--z-sidebar, 45);
+}
+
+.student-sidebar-brand h2,
+.admin-sidebar-brand h2,
+.admin-logo h2,
+.hod-sidebar-brand h2,
+.mg-brand h2 {
+  color: var(--sidebar-text-strong, #172033) !important;
+}
+
+.student-sidebar-brand span,
+.admin-sidebar-brand span,
+.admin-logo span,
+.hod-sidebar-brand span,
+.mg-brand span,
+.sidebar-section-title,
+.admin-sidebar-label,
+.hod-nav-heading,
+.mg-sidebar-label {
+  color: var(--text-muted, #64748b) !important;
 }
 
 @media (min-width: 1025px) {
@@ -111,14 +131,18 @@
 .student-nav-item,
 .admin-menu-item,
 .hod-nav-item,
-.mg-nav-item {
+.mg-nav-item,
+.student-logout-btn,
+.admin-logout-btn,
+.hod-logout-btn,
+.mg-logout {
   min-height: 44px;
   border-radius: 12px !important;
   padding: 10px 14px !important;
   gap: 12px !important;
   font-size: 13.5px !important;
   font-weight: 500 !important;
-  color: rgba(232, 236, 248, 0.78) !important;
+  color: var(--sidebar-text, #475569) !important;
   transition: background-color var(--duration-fast, 140ms) ease,
     color var(--duration-fast, 140ms) ease !important;
 }
@@ -127,18 +151,25 @@
 .admin-menu-item:hover,
 .hod-nav-item:hover,
 .mg-nav-item:hover {
-  background: rgba(116, 104, 240, 0.16) !important;
-  color: #ffffff !important;
+  background: var(--sidebar-hover, #eef2ff) !important;
+  color: var(--sidebar-hover-text, #4338ca) !important;
 }
 
 .student-nav-item.active,
 .admin-menu-item.admin-menu-active,
 .hod-nav-item.active,
 .mg-nav-item.active {
-  background: var(--primary-gradient) !important;
+  background: var(--primary, #4f46e5) !important;
   color: #ffffff !important;
   font-weight: 600 !important;
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.28) !important;
+  box-shadow: 0 6px 16px rgba(79, 70, 229, 0.24) !important;
+}
+
+.student-sidebar-bottom,
+.admin-sidebar-footer,
+.hod-sidebar-bottom,
+.mg-sidebar-bottom {
+  border-top: 1px solid var(--sidebar-border, #e2e8f0) !important;
 }
 
 /* 5. UNIFIED TOP HEADER (72px) & PROFILE CONTRAST */
@@ -165,7 +196,9 @@
 .hod-profile-info strong,
 .mg-profile-info strong,
 .student-profile-name,
-.faculty-profile-name {
+.faculty-profile-name,
+.hod-profile-btn,
+.hod-profile-btn span {
   color: var(--text, #172033) !important;
 }
 

@@ -207,3 +207,20 @@
     animation: none;
   }
 }
+
+/* DARK THEME SURFACES */
+:root[data-portal-theme="dark"] .clt-card {
+  background: var(--surface, #101a32);
+  border-color: var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .clt-title {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .clt-subtitle {
+  color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .clt-stage-dot {
+  background: var(--surface-2, #16223f);
+  border-color: var(--border, #26324f);
+  color: var(--text-muted, #a3b1cc);
+}

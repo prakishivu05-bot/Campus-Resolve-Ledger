@@ -503,5 +503,27 @@
 }
 :root[data-portal-theme="dark"] .notification-empty,
 :root[data-portal-theme="dark"] .notifications-empty {
-  color: #a9b8cc;
+  color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .notification-empty h3,
+:root[data-portal-theme="dark"] .notifications-empty h3 {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .notification-empty p,
+:root[data-portal-theme="dark"] .notifications-empty p {
+  color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .notification-empty-icon {
+  background: var(--surface-2, #16223f);
+  color: var(--primary-text, #c7d2fe);
+}
+:root[data-portal-theme="dark"] .mark-all-button {
+  background: var(--surface-2, #16223f);
+  border-color: var(--border, #26324f);
+  color: var(--primary-text, #c7d2fe);
+}
+:root[data-portal-theme="dark"] .mark-all-button:disabled {
+  opacity: 0.72;
+  color: var(--text-muted, #a3b1cc);
+  border-color: var(--border, #26324f);
 }

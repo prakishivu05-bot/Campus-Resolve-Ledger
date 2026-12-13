@@ -1,6 +1,7 @@
 const PORTAL_STORAGE_KEYS = {
   Student: 'campusResolveStudentAppearance',
   Faculty: 'campusResolveFacultyAppearance',
+  FacultyAdmin: 'campusResolveFacultyAdminAppearance',
   HOD: 'campusResolveHODAppearance',
   Admin: 'campusResolveAdminAppearance',
   Management: 'campusResolveManagementAppearance',
@@ -11,6 +12,7 @@ const LEGACY_STORAGE_KEY = 'campusResolveGlobalAppearance';
 export function getCurrentPortal() {
   const path = window.location.pathname.toLowerCase();
   if (path.includes('student')) return 'Student';
+  if (path.includes('faculty-admin')) return 'FacultyAdmin';
   if (path.includes('faculty')) return 'Faculty';
   if (path.includes('hod')) return 'HOD';
   if (path.includes('admin')) return 'Admin';
