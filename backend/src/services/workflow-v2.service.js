@@ -631,13 +631,23 @@ export class WorkflowV2Service {
       message: decisionMsg
     });
 
+    await this._notifyRoleUsers(['Faculty Admin'], {
+      complaintId: txResult.complaintId,
+      notificationType: 'management_decision_received',
+      title: decisionTitle,
+      message: decisionMsg
+    });
+
     if (txResult.reporterUserId && txResult.reporterUserId !== txResult.requestedBy) {
       await this._safeNotify({
         recipient_user_id: txResult.reporterUserId,
         complaint_id: txResult.complaintId,
         notification_type: 'complaint_status_updated',
         title: decisionTitle,
-        message: `Your complaint (${txResult.complaintCode || `#${txResult.complaintId}`}) status is now ${txResult.complaintStatus}.${deadlineMsg}`
+        message:
+          txResult.decision === 'approved'
+            ? `Management approved the request for your complaint (${txResult.complaintCode || `#${txResult.complaintId}`}). It has been returned to HOD for faculty assignment.${deadlineMsg}`
+            : `Your complaint (${txResult.complaintCode || `#${txResult.complaintId}`}) status is now ${txResult.complaintStatus}.${deadlineMsg}`
       });
     }
 

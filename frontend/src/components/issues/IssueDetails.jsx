@@ -688,6 +688,7 @@ function IssueDetails({
   const renderRoleActions = () => {
     // STUDENT AND FACULTY REPORTER ACTIONS
     if (isStudent || isFacultyReporter) {
+      const studentAccepted = Boolean(lifecycleProgress?.confirmations?.studentAccepted);
       return (
         <>
           <h2>
@@ -696,24 +697,30 @@ function IssueDetails({
 
           <p className="details-action-description">
             {isClosed
-              ? 'You have verified this resolution. The issue is now closed.'
+              ? 'You and HOD have confirmed this resolution. The issue is now solved and closed.'
               : isAwaitingVerification
-                ? 'Please verify whether the issue has actually been fixed or reopen it if the problem still exists.'
+                ? (studentAccepted
+                    ? 'You confirmed this issue is solved. Awaiting HOD final confirmation to close.'
+                    : 'Faculty has marked this complaint as solved. Please review the resolution and confirm: Yes, it is solved (or reopen if unresolved).')
                 : 'You can verify the resolution or reopen this issue after it has been marked as resolved.'}
           </p>
 
           <button
             type="button"
             className={
-              isAwaitingVerification && !isClosed
+              isAwaitingVerification && !isClosed && !studentAccepted
                 ? 'details-action-button'
                 : 'details-disabled-button'
             }
-            disabled={!isAwaitingVerification || isClosed || verifying}
+            disabled={!isAwaitingVerification || isClosed || verifying || studentAccepted}
             onClick={handleVerifyAccept}
           >
             <CheckCircle2 size={17} />
-            {isClosed ? 'Resolution Verified' : (verifying ? 'Verifying...' : 'Verify Resolution')}
+            {isClosed
+              ? 'Solved & Closed'
+              : studentAccepted
+                ? 'Confirmed Solved (Awaiting HOD)'
+                : (verifying ? 'Confirming...' : 'Yes, It Is Solved')}
           </button>
 
           <button
@@ -920,7 +927,7 @@ function IssueDetails({
                 onClick={handleVerifyAccept}
               >
                 <CheckCircle2 size={17} />
-                {isClosed || hodAccepted ? 'Resolution Verified' : (verifying ? 'Verifying...' : 'Verify Resolution')}
+                {isClosed || hodAccepted ? 'Confirmed Solved' : (verifying ? 'Confirming...' : 'Yes, It Is Solved (Confirm Closure)')}
               </button>
 
               <button

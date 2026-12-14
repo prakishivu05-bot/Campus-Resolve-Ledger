@@ -169,7 +169,14 @@
 .admin-sidebar-footer,
 .hod-sidebar-bottom,
 .mg-sidebar-bottom {
-  border-top: 1px solid var(--sidebar-border, #e2e8f0) !important;
+  border-top: 1px solid var(--sidebar-border, #cbd5e1) !important;
+}
+
+.student-sidebar-brand,
+.admin-sidebar-header,
+.hod-sidebar-brand,
+.mg-brand {
+  border-bottom: 1px solid var(--sidebar-border, #cbd5e1) !important;
 }
 
 /* 5. UNIFIED TOP HEADER (72px) & PROFILE CONTRAST */

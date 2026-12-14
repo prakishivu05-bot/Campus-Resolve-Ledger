@@ -653,7 +653,9 @@ function StudentDashboard() {
                                   complaint.status
                                 )}`}
                               >
-                                {complaint.status}
+                                {String(complaint.rawStatus || '').toLowerCase() === 'awaiting_verification'
+                                  ? 'Solved — Confirm Now'
+                                  : complaint.status}
                               </span>
                             </td>
                           </tr>

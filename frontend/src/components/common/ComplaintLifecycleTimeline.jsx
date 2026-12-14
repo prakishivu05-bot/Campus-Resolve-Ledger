@@ -156,7 +156,7 @@ function buildStagesFromData(complaint, timeline) {
       state: mgmtDone ? 'completed' : mgmtReturned ? 'warning' : 'active',
       timestamp: mgmtReq?.decided_at || mgmtEv?.created_at || mgmtEv?.date || null,
       remarks: mgmtReq?.decision_notes || mgmtEv?.remarks || (
-        mgmtDecision === 'approved'
+        mgmtDecision === 'approved' || rawStatus === 'management_approved' || mgmtDone
           ? 'Approved by Management and returned to HOD for execution.'
           : mgmtDecision === 'rejected'
             ? 'Rejected by Management — returned to HOD workflow.'
@@ -173,7 +173,7 @@ function buildStagesFromData(complaint, timeline) {
     title: 'Faculty Assignment',
     role: 'HOD',
     icon: UserCheck,
-    state: assignedDone ? 'completed' : hodDone && !isForwardedToMgmt ? 'active' : 'pending',
+    state: assignedDone ? 'completed' : (hodDone && (!isForwardedToMgmt || mgmtDone)) ? 'active' : 'pending',
     timestamp: assignEv?.created_at || assignEv?.date || null,
     remarks: assignEv?.remarks || (complaint?.assignedTo ? `Assigned to ${complaint.assignedTo}.` : 'Pending assignment to Faculty investigator.'),
   });

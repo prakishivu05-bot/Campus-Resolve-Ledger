@@ -3,6 +3,7 @@ import pool from '../config/database.js';
 import { ApiError } from '../utils/errors.js';
 import { isFacultyRole } from '../utils/roles.js';
 import { AuditService } from './audit.service.js';
+import { NotificationService } from './notification.service.js';
 import { LifecyclePolicyService, TARGET_LIFECYCLE_STAGES as S } from './lifecycle-policy.service.js';
 import { VerificationHistoryService } from './verification-history.service.js';
 import {
@@ -347,6 +348,35 @@ export class LifecycleOrchestratorService {
         ipAddress
       });
 
+      try {
+        if (staff.id && Number(staff.id) !== Number(user.id)) {
+          await NotificationService.createNotification(
+            {
+              recipient_user_id: staff.id,
+              complaint_id: complaintId,
+              notification_type: 'complaint_assigned',
+              title: 'Complaint Assigned to You',
+              message: `Complaint ${complaint.complaint_code || `#${complaintId}`} has been assigned to you by HOD.`
+            },
+            conn
+          );
+        }
+        if (complaint.student_id && Number(complaint.student_id) !== Number(user.id)) {
+          await NotificationService.createNotification(
+            {
+              recipient_user_id: complaint.student_id,
+              complaint_id: complaintId,
+              notification_type: 'complaint_assigned',
+              title: 'Faculty Assigned to Your Complaint',
+              message: `HOD has assigned a faculty member to resolve your complaint (${complaint.complaint_code || `#${complaintId}`}).`
+            },
+            conn
+          );
+        }
+      } catch {
+        // Non-blocking notification dispatch
+      }
+
       return { complaintId, status: S.ASSIGNED, assigned_to: staff.id };
     });
   }
@@ -593,6 +623,58 @@ export class LifecycleOrchestratorService {
         newValues: { complaint_status: evaluation.complaintStatus, resolution_status: evaluation.resolutionStatus, verifier_role: user.role },
         ipAddress
       });
+
+      try {
+        const codeLabel = complaint.complaint_code || `#${complaint.id}`;
+        if (parsed.decision === 'accepted' && evaluation.complaintStatus === S.AWAITING_CONFIRMATION && complaint.department_id) {
+          const [deptRows] = await conn.query('SELECT department_head_id FROM departments WHERE id = ?', [complaint.department_id]);
+          const hodId = deptRows?.[0]?.department_head_id;
+          if (hodId && Number(hodId) !== Number(user.id)) {
+            await NotificationService.createNotification(
+              {
+                recipient_user_id: hodId,
+                complaint_id: complaint.id,
+                notification_type: 'resolution_confirmed_by_student',
+                title: 'Student Confirmed Resolution — HOD Approval Needed',
+                message: `The student confirmed that complaint (${codeLabel}) is solved. Please review and approve closure.`
+              },
+              conn
+            );
+          }
+        } else if (evaluation.complaintStatus === S.CLOSED) {
+          if (complaint.student_id && Number(complaint.student_id) !== Number(user.id)) {
+            await NotificationService.createNotification(
+              {
+                recipient_user_id: complaint.student_id,
+                complaint_id: complaint.id,
+                notification_type: 'complaint_closed',
+                title: 'Complaint Solved & Closed',
+                message: `Both Student and HOD confirmed resolution for complaint (${codeLabel}). The complaint is now solved and closed.`
+              },
+              conn
+            );
+          }
+          const [faRows] = await conn.query(
+            `SELECT u.id FROM users u JOIN roles r ON u.role_id = r.id WHERE r.role_name = 'Faculty Admin' AND u.is_active = TRUE`
+          );
+          for (const fa of faRows || []) {
+            if (Number(fa.id) !== Number(user.id)) {
+              await NotificationService.createNotification(
+                {
+                  recipient_user_id: fa.id,
+                  complaint_id: complaint.id,
+                  notification_type: 'complaint_closed',
+                  title: 'Complaint Solved & Closed',
+                  message: `Complaint (${codeLabel}) was confirmed solved by Student and HOD and is now closed.`
+                },
+                conn
+              );
+            }
+          }
+        }
+      } catch {
+        // Non-blocking notification dispatch
+      }
 
       return {
         resolutionId,

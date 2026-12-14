@@ -503,6 +503,8 @@
 }
 :root[data-portal-theme="dark"] .notification-empty,
 :root[data-portal-theme="dark"] .notifications-empty {
+  background: var(--surface, #101a32);
+  border-color: var(--border, #26324f);
   color: var(--text-muted, #a3b1cc);
 }
 :root[data-portal-theme="dark"] .notification-empty h3,

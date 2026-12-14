@@ -110,18 +110,25 @@ function AssignComplaints() {
 
   const totalComplaints = complaints.length;
 
-  const pendingCount = complaints.filter(
-    (c) => c.status === 'Verified'
-  ).length;
+  const isAwaitingAssignment = (c) => {
+    const raw = String(c?.rawStatus || '').toLowerCase();
+    return (
+      c?.status === 'Verified' ||
+      c?.status === 'Pending Verification' ||
+      ['admin_verified', 'hod_verified', 'management_approved', 'management_rejected'].includes(raw)
+    );
+  };
+
+  const pendingCount = complaints.filter(isAwaitingAssignment).length;
 
   const assignedCount = complaints.filter(
-    (c) => c.status === 'Assigned'
+    (c) => c.status === 'Assigned' || String(c?.rawStatus || '').toLowerCase() === 'assigned'
   ).length;
 
   const highPriorityCount = complaints.filter(
     (c) =>
       c.priority === 'High' &&
-      c.status === 'Verified'
+      isAwaitingAssignment(c)
   ).length;
 
   // =====================================
@@ -298,7 +305,7 @@ function AssignComplaints() {
         return;
       }
 
-      if (rawStatus === 'admin_verified') {
+      if (rawStatus === 'admin_verified' || rawStatus === 'management_rejected') {
         await hodRoutingDecision(targetId, {
           route: 'handle_locally',
           remarks: assignmentRemarks.trim() || 'Verified by HOD for department faculty assignment',
@@ -608,10 +615,12 @@ function AssignComplaints() {
                     </td>
 
                     <td>
-                      <span className={getStatusClass(complaint.status)}>
-                        {complaint.status === 'Verified' || complaint.status === 'Pending Verification'
-                          ? 'Awaiting Assignment'
-                          : complaint.status === 'Escalated to Management' ? 'Escalated to Management' : 'Assigned'}
+                      <span className={getStatusClass(isAwaitingAssignment(complaint) ? 'Verified' : complaint.status)}>
+                        {String(complaint.rawStatus || '').toLowerCase() === 'management_approved'
+                          ? 'Management Approved — Awaiting Assignment'
+                          : isAwaitingAssignment(complaint)
+                            ? 'Awaiting Assignment'
+                            : complaint.status === 'Escalated to Management' ? 'Escalated to Management' : 'Assigned'}
                       </span>
                     </td>
 
@@ -620,10 +629,10 @@ function AssignComplaints() {
                       <div className="as-row-actions">
                         <button
                           type="button"
-                          className={complaint.status === 'Verified' || complaint.status === 'Pending Verification' ? 'as-assign-btn' : 'as-view-btn'}
+                          className={isAwaitingAssignment(complaint) ? 'as-assign-btn' : 'as-view-btn'}
                           onClick={() => openAssignModal(complaint)}
                         >
-                          {complaint.status === 'Verified' || complaint.status === 'Pending Verification'
+                          {isAwaitingAssignment(complaint)
                             ? <><UserPlus size={15} /> Assign / View</>
                             : <><Eye size={15} /> View</>}
                         </button>

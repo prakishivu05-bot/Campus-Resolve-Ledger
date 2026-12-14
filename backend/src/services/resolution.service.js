@@ -371,6 +371,28 @@ export class ResolutionService {
         }
       }
 
+      try {
+        const [faRows] = await connection.query(
+          `SELECT u.id FROM users u JOIN roles r ON u.role_id = r.id WHERE r.role_name = 'Faculty Admin' AND u.is_active = TRUE`
+        );
+        for (const fa of faRows || []) {
+          if (Number(fa.id) !== Number(user.id) && Number(fa.id) !== Number(complaint.student_id)) {
+            await NotificationService.createNotification(
+              {
+                recipient_user_id: fa.id,
+                complaint_id: complaintId,
+                notification_type: 'resolution_submitted',
+                title: 'Resolution Submitted — Awaiting Student & HOD Confirmation',
+                message: `Faculty submitted a resolution for complaint ${complaint.complaint_code}. Awaiting Student and HOD approval.`
+              },
+              connection
+            );
+          }
+        }
+      } catch {
+        // Non-blocking notification dispatch
+      }
+
       await connection.commit();
 
       return {

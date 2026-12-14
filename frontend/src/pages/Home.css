@@ -1042,6 +1042,22 @@
   justify-content: center;
 }
 
+.home-page .resolve-ai-copy .section-eyebrow {
+  color: var(--primary-text, #4338ca);
+}
+
+.home-page .resolve-ai-pill {
+  color: var(--primary-text, #4338ca);
+  background: var(--primary-soft, rgba(79, 70, 229, 0.12));
+  border: 1px solid var(--border, #e2e8f0);
+}
+
+.home-page .resolve-ai-highlights span {
+  color: var(--text, #172033);
+  background: var(--surface-2, #eef0ff);
+  border: 1px solid var(--border, #e2e8f0);
+}
+
 .home-page .home-footer {
   background: var(--surface, #ffffff);
   border-top: 1px solid var(--border, #e2e8f0);

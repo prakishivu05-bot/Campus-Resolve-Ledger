@@ -679,7 +679,7 @@ function FacultyDashboard() {
       return;
     }
 
-    const targetId = selectedAssignedIssue.complaintId || selectedAssignedIssue.id;
+    const targetId = selectedAssignedIssue.numericId || selectedAssignedIssue.complaintId || selectedAssignedIssue.id;
     try {
       setSubmittingResolution(true);
       await addLifecycleProgressNote(targetId, { note_text: note });
@@ -774,6 +774,15 @@ function FacultyDashboard() {
 
       const updatedList = await fetchResolutionsForComplaint(selectedAssignedIssue);
       setIssueResolutions(updatedList || []);
+      setSelectedAssignedIssue((prev) =>
+        prev
+          ? {
+              ...prev,
+              rawStatus: 'awaiting_verification',
+              status: 'In Progress',
+            }
+          : prev
+      );
       await fetchComplaints?.().catch((refreshErr) => {
         console.warn('Could not refresh complaints after resolution submission:', refreshErr);
       });
@@ -1597,9 +1606,9 @@ function FacultyDashboard() {
                           fontSize: '13px',
                         }}
                       >
-                        <strong>✓ Resolution Submitted & Awaiting Student Verification</strong>
+                        <strong>✓ Resolution Submitted &amp; Awaiting Student &amp; HOD Verification</strong>
                         <p style={{ margin: '4px 0 0 0', fontSize: '12px', color: '#15803d' }}>
-                          Your resolution proposal and evidence have been recorded in the ledger and are awaiting verification by the student reporter.
+                          Your resolution proposal and evidence have been recorded in the ledger and are awaiting confirmation by both the student reporter and HOD.
                         </p>
                       </div>
                     )}
