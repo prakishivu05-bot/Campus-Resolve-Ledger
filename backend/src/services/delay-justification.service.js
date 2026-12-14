@@ -5,6 +5,7 @@ import { AuditService } from './audit.service.js';
 import { NotificationService } from './notification.service.js';
 import { JourneyTrackerService } from './journey-tracker.service.js';
 import { isHodRole, normalizeCanonicalRole, CANONICAL_ROLES } from '../utils/roles.js';
+import { assertComplaintReadAccess } from '../utils/complaint-access.js';
 
 export const delayJustificationSchema = z
   .object({
@@ -154,6 +155,7 @@ export class DelayJustificationService {
   async listDelayJustifications(complaintId, user) {
     const role = normalizeCanonicalRole(user?.role);
     if (!role) throw ApiError.unauthorized('Authentication required.');
+    await assertComplaintReadAccess(this.dbPool, complaintId, user);
     try {
       const [rows] = await this.dbPool.query(
         `SELECT ddj.*, u.full_name AS submitted_by_name
@@ -164,8 +166,12 @@ export class DelayJustificationService {
         [complaintId]
       );
       return rows || [];
-    } catch {
-      return [];
+    } catch (err) {
+      if (err instanceof ApiError) throw err;
+      if (err?.code === 'ER_NO_SUCH_TABLE' || err?.errno === 1146) {
+        return [];
+      }
+      throw err;
     }
   }
 }

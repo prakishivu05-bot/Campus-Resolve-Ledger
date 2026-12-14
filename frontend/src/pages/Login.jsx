@@ -118,7 +118,7 @@ function Login() {
 
     setSubmitting(true);
     try {
-      const authenticatedUser = await login(loginIdentifier, password);
+      const authenticatedUser = await login(loginIdentifier, password, selectedRole);
       // Map authenticated role to canonical dashboard route
       const targetRoute = getDashboardRouteForRole(authenticatedUser.role);
       navigate(targetRoute, { replace: true });

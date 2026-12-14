@@ -56,7 +56,9 @@ export const loginSchema = z.object({
   password: z
     .string({ required_error: 'Password is required.' })
     .min(1, 'Password is required.')
-    .max(72, 'Password must not exceed 72 characters.')
+    .max(72, 'Password must not exceed 72 characters.'),
+  role: z.string().trim().min(1).max(50).optional(),
+  selected_role: z.string().trim().min(1).max(50).optional()
 });
 
 export const updateCredentialsSchema = z

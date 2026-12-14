@@ -90,7 +90,7 @@ export class AiContextService {
     );
 
     const [resolutions] = await this.dbPool.query(
-      `SELECT id, resolution_notes, submitted_at
+      `SELECT id, resolution_description, submitted_at
        FROM resolutions
        WHERE complaint_id = ?
        ORDER BY submitted_at DESC`,
@@ -137,7 +137,7 @@ export class AiContextService {
         status: c.status
       })),
       resolutions: (resolutions || []).map((r) => ({
-        resolution_notes: r.resolution_notes,
+        resolution_notes: r.resolution_description ?? r.resolution_notes ?? '',
         submitted_at: r.submitted_at
       })),
       attachments_metadata: (attachments || []).map((a) => ({

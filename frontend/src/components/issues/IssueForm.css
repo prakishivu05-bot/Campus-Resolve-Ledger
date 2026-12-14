@@ -318,3 +318,32 @@
     align-items: flex-start;
   }
 }
+
+/* DARK THEME VISIBILITY — SHARED ISSUE FORM */
+:root[data-portal-theme="dark"] .complaint-form-card {
+  background: var(--surface, #101a32);
+  border-color: var(--border, #26324f);
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .complaint-form-title {
+  border-bottom-color: var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .complaint-form-title h2,
+:root[data-portal-theme="dark"] .complaint-field label {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .complaint-form-title p,
+:root[data-portal-theme="dark"] .complaint-field small {
+  color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .complaint-field input,
+:root[data-portal-theme="dark"] .complaint-field select,
+:root[data-portal-theme="dark"] .complaint-field textarea {
+  background: var(--surface-2, #16223f);
+  border-color: var(--border, #26324f);
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .complaint-field input::placeholder,
+:root[data-portal-theme="dark"] .complaint-field textarea::placeholder {
+  color: var(--text-subtle, #94a3b8);
+}

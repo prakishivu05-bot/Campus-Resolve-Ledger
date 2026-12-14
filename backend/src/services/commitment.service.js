@@ -163,6 +163,46 @@ export class CommitmentService {
         throw ApiError.badRequest('Responsible department could not be resolved for commitment.');
       }
 
+      // 5b. Faculty commitment deadline must not exceed the HOD-assigned deadline
+      if (isFacultyRole(user.role)) {
+        const [hodDeadlineRows] = await connection.query(
+          `SELECT cm.current_deadline
+           FROM commitments cm
+           JOIN users u ON cm.created_by = u.id
+           JOIN roles r ON u.role_id = r.id
+           WHERE cm.complaint_id = ?
+             AND cm.status IN ('active', 'overdue')
+             AND r.role_name IN ('HOD', 'Department Head', 'Administrator', 'System Admin', 'Management')
+           ORDER BY cm.id DESC
+           LIMIT 1`,
+          [complaintId]
+        );
+        const hodDeadlineRaw = hodDeadlineRows?.[0]?.current_deadline || null;
+        const facultyDeadlineMs = new Date(deadline).getTime();
+
+        if (hodDeadlineRaw) {
+          const hodDeadlineMs = new Date(hodDeadlineRaw).getTime();
+          if (Number.isNaN(hodDeadlineMs)) {
+            throw ApiError.badRequest(
+              'HOD-assigned deadline is invalid. Please contact your HOD before creating a commitment.'
+            );
+          }
+          if (facultyDeadlineMs > hodDeadlineMs) {
+            throw ApiError.badRequest(
+              `Commitment deadline cannot exceed the HOD-assigned deadline (${new Date(hodDeadlineMs).toLocaleString('en-GB')}).`
+            );
+          }
+        } else {
+          const maxFallbackDays = 30;
+          const maxAllowedMs = Date.now() + maxFallbackDays * 24 * 60 * 60 * 1000;
+          if (facultyDeadlineMs > maxAllowedMs) {
+            throw ApiError.badRequest(
+              `No HOD-assigned deadline was found for this complaint; commitment deadline cannot exceed ${maxFallbackDays} days from now.`
+            );
+          }
+        }
+      }
+
       // 6. Insert commitment preserving original_deadline === current_deadline
       const [insertResult] = await connection.query(
         `INSERT INTO commitments (

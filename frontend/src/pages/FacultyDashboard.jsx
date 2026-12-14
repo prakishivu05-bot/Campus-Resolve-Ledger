@@ -303,6 +303,22 @@ function FacultyDashboard() {
       alert('Commitment deadline must be a future date and time.');
       return;
     }
+    const hodCommitment = (issueCommitments || []).find(
+      (c) =>
+        ['active', 'overdue'].includes(String(c?.status || '').toLowerCase()) &&
+        c?.created_by &&
+        Number(c.created_by) !== Number(user?.id)
+    );
+    const rawHodDeadline = hodCommitment?.current_deadline || selectedAssignedIssue?.rawDeadline || null;
+    if (rawHodDeadline && rawHodDeadline !== 'Not assigned yet') {
+      const hodDeadlineTime = new Date(rawHodDeadline).getTime();
+      if (!Number.isNaN(hodDeadlineTime) && deadlineTime > hodDeadlineTime) {
+        alert(
+          `Commitment deadline cannot exceed the HOD-assigned deadline (${new Date(hodDeadlineTime).toLocaleString('en-GB')}).`
+        );
+        return;
+      }
+    }
 
     setSubmittingCommitment(true);
     try {
@@ -1510,16 +1526,41 @@ function FacultyDashboard() {
                           style={{ marginBottom: '10px' }}
                         />
                         <div style={{ marginBottom: '10px' }}>
-                          <label style={{ display: 'block', fontSize: '12px', color: '#64748b', marginBottom: '4px' }}>
-                            Target Deadline
-                          </label>
-                          <input
-                            type="datetime-local"
-                            value={commitmentDeadline}
-                            onChange={(e) => setCommitmentDeadline(e.target.value)}
-                            required
-                            style={{ padding: '8px 12px', border: '1px solid #dbe3ef', borderRadius: '8px', fontSize: '13px', width: '100%', boxSizing: 'border-box' }}
-                          />
+                          {(() => {
+                            const hodCommitment = (issueCommitments || []).find(
+                              (c) =>
+                                ['active', 'overdue'].includes(String(c?.status || '').toLowerCase()) &&
+                                c?.created_by &&
+                                Number(c.created_by) !== Number(user?.id)
+                            );
+                            const rawHodDeadline = hodCommitment?.current_deadline || selectedAssignedIssue?.rawDeadline || null;
+                            const hodDate = rawHodDeadline && rawHodDeadline !== 'Not assigned yet' ? new Date(rawHodDeadline) : null;
+                            const hasValidHodDeadline = hodDate && !Number.isNaN(hodDate.getTime());
+                            const pad = (n) => String(n).padStart(2, '0');
+                            const maxInputVal = hasValidHodDeadline
+                              ? `${hodDate.getFullYear()}-${pad(hodDate.getMonth() + 1)}-${pad(hodDate.getDate())}T${pad(hodDate.getHours())}:${pad(hodDate.getMinutes())}`
+                              : undefined;
+                            return (
+                              <>
+                                <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted, #64748b)', marginBottom: '4px' }}>
+                                  Target Deadline
+                                </label>
+                                {hasValidHodDeadline && (
+                                  <small style={{ display: 'block', marginBottom: '6px', fontSize: '12px', color: 'var(--primary-text, #4338ca)' }}>
+                                    HOD-Assigned Deadline: <strong>{hodDate.toLocaleString('en-GB')}</strong> (commitment must be on or before this deadline)
+                                  </small>
+                                )}
+                                <input
+                                  type="datetime-local"
+                                  value={commitmentDeadline}
+                                  max={maxInputVal}
+                                  onChange={(e) => setCommitmentDeadline(e.target.value)}
+                                  required
+                                  style={{ padding: '8px 12px', border: '1px solid var(--border, #dbe3ef)', borderRadius: '8px', fontSize: '13px', width: '100%', boxSizing: 'border-box' }}
+                                />
+                              </>
+                            );
+                          })()}
                         </div>
                         <button
                           type="submit"

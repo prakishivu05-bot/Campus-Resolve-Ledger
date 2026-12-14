@@ -67,12 +67,12 @@
   transform: translateY(-50%);
   padding: 6px 10px;
   border-radius: var(--radius-sm, 8px);
-  background: var(--sidebar-solid, #0b1224);
-  color: #e8ecf8;
+  background: var(--surface, #ffffff);
+  color: var(--text, #172033);
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  border: 1px solid rgba(148, 163, 184, 0.2);
+  border: 1px solid var(--border, #cbd5e1);
   box-shadow: var(--shadow-sm);
   opacity: 0;
   pointer-events: none;

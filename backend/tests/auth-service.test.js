@@ -190,6 +190,55 @@ describe('Auth Service Hardening Tests (Database-Mocked)', () => {
         (err) => err.status === 401 && err.message === 'Invalid email/phone or password.'
       );
     });
+
+    test('enforces selected role vs actual account role across all five login roles', async () => {
+      const password = 'ValidPassword123!';
+      const passwordHash = await hashPassword(password);
+
+      const cases = [
+        { selected: 'Student', actual: 'Student', ok: true },
+        { selected: 'Faculty', actual: 'Staff', ok: true },
+        { selected: 'HOD', actual: 'Department Head', ok: true },
+        { selected: 'Admin', actual: 'Administrator', ok: true },
+        { selected: 'Management', actual: 'Management', ok: true },
+        { selected: 'Student', actual: 'Department Head', ok: false },
+        { selected: 'Student', actual: 'Staff', ok: false },
+        { selected: 'HOD', actual: 'Student', ok: false },
+        { selected: 'Faculty', actual: 'Administrator', ok: false },
+        { selected: 'Admin', actual: 'Management', ok: false }
+      ];
+
+      for (const c of cases) {
+        const mockPool = {
+          query: async () => [
+            [
+              {
+                id: 50,
+                full_name: 'Role Test User',
+                email: 'role@campus.edu',
+                password_hash: passwordHash,
+                is_active: 1,
+                approval_status: 'approved',
+                role: c.actual
+              }
+            ]
+          ]
+        };
+
+        if (c.ok) {
+          const res = await AuthService.loginUser(
+            { email: 'role@campus.edu', password, role: c.selected },
+            mockPool
+          );
+          assert.ok(res.token, `Expected token for ${c.selected} / ${c.actual}`);
+        } else {
+          await assert.rejects(
+            async () => AuthService.loginUser({ email: 'role@campus.edu', password, role: c.selected }, mockPool),
+            (err) => err.status === 403 && err.message.includes('Selected role')
+          );
+        }
+      }
+    });
   });
 
   describe('getUserProfile security checks', () => {

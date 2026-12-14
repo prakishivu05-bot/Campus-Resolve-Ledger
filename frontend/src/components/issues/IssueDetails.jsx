@@ -244,18 +244,25 @@ function IssueDetails({
   const activeResolution =
     resolutions.find((r) => r.status === 'submitted') || resolutions[0];
 
+  const isReopened =
+    String(issue.rawStatus || '').toLowerCase() === 'reopened';
+
   const isClosed =
-    issue.status === 'Closed' ||
-    issue.rawStatus === 'closed' ||
-    (resolutions && resolutions.some((r) => r.status === 'accepted'));
+    !isReopened &&
+    (issue.status === 'Closed' ||
+      issue.rawStatus === 'closed' ||
+      (resolutions && resolutions.some((r) => r.status === 'accepted')));
 
   const isAwaitingVerification =
-    issue.rawStatus === 'awaiting_verification' ||
-    (resolutions && resolutions.some((r) => r.status === 'submitted')) ||
-    (issue.status === 'Resolved' && !isClosed);
+    !isReopened &&
+    !isClosed &&
+    (issue.rawStatus === 'awaiting_verification' ||
+      (resolutions && resolutions.some((r) => r.status === 'submitted')) ||
+      (issue.status === 'Resolved' && !isClosed));
 
   const isResolved =
-    issue.status === 'Resolved' || isClosed || isAwaitingVerification;
+    !isReopened &&
+    (issue.status === 'Resolved' || isClosed || isAwaitingVerification);
 
   const backendEvidence = resolutions.flatMap((r) =>
     (r.evidence || []).map((e) => ({ ...e, resolutionId: r.id }))
@@ -339,25 +346,30 @@ function IssueDetails({
     },
     {
       title: 'Work in Progress',
-      description:
-        issue.status === 'In Progress' || isResolved
+      description: isReopened
+        ? 'Complaint was reopened and returned to Faculty for further work.'
+        : issue.status === 'In Progress' || isResolved
           ? 'Work is being carried out to resolve the issue.'
           : 'Work has not started yet.',
       date: issue.progressDate || 'Progress date not available',
       completed:
-        issue.status === 'In Progress' || isResolved,
+        !isReopened && (issue.status === 'In Progress' || isResolved),
     },
     {
       title: 'Resolution',
-      description: isClosed
-        ? 'The reporter has verified the resolution and the issue is closed.'
-        : isAwaitingVerification
-          ? 'Staff submitted resolution work and evidence. Awaiting student verification.'
-          : isResolved
-            ? 'The issue has been marked as resolved.'
-            : 'Waiting for the issue to be resolved.',
-      date: issue.resolvedDate || (activeResolution?.submitted_at ? new Date(activeResolution.submitted_at).toLocaleDateString('en-GB') : `Expected by ${issue.deadline}`),
-      completed: isAwaitingVerification || isResolved || isClosed,
+      description: isReopened
+        ? 'Previous resolution was not approved. Awaiting updated resolution and evidence from Faculty.'
+        : isClosed
+          ? 'The reporter has verified the resolution and the issue is closed.'
+          : isAwaitingVerification
+            ? 'Staff submitted resolution work and evidence. Awaiting student verification.'
+            : isResolved
+              ? 'The issue has been marked as resolved.'
+              : 'Waiting for the issue to be resolved.',
+      date: isReopened
+        ? `Expected by ${issue.deadline}`
+        : (issue.resolvedDate || (activeResolution?.submitted_at ? new Date(activeResolution.submitted_at).toLocaleDateString('en-GB') : `Expected by ${issue.deadline}`)),
+      completed: !isReopened && (isAwaitingVerification || isResolved || isClosed),
     },
   ];
 
@@ -434,9 +446,12 @@ function IssueDetails({
         decision: 'disputed',
         remarks: trimmedReason
       });
+      setResolutions((prev) =>
+        prev.map((r) => (r.id === activeResolution.id ? { ...r, status: 'disputed' } : r))
+      );
       alert('Resolution disputed. The complaint has been reopened for staff investigation.');
       if (typeof onReopenIssue === 'function') {
-        onReopenIssue(issue);
+        onReopenIssue({ ...issue, rawStatus: 'reopened', status: 'In Progress' });
       }
       const updated = await fetchResolutionsForComplaint(issue);
       setResolutions(updated || []);

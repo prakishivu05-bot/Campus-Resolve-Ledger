@@ -71,22 +71,28 @@ function buildStagesFromData(complaint, timeline) {
   const latestRes = resolutions[0] || null;
   const resEv = findEvent(['resolution']);
 
-  const hodConfirmed = confirmations.some(
-    (c) => String(c.verifier_role || c.role || '').toLowerCase().includes('hod') ||
-      String(c.verifier_role || c.role || '').toLowerCase().includes('department')
-  ) && confirmations.some((c) => String(c.decision || '').toLowerCase() === 'confirm');
-
-  const reporterConfirmed = confirmations.some(
-    (c) => {
-      const role = String(c.verifier_role || c.role || '').toLowerCase();
-      return (role.includes('student') || role.includes('reporter') || role.includes('faculty')) &&
-        String(c.decision || '').toLowerCase() === 'confirm';
-    }
-  );
-
   const isClosed = rawStatus === 'closed' || rawStatus === 'resolved';
   const isRejected = rawStatus === 'rejected';
   const isReopened = rawStatus === 'reopened';
+
+  const activeCycleConfirmations = !isReopened && (isClosed || latestRes?.status === 'submitted')
+    ? confirmations.filter((c) => !latestRes?.id || !c.resolution_id || Number(c.resolution_id) === Number(latestRes.id))
+    : [];
+
+  const hodConfirmed = activeCycleConfirmations.some(
+    (c) =>
+      (String(c.verifier_role || c.role || '').toLowerCase().includes('hod') ||
+        String(c.verifier_role || c.role || '').toLowerCase().includes('department')) &&
+      ['confirm', 'accepted'].includes(String(c.decision || c.verification_status || '').toLowerCase())
+  );
+
+  const reporterConfirmed = activeCycleConfirmations.some(
+    (c) => {
+      const role = String(c.verifier_role || c.role || '').toLowerCase();
+      return (role.includes('student') || role.includes('reporter') || role.includes('faculty')) &&
+        ['confirm', 'accepted'].includes(String(c.decision || c.verification_status || '').toLowerCase());
+    }
+  );
   const isForwardedToMgmt =
     Boolean(mgmtReq) ||
     Boolean(mgmtEv) ||
@@ -189,17 +195,19 @@ function buildStagesFromData(complaint, timeline) {
     remarks: invEv?.remarks || invEv?.description || (invDone ? 'Investigation active with progress tracking.' : 'Waiting for Faculty investigation start.'),
   });
 
-  const resDone = Boolean(latestRes) || Boolean(resEv) || hasPassed(['awaiting_verification', 'closed', 'resolved']);
+  const resDone = !isReopened && (Boolean(latestRes?.status === 'submitted' || latestRes?.status === 'accepted') || hasPassed(['awaiting_verification', 'closed', 'resolved']));
   stages.push({
     key: 'resolution',
     title: 'Resolution Proposal & Evidence',
     role: 'Faculty',
     icon: FileCheck2,
-    state: resDone ? 'completed' : rawStatus === 'in_progress' ? 'active' : 'pending',
-    timestamp: latestRes?.created_at || resEv?.created_at || null,
-    remarks: latestRes?.resolution_description
-      ? `${latestRes.resolution_description.slice(0, 140)}${latestRes.resolution_description.length > 140 ? '…' : ''}`
-      : 'Pending Faculty resolution summary and supporting evidence.',
+    state: resDone ? 'completed' : (rawStatus === 'in_progress' || isReopened) ? 'active' : 'pending',
+    timestamp: (!isReopened && (latestRes?.created_at || resEv?.created_at)) || null,
+    remarks: isReopened
+      ? 'Previous resolution was reopened; awaiting updated Faculty resolution and evidence.'
+      : latestRes?.resolution_description
+        ? `${latestRes.resolution_description.slice(0, 140)}${latestRes.resolution_description.length > 140 ? '…' : ''}`
+        : 'Pending Faculty resolution summary and supporting evidence.',
   });
 
   stages.push({

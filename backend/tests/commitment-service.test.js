@@ -1396,5 +1396,67 @@ describe('Commitment & Deadline Management Module Tests (Database-Mocked)', () =
         (err) => err.status === 403 && err.message.includes('not assigned to this complaint')
       );
     });
+
+    test('5. Faculty commitment deadline cannot exceed HOD-assigned deadline (<= allowed, > rejected)', async () => {
+      const hodDeadline = new Date(Date.now() + 5 * 86400000).toISOString();
+      const laterDeadline = new Date(Date.now() + 7 * 86400000).toISOString();
+      const mockConn = {
+        beginTransaction: async () => {},
+        commit: async () => {},
+        rollback: async () => {},
+        release: () => {},
+        query: async (sql) => {
+          if (sql.includes('FROM complaints c')) {
+            return [[{ id: 101, student_id: 5, department_id: 2, status: 'assigned', current_assigned_to: 12 }]];
+          }
+          if (sql.includes('FROM users u')) {
+            return [[{ id: 12, full_name: 'Staff User', email: 's@campus.edu', department_id: 2, is_active: 1, role_name: 'Staff' }]];
+          }
+          if (sql.includes('FROM commitments cm')) {
+            return [[{ current_deadline: hodDeadline }]];
+          }
+          if (sql.includes('INSERT INTO commitments')) {
+            return [{ insertId: 99 }];
+          }
+          if (sql.includes('INSERT INTO audit_logs') || sql.includes('INSERT INTO notifications')) {
+            return [{ insertId: 1 }];
+          }
+          return [[]];
+        }
+      };
+      const mockPool = { getConnection: async () => mockConn };
+      const staffUser = { id: 12, role: 'Staff', department_id: 2 };
+
+      // Exceeding HOD-assigned deadline must be rejected with 400
+      await assert.rejects(
+        () =>
+          CommitmentService.createCommitment(
+            101,
+            {
+              required_action: 'Inspect lab equipment thoroughly',
+              expected_outcome: 'Lab equipment verified and fixed',
+              deadline: laterDeadline
+            },
+            staffUser,
+            '127.0.0.1',
+            mockPool
+          ),
+        (err) => err.status === 400 && err.message.includes('HOD-assigned deadline')
+      );
+
+      // Equal to HOD-assigned deadline must be allowed
+      const ok = await CommitmentService.createCommitment(
+        101,
+        {
+          required_action: 'Inspect lab equipment thoroughly',
+          expected_outcome: 'Lab equipment verified and fixed',
+          deadline: hodDeadline
+        },
+        staffUser,
+        '127.0.0.1',
+        mockPool
+      );
+      assert.equal(ok.id, 99);
+    });
   });
 });

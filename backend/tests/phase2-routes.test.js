@@ -6,6 +6,7 @@ import { signToken } from '../src/utils/jwt.js';
 import { createPhase2Router } from '../src/routes/phase2.routes.js';
 import { ExternalRoutingService } from '../src/services/external-routing.service.js';
 import { ReopenDisputeService } from '../src/services/reopen-dispute.service.js';
+import { DelayJustificationService } from '../src/services/delay-justification.service.js';
 import { errorHandler } from '../src/middleware/error-handler.js';
 
 describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
@@ -57,6 +58,14 @@ describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
           admin_decision: 'pending'
         }]];
       }
+      if (sql.includes('FROM deadline_delay_justifications')) {
+        return [[{
+          id: 91,
+          complaint_id: 500,
+          delay_reason: 'Vendor parts delayed in transit',
+          submitted_by_name: 'HOD CSE'
+        }]];
+      }
       return [[]];
     }
   };
@@ -73,6 +82,14 @@ describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
         const u = mockUsers[params[0]];
         return u ? [[u]] : [[]];
       }
+      if (sql.includes('FROM deadline_delay_justifications')) {
+        return [[{
+          id: 91,
+          complaint_id: 500,
+          delay_reason: 'Vendor parts delayed in transit',
+          submitted_by_name: 'HOD CSE'
+        }]];
+      }
       return [[]];
     };
 
@@ -82,7 +99,8 @@ describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
       '/api/phase2',
       createPhase2Router({
         externalRouting: new ExternalRoutingService(mockDbPool),
-        reopenDispute: new ReopenDisputeService(mockDbPool)
+        reopenDispute: new ReopenDisputeService(mockDbPool),
+        delayJustification: new DelayJustificationService(mockDbPool)
       })
     );
     app.use(errorHandler);
@@ -155,6 +173,28 @@ describe('Phase 2 HTTP Route-Level Authorization Tests', () => {
       assert.equal(json.data.cycles[0].reopened_by, null);
       assert.equal(json.data.cycles[0].reopened_by_name, 'Confidential Reporter');
       assert.equal(json.data.cycles[0].reopen_reason, 'Issue persists in lab');
+    }
+  });
+
+  test('GET /api/phase2/complaints/:id/delay-justifications enforces 401, 404 isolation, and 200 authorized access', async () => {
+    const unauth = await fetch(`${baseUrl}/api/phase2/complaints/500/delay-justifications`);
+    assert.equal(unauth.status, 401);
+
+    for (const deniedId of [11, 32, 21]) {
+      const res = await fetch(`${baseUrl}/api/phase2/complaints/500/delay-justifications`, {
+        headers: { Authorization: `Bearer ${tokenFor(deniedId)}` }
+      });
+      assert.equal(res.status, 404, `User ${deniedId} should receive 404`);
+    }
+
+    for (const allowedId of [10, 31, 20, 40, 50, 60]) {
+      const res = await fetch(`${baseUrl}/api/phase2/complaints/500/delay-justifications`, {
+        headers: { Authorization: `Bearer ${tokenFor(allowedId)}` }
+      });
+      assert.equal(res.status, 200, `User ${allowedId} should receive 200`);
+      const json = await res.json();
+      assert.equal(json.data.justifications.length, 1);
+      assert.equal(json.data.justifications[0].delay_reason, 'Vendor parts delayed in transit');
     }
   });
 });

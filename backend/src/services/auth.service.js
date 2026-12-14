@@ -3,6 +3,7 @@ import { hashPassword, comparePassword } from '../utils/password.js';
 import { signToken } from '../utils/jwt.js';
 import { ApiError } from '../utils/errors.js';
 import { AuditService } from './audit.service.js';
+import { normalizeCanonicalRole } from '../utils/roles.js';
 
 /**
  * Service handling user authentication and registration workflows.
@@ -380,6 +381,27 @@ export class AuthService {
         ipAddress
       });
       throw new ApiError(403, 'Your account has been deactivated. Please contact the administrator.');
+    }
+
+    // 3b. Enforce selected-role vs actual-role validation when role is provided
+    const requestedRoleRaw = loginData.role || loginData.selected_role || null;
+    if (requestedRoleRaw) {
+      const normRequested = normalizeCanonicalRole(requestedRoleRaw);
+      const normActual = normalizeCanonicalRole(user.role);
+      if (!normRequested || !normActual || normRequested !== normActual) {
+        await this._safeLogAuthEvent(dbPool, {
+          actorUserId: user.id,
+          entityType: 'user',
+          entityId: user.id,
+          action: 'login_failed',
+          newValues: { reason: 'role_mismatch', selected_role: requestedRoleRaw, actual_role: user.role },
+          ipAddress
+        });
+        throw new ApiError(
+          403,
+          `Selected role (${requestedRoleRaw}) does not match this account. Please select the correct role and try again.`
+        );
+      }
     }
 
     // 4. Issue JWT with minimal identity information

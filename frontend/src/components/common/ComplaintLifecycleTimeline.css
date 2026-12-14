@@ -208,19 +208,46 @@
   }
 }
 
-/* DARK THEME SURFACES */
-:root[data-portal-theme="dark"] .clt-card {
+/* DARK THEME SURFACES & TEXT VISIBILITY */
+:root[data-portal-theme="dark"] .crl-timeline-wrap {
   background: var(--surface, #101a32);
   border-color: var(--border, #26324f);
-}
-:root[data-portal-theme="dark"] .clt-title {
   color: var(--text, #e8ecf8);
 }
-:root[data-portal-theme="dark"] .clt-subtitle {
+:root[data-portal-theme="dark"] .crl-timeline-header h4,
+:root[data-portal-theme="dark"] .crl-timeline-row strong,
+:root[data-portal-theme="dark"] .crl-timeline-raw li strong {
+  color: var(--text, #e8ecf8);
+}
+:root[data-portal-theme="dark"] .crl-timeline-header p,
+:root[data-portal-theme="dark"] .crl-timeline-remarks,
+:root[data-portal-theme="dark"] .crl-timeline-time,
+:root[data-portal-theme="dark"] .crl-timeline-raw li p {
   color: var(--text-muted, #a3b1cc);
 }
-:root[data-portal-theme="dark"] .clt-stage-dot {
-  background: var(--surface-2, #16223f);
+:root[data-portal-theme="dark"] .crl-timeline-status-pill {
+  background: var(--info-bg, rgba(56, 189, 248, 0.16));
   border-color: var(--border, #26324f);
+  color: var(--info-text, #7dd3fc);
+}
+:root[data-portal-theme="dark"] .crl-timeline-role {
+  background: var(--surface-2, #16223f);
   color: var(--text-muted, #a3b1cc);
+}
+:root[data-portal-theme="dark"] .crl-timeline-connector,
+:root[data-portal-theme="dark"] .crl-timeline-raw {
+  border-color: var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .crl-timeline-raw summary {
+  color: var(--primary-text, #c7d2fe);
+}
+:root[data-portal-theme="dark"] .crl-route-badge.is-local {
+  background: var(--info-bg, rgba(56, 189, 248, 0.16));
+  color: var(--info-text, #7dd3fc);
+  border-color: var(--border, #26324f);
+}
+:root[data-portal-theme="dark"] .crl-route-badge.is-mgmt {
+  background: var(--primary-soft, rgba(99, 102, 241, 0.18));
+  color: var(--primary-text, #c7d2fe);
+  border-color: var(--border, #26324f);
 }

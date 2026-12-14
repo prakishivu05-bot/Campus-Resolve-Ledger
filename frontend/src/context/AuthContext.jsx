@@ -117,13 +117,14 @@ export function AuthProvider({ children }) {
    * @param {string} password
    * @returns {Promise<object>} Authenticated user profile
    */
-  const login = async (email, password) => {
+  const login = async (email, password, selectedRole = null) => {
     setError(null);
 
     try {
       const response = await api.post('/auth/login', {
         email: email.trim().toLowerCase(),
-        password
+        password,
+        ...(selectedRole ? { role: selectedRole } : {})
       });
 
       if (response?.success && response.data?.token && response.data?.user) {
