@@ -37,6 +37,12 @@ jobs:
         working-directory: backend
         env:
           NODE_ENV: test
+          JWT_SECRET: ci-test-jwt-secret-key-minimum-32-characters-long
+          DB_HOST: 127.0.0.1
+          DB_PORT: '3306'
+          DB_USER: ci_test_user
+          DB_PASSWORD: ci_test_password_placeholder
+          DB_NAME: ci_test_db
         run: |
           find tests -maxdepth 1 -name '*.test.js' ! -name 'lifecycle-e2e.test.js' -print0 \
             | sort -z \
