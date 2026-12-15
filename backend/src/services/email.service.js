@@ -57,7 +57,7 @@ export class EmailService {
 
   isConfigured() {
     const cfg = this.config;
-    return Boolean(cfg.emailEnabled && (cfg.smtpConfigured || cfg.resendConfigured));
+    return Boolean(cfg.emailEnabled !== false && (cfg.smtpConfigured || cfg.resendConfigured));
   }
 
   _getTransporter() {
@@ -78,7 +78,7 @@ export class EmailService {
 
   async verifyConnection() {
     const cfg = this.config;
-    if (!cfg.emailEnabled) {
+    if (cfg.emailEnabled === false) {
       throw new ApiError(503, 'Outbound email delivery is disabled (EMAIL_ENABLED=false).');
     }
     const transporter = this._getTransporter();
@@ -119,7 +119,7 @@ export class EmailService {
       throw ApiError.badRequest('A valid recipient email address is required.');
     }
 
-    if (!this.config.emailEnabled) {
+    if (this.config.emailEnabled === false) {
       throw new ApiError(
         503,
         'Outbound email delivery is disabled. Set EMAIL_ENABLED=true in backend/.env.'
