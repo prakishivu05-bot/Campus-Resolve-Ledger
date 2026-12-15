@@ -445,7 +445,12 @@ function StudentDashboard() {
               onVerifyResolution={async () => {
                 await fetchComplaints();
               }}
-              onReopenIssue={async () => {
+              onReopenIssue={async (updatedIssue) => {
+                if (updatedIssue) {
+                  setSelectedComplaint((prev) =>
+                    prev ? { ...prev, ...updatedIssue } : prev
+                  );
+                }
                 await fetchComplaints();
               }}
             />

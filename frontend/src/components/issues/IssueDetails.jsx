@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import {
   confirmLifecycleResolution,
   getLifecycleProgress,
+  hodVerifyComplaint,
   hodRoutingDecision,
   resubmitToManagement,
   respondToClarification,
   getComplaintTimeline,
   formatLifecycleError
 } from '../../utils/lifecycle-api';
+import { reopenComplaintCycle } from '../../utils/phase2-api';
 import {
   getRelatedComplaints,
   recordDuplicateReview,
@@ -56,6 +58,7 @@ function IssueDetails({
   onRejectIssue,
   onRequestInformation,
   onHodVerify,
+  onHodReject,
   onAssignIssue,
 }) {
   const { user } = useAuth();
@@ -425,10 +428,6 @@ function IssueDetails({
 
   const handleVerifyDispute = async () => {
     if (verifying) return;
-    if (!activeResolution) {
-      handleAction(onReopenIssue, 'Issue reopened successfully!');
-      return;
-    }
     const reason = window.prompt(
       'Please describe why the resolution is incomplete or unsatisfactory (minimum 15 characters):'
     );
@@ -442,14 +441,27 @@ function IssueDetails({
 
     setVerifying(true);
     try {
-      await confirmLifecycleResolution(activeResolution.id, {
-        decision: 'disputed',
-        remarks: trimmedReason
-      });
-      setResolutions((prev) =>
-        prev.map((r) => (r.id === activeResolution.id ? { ...r, status: 'disputed' } : r))
-      );
-      alert('Resolution disputed. The complaint has been reopened for staff investigation.');
+      const canUseResolutionConfirm =
+        activeResolution &&
+        activeResolution.status === 'submitted' &&
+        !isClosed &&
+        String(issue.rawStatus || '').toLowerCase() === 'awaiting_verification';
+
+      if (canUseResolutionConfirm) {
+        await confirmLifecycleResolution(activeResolution.id, {
+          decision: 'disputed',
+          remarks: trimmedReason
+        });
+        setResolutions((prev) =>
+          prev.map((r) => (r.id === activeResolution.id ? { ...r, status: 'disputed' } : r))
+        );
+      } else if (numericComplaintId) {
+        await reopenComplaintCycle(numericComplaintId, trimmedReason);
+      } else {
+        throw new Error('Unable to reopen: missing complaint ID.');
+      }
+
+      alert('Complaint reopened and sent to HOD for verification.');
       if (typeof onReopenIssue === 'function') {
         onReopenIssue({ ...issue, rawStatus: 'reopened', status: 'In Progress' });
       }
@@ -464,6 +476,38 @@ function IssueDetails({
       alert(formatLifecycleError(err));
     } finally {
       setVerifying(false);
+    }
+  };
+
+  const handleHodRejectIssue = async () => {
+    if (onHodReject) {
+      onHodReject(issue);
+      return;
+    }
+    if (!numericComplaintId || routingSubmitting) return;
+    const remarks = window.prompt('Enter the reason for rejecting this complaint (mandatory):');
+    if (remarks === null) return;
+    const trimmed = remarks.trim();
+    if (trimmed.length < 5) {
+      alert('Rejection remarks are mandatory (minimum 5 characters).');
+      return;
+    }
+    setRoutingSubmitting(true);
+    try {
+      await hodVerifyComplaint(numericComplaintId, {
+        decision: 'rejected',
+        remarks: trimmed,
+      });
+      alert('Complaint rejected successfully.');
+      const prog = await getLifecycleProgress(numericComplaintId).catch(() => null);
+      if (prog) setLifecycleProgress(prog);
+      if (typeof fetchComplaints === 'function') {
+        await fetchComplaints();
+      }
+    } catch (err) {
+      alert(formatLifecycleError(err));
+    } finally {
+      setRoutingSubmitting(false);
     }
   };
 
@@ -741,11 +785,11 @@ function IssueDetails({
           <button
             type="button"
             className={
-              isAwaitingVerification && !isClosed
+              (isAwaitingVerification || isClosed) && !isReopened
                 ? 'details-action-button details-reopen-button'
                 : 'details-disabled-button'
             }
-            disabled={!isAwaitingVerification || isClosed || verifying}
+            disabled={(!isAwaitingVerification && !isClosed) || isReopened || verifying}
             onClick={handleVerifyDispute}
           >
             <RefreshCcw size={17} />
@@ -831,27 +875,44 @@ function IssueDetails({
     if (isHod) {
       const studentAccepted = Boolean(lifecycleProgress?.confirmations?.studentAccepted);
       const hodAccepted = Boolean(lifecycleProgress?.confirmations?.hodAccepted);
+      const rawLower = String(issue.rawStatus || '').toLowerCase();
+      const canHodVerifyOrReject = rawLower === 'admin_verified' || rawLower === 'reopened';
+      const disputedRes = resolutions.find((r) => r.status === 'disputed');
+      const reopenEvent = Array.isArray(timelineEvents)
+        ? [...timelineEvents].reverse().find((ev) =>
+            String(ev?.new_status || ev?.event_type || ev?.stage || '').toLowerCase().includes('reopen') ||
+            String(ev?.event_type || '').toLowerCase().includes('disput')
+          )
+        : null;
+      const reopenReasonText =
+        reopenEvent?.remarks ||
+        reopenEvent?.description ||
+        disputedRes?.verification_remarks ||
+        disputedRes?.remarks ||
+        issue.reopenReason ||
+        null;
 
       return (
         <>
           <h2>HOD Actions</h2>
 
           <p className="details-action-description">
-            Review the issue referred to your department and verify it
-            if HOD verification has been requested.
+            {rawLower === 'reopened'
+              ? 'This issue was reopened by the student. Verify whether the reopen reason is genuine to continue the assignment workflow, or reject it if not genuine.'
+              : 'Review the issue referred to your department and verify it if HOD verification has been requested.'}
           </p>
+
+          {rawLower === 'reopened' && reopenReasonText && (
+            <div className="details-admin-remarks" style={{ marginBottom: '12px' }}>
+              <strong>Student Reopen Reason</strong>
+              <p>{reopenReasonText}</p>
+            </div>
+          )}
 
           <button
             type="button"
             className="details-action-button"
-            disabled={
-              routingSubmitting ||
-              (!adminVerified && String(issue.rawStatus || '').toLowerCase() !== 'admin_verified') ||
-              ['hod_verified', 'assigned', 'in_progress', 'awaiting_verification', 'resolved', 'closed', 'rejected'].includes(
-                String(issue.rawStatus || '').toLowerCase()
-              ) ||
-              (issue.hodVerification === 'Verified' && String(issue.rawStatus || '').toLowerCase() !== 'admin_verified')
-            }
+            disabled={routingSubmitting || !canHodVerifyOrReject}
             onClick={() => {
               if (onHodVerify) {
                 onHodVerify(issue);
@@ -861,13 +922,23 @@ function IssueDetails({
             }}
           >
             <UserCheck size={17} />
-            Verify Issue (Keep in Department)
+            {rawLower === 'reopened' ? 'Verify Reopened Issue (Genuine)' : 'Verify Issue (Keep in Department)'}
+          </button>
+
+          <button
+            type="button"
+            className="details-action-button details-reopen-button"
+            disabled={routingSubmitting || !canHodVerifyOrReject}
+            onClick={handleHodRejectIssue}
+          >
+            <XCircle size={17} />
+            {rawLower === 'reopened' ? 'Reject Reopened Issue (Not Genuine)' : 'Reject Issue'}
           </button>
 
           <button
             type="button"
             className="details-action-button details-secondary-button"
-            disabled={!adminVerified}
+            disabled={!adminVerified || rawLower === 'reopened'}
             onClick={() =>
               handleAction(
                 onAssignIssue,

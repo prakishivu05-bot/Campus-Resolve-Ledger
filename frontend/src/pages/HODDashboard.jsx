@@ -593,6 +593,7 @@ function HODDashboard() {
       title: 'Pending Approvals',
       value: formatHodVal(
         (hodByStatus.admin_verified || 0) +
+          (hodByStatus.reopened || 0) +
           (hodByStatus.submitted || 0) +
           (hodByStatus.under_review || 0)
       ),
@@ -808,6 +809,11 @@ function HODDashboard() {
       if (existingComplaint) {
         updateComplaint(existingComplaint.id, verificationUpdate);
       }
+      setDetailedComplaint((prev) =>
+        prev && (String(prev.id) === String(complaintId) || String(prev.numericId) === String(complaintId))
+          ? { ...prev, ...verificationUpdate, rawStatus: result?.status || 'hod_verified' }
+          : prev
+      );
       fetchComplaints?.();
       fetchDepartmentComplaints();
       setSelectedComplaint(null);
@@ -855,6 +861,7 @@ function HODDashboard() {
       if (existingComplaint) {
         updateComplaint(existingComplaint.id, verificationUpdate);
       }
+      setDetailedComplaint(null);
       fetchComplaints?.();
       fetchDepartmentComplaints();
       setSelectedComplaint(null);
@@ -1229,6 +1236,7 @@ function HODDashboard() {
                 fetchDepartmentComplaints();
               }}
               onHodVerify={(targetIssue) => handleApprove(targetIssue?.numericId || targetIssue?.id)}
+              onHodReject={(targetIssue) => handleReject(targetIssue?.numericId || targetIssue?.id)}
               onAssignIssue={() => {
                 setDetailedComplaint(null);
                 setActiveMenu('Assign Complaints');
@@ -1870,7 +1878,9 @@ function HODDashboard() {
                         }
                       >
                         <CheckCircle2 size={17} />
-                        Verify &amp; Handle Locally
+                        {String(selectedComplaint.rawStatus || '').toLowerCase() === 'reopened'
+                          ? 'Verify Reopened (Genuine)'
+                          : 'Verify & Handle Locally'}
                       </button>
 
                       <button
@@ -1880,7 +1890,9 @@ function HODDashboard() {
                         }
                       >
                         <AlertCircle size={17} />
-                        Reject
+                        {String(selectedComplaint.rawStatus || '').toLowerCase() === 'reopened'
+                          ? 'Reject (Not Genuine)'
+                          : 'Reject'}
                       </button>
 
                     </div>

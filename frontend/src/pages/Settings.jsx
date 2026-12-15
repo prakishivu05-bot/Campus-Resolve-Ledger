@@ -1,5 +1,6 @@
 import { applyPortalAppearance } from '../utils/portalAppearance';
 import { useState } from 'react';
+import { useAuth } from '../context/useAuth';
 import {
   Settings as SettingsIcon,
   Bell,
@@ -53,8 +54,10 @@ function FieldError({ children }) {
 }
 
 function Settings() {
+  const { updateCredentials } = useAuth();
   const [activeTab, setActiveTab] = useState('General');
   const [message, setMessage] = useState('');
+  const [savingPassword, setSavingPassword] = useState(false);
 
   // GENERAL PREFERENCES
   const [preferences, setPreferences] = useState({
@@ -190,8 +193,9 @@ function Settings() {
   };
 
   // UPDATE PASSWORD
-  const handlePasswordSubmit = (event) => {
+  const handlePasswordSubmit = async (event) => {
     event.preventDefault();
+    if (savingPassword) return;
 
     setPasswordSubmitted(true);
 
@@ -208,24 +212,33 @@ function Settings() {
       return;
     }
 
-    setMessage(
-      'Password validation successful! Backend integration is required to update it.'
-    );
-
-    setPasswordData({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    });
-
-    setPasswordErrors({
-      currentPassword: '',
-      newPassword: '',
-      confirmPassword: '',
-    });
-
-    setPasswordSubmitted(false);
-    setShowPassword(false);
+    setSavingPassword(true);
+    try {
+      await updateCredentials({
+        current_password: passwordData.currentPassword,
+        new_password: passwordData.newPassword,
+      });
+      setMessage('Password updated successfully! You can now sign in with your new password.');
+      setPasswordData({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setPasswordErrors({
+        currentPassword: '',
+        newPassword: '',
+        confirmPassword: '',
+      });
+      setPasswordSubmitted(false);
+      setShowPassword(false);
+      window.alert('Password updated successfully! You can now sign in with your new password.');
+    } catch (err) {
+      const errMsg = err?.message || 'Failed to update password.';
+      setMessage(errMsg);
+      window.alert(errMsg);
+    } finally {
+      setSavingPassword(false);
+    }
   };
 
   return (
@@ -665,9 +678,10 @@ function Settings() {
                   <button
                     type="submit"
                     className="settings-save-button"
+                    disabled={savingPassword}
                   >
                     <Lock size={17} />
-                    Update Password
+                    {savingPassword ? 'Updating Password...' : 'Update Password'}
                   </button>
                 </div>
 

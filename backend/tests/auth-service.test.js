@@ -198,14 +198,17 @@ describe('Auth Service Hardening Tests (Database-Mocked)', () => {
       const cases = [
         { selected: 'Student', actual: 'Student', ok: true },
         { selected: 'Faculty', actual: 'Staff', ok: true },
+        { selected: 'Faculty', actual: 'Faculty Admin', ok: true },
         { selected: 'HOD', actual: 'Department Head', ok: true },
         { selected: 'Admin', actual: 'Administrator', ok: true },
         { selected: 'Management', actual: 'Management', ok: true },
         { selected: 'Student', actual: 'Department Head', ok: false },
         { selected: 'Student', actual: 'Staff', ok: false },
+        { selected: 'Student', actual: 'Faculty Admin', ok: false },
         { selected: 'HOD', actual: 'Student', ok: false },
         { selected: 'Faculty', actual: 'Administrator', ok: false },
-        { selected: 'Admin', actual: 'Management', ok: false }
+        { selected: 'Admin', actual: 'Management', ok: false },
+        { selected: 'Admin', actual: 'Faculty Admin', ok: false }
       ];
 
       for (const c of cases) {
@@ -261,6 +264,56 @@ describe('Auth Service Hardening Tests (Database-Mocked)', () => {
         async () => AuthService.getUserProfile(12, mockPool),
         (err) => err.status === 403 && err.message === 'Account is inactive.'
       );
+    });
+  });
+
+  describe('updateCredentials password sync checks', () => {
+    test('verifies current password, updates password_hash in DB, and allows login with new password', async () => {
+      const oldPassword = 'OldPassword123!';
+      const newPassword = 'NewPassword456!';
+      let storedHash = await hashPassword(oldPassword);
+
+      const mockPool = {
+        query: async (sql, params) => {
+          if (sql.includes('SELECT id, email, phone, password_hash, is_active FROM users')) {
+            return [[{ id: 15, email: 'stu@campus.edu', phone: null, password_hash: storedHash, is_active: 1 }]];
+          }
+          if (sql.includes('UPDATE users SET') && sql.includes('password_hash = ?')) {
+            storedHash = params[0];
+            return [{ affectedRows: 1 }];
+          }
+          if (sql.includes('FROM users u') && sql.includes('JOIN roles r')) {
+            return [[{
+              id: 15,
+              full_name: 'Stu',
+              email: 'stu@campus.edu',
+              phone: null,
+              password_hash: storedHash,
+              is_active: 1,
+              approval_status: 'approved',
+              student_identifier: '1BI24CS154',
+              department_id: 1,
+              role: 'Student',
+              department_name: 'CSE',
+              created_at: new Date().toISOString()
+            }]];
+          }
+          return [{ insertId: 1 }];
+        }
+      };
+
+      const updated = await AuthService.updateCredentials(
+        15,
+        { current_password: oldPassword, new_password: newPassword },
+        mockPool
+      );
+      assert.equal(updated.email, 'stu@campus.edu');
+
+      const loginRes = await AuthService.loginUser(
+        { email: 'stu@campus.edu', password: newPassword, role: 'Student' },
+        mockPool
+      );
+      assert.ok(loginRes.token);
     });
   });
 });

@@ -254,12 +254,13 @@ export class LifecycleOrchestratorService {
       const complaint = rows?.[0];
       const targetStatus = parsed.decision === 'approved' ? S.HOD_VERIFIED : S.REJECTED;
 
+      const isReopenedReview = complaint?.status === S.REOPENED;
       const audit = LifecyclePolicyService.validateTransition({
         complaint,
         targetStatus,
         user,
         reason: parsed.remarks,
-        expectedCurrentStatus: parsed.expectedStatus || S.ADMIN_VERIFIED,
+        expectedCurrentStatus: parsed.expectedStatus || (isReopenedReview ? S.REOPENED : S.ADMIN_VERIFIED),
         requireReason: parsed.decision !== 'approved'
       });
 
@@ -293,6 +294,28 @@ export class LifecycleOrchestratorService {
         newValues: { status: audit.newStatus },
         ipAddress
       });
+
+      if (isReopenedReview && complaint.student_id && Number(complaint.student_id) !== Number(user.id)) {
+        try {
+          const codeLabel = complaint.complaint_code || `#${complaintId}`;
+          await NotificationService.createNotification(
+            {
+              recipient_user_id: complaint.student_id,
+              complaint_id: complaintId,
+              notification_type: parsed.decision === 'approved' ? 'reopen_verified_by_hod' : 'reopen_rejected_by_hod',
+              title: parsed.decision === 'approved'
+                ? 'Reopened Issue Verified by HOD'
+                : 'Reopened Issue Rejected by HOD',
+              message: parsed.decision === 'approved'
+                ? `HOD verified your reopened complaint (${codeLabel}) as genuine. It is proceeding to faculty assignment.`
+                : `HOD reviewed your reopened complaint (${codeLabel}) and rejected it as not genuine.${parsed.remarks ? ` Remarks: "${parsed.remarks}"` : ''}`
+            },
+            conn
+          );
+        } catch {
+          // Non-blocking notification dispatch
+        }
+      }
 
       return { complaintId, status: targetStatus, decision: parsed.decision };
     });
@@ -575,9 +598,19 @@ export class LifecycleOrchestratorService {
         );
       } catch (dbErr) {
         if (dbErr?.code === 'ER_DUP_ENTRY' || dbErr?.errno === 1062) {
-          throw ApiError.conflict(`${user.role} has already submitted a confirmation for this resolution cycle.`);
+          if (parsed.decision === 'disputed') {
+            await conn.query(
+              `UPDATE resolution_verifications
+               SET verified_by = ?, verification_status = 'disputed', remarks = ?, verified_at = CURRENT_TIMESTAMP
+               WHERE resolution_id = ? AND verifier_role = ? AND is_legacy = FALSE`,
+              [user.id, parsed.remarks || null, resolutionId, user.role]
+            );
+          } else {
+            throw ApiError.conflict(`${user.role} has already submitted a confirmation for this resolution cycle.`);
+          }
+        } else {
+          throw dbErr;
         }
-        throw dbErr;
       }
 
       const simulatedNextVerifs = [
@@ -637,6 +670,35 @@ export class LifecycleOrchestratorService {
                 notification_type: 'resolution_confirmed_by_student',
                 title: 'Student Confirmed Resolution — HOD Approval Needed',
                 message: `The student confirmed that complaint (${codeLabel}) is solved. Please review and approve closure.`
+              },
+              conn
+            );
+          }
+        } else if (evaluation.complaintStatus === S.REOPENED) {
+          if (complaint.department_id) {
+            const [deptRows] = await conn.query('SELECT department_head_id FROM departments WHERE id = ?', [complaint.department_id]);
+            const hodId = deptRows?.[0]?.department_head_id;
+            if (hodId && Number(hodId) !== Number(user.id)) {
+              await NotificationService.createNotification(
+                {
+                  recipient_user_id: hodId,
+                  complaint_id: complaint.id,
+                  notification_type: 'complaint_reopened',
+                  title: 'Reopened Issue — HOD Verification Required',
+                  message: `Complaint (${codeLabel}) was reopened by ${user.role}. Please verify if genuine to continue assignment, or reject if not genuine.${parsed.remarks ? ` Reason: "${parsed.remarks}"` : ''}`
+                },
+                conn
+              );
+            }
+          }
+          if (resolution.submitted_by && Number(resolution.submitted_by) !== Number(user.id)) {
+            await NotificationService.createNotification(
+              {
+                recipient_user_id: resolution.submitted_by,
+                complaint_id: complaint.id,
+                notification_type: 'complaint_reopened',
+                title: 'Complaint Reopened by Student',
+                message: `Complaint (${codeLabel}) was reopened and is pending HOD verification.${parsed.remarks ? ` Reason: "${parsed.remarks}"` : ''}`
               },
               conn
             );

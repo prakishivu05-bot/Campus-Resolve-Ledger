@@ -175,6 +175,7 @@ export function filterHodPendingQueue(complaints = [], { user = null, hodDepartm
       const displayStatus = String(complaint.status || '').trim();
       const isAwaitingHod =
         rawStatus === 'admin_verified' ||
+        rawStatus === 'reopened' ||
         rawStatus === 'management_clarification' ||
         rawStatus === 'management_approved' ||
         displayStatus === 'Pending HOD Verification';

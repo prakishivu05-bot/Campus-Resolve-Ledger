@@ -241,6 +241,12 @@ function Login() {
 
           </div>
 
+          {selectedRole === 'Faculty' && (
+            <p style={{ margin: '6px 0 12px', fontSize: '12px', color: 'var(--text-muted, #64748b)' }}>
+              Faculty and Faculty Admin accounts can sign in here using their Faculty ID / Email.
+            </p>
+          )}
+
           {/* LOGIN FORM */}
 
           <form onSubmit={handleLogin}>

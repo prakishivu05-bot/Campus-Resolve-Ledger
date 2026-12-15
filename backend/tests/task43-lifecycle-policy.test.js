@@ -294,6 +294,31 @@ describe('Task 43 — Complaint Verification, Investigation & Dual-Confirmation 
       }),
       (err) => err.status === 400
     );
+
+    // HOD can verify a reopened complaint as genuine (hod_verified -> assigned) or reject it as not genuine
+    const hodVerifiedReopen = LifecyclePolicyService.validateTransition({
+      complaint: { ...baseComplaint, status: S.REOPENED },
+      targetStatus: S.HOD_VERIFIED,
+      user: hodCse,
+      reason: 'Confirmed unresolved during HOD review.'
+    });
+    assert.equal(hodVerifiedReopen.newStatus, S.HOD_VERIFIED);
+
+    const hodAssignedAfterVerify = LifecyclePolicyService.validateTransition({
+      complaint: { ...baseComplaint, status: S.HOD_VERIFIED },
+      targetStatus: S.ASSIGNED,
+      user: hodCse
+    });
+    assert.equal(hodAssignedAfterVerify.newStatus, S.ASSIGNED);
+
+    const hodRejectedReopen = LifecyclePolicyService.validateTransition({
+      complaint: { ...baseComplaint, status: S.REOPENED },
+      targetStatus: S.REJECTED,
+      user: hodCse,
+      reason: 'Reopen request is not genuine; issue is already resolved.',
+      requireReason: true
+    });
+    assert.equal(hodRejectedReopen.newStatus, S.REJECTED);
   });
 
   test('Task 43.2: Enforces lifecycle invariants and preserves legacy/duplicate historical records', () => {

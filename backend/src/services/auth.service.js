@@ -3,6 +3,7 @@ import { hashPassword, comparePassword } from '../utils/password.js';
 import { signToken } from '../utils/jwt.js';
 import { ApiError } from '../utils/errors.js';
 import { AuditService } from './audit.service.js';
+import { NotificationService } from './notification.service.js';
 import { normalizeCanonicalRole } from '../utils/roles.js';
 
 /**
@@ -384,11 +385,15 @@ export class AuthService {
     }
 
     // 3b. Enforce selected-role vs actual-role validation when role is provided
+    // Note: Faculty Admin accounts sign in through the Faculty option on the login page
+    // and are routed to /faculty-admin-dashboard based on their authenticated role.
     const requestedRoleRaw = loginData.role || loginData.selected_role || null;
     if (requestedRoleRaw) {
       const normRequested = normalizeCanonicalRole(requestedRoleRaw);
       const normActual = normalizeCanonicalRole(user.role);
-      if (!normRequested || !normActual || normRequested !== normActual) {
+      const isFacultyAdminViaFaculty =
+        normRequested === 'Faculty' && normActual === 'Faculty Admin';
+      if (!normRequested || !normActual || (normRequested !== normActual && !isFacultyAdminViaFaculty)) {
         await this._safeLogAuthEvent(dbPool, {
           actorUserId: user.id,
           entityType: 'user',
@@ -558,6 +563,23 @@ export class AuthService {
         newValues: { updated_fields: changedFields },
         ipAddress
       });
+      if (changedFields.includes('password')) {
+        try {
+          await NotificationService.createNotification(
+            {
+              recipient_user_id: userId,
+              complaint_id: null,
+              notification_type: 'password_updated',
+              title: 'Password Updated Successfully',
+              message: 'Your account password was updated. Use your new password for future sign-ins.'
+            },
+            null,
+            dbPool
+          );
+        } catch {
+          // Non-blocking notification dispatch
+        }
+      }
     }
 
     return this.getUserProfile(userId, dbPool);
