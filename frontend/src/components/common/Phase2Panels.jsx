@@ -216,7 +216,7 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
       setSummary('');
       if (actionType === 'send_email') {
         if (created?.emailDelivery?.sent) {
-          setFeedback(`Referral recorded and real email delivered to ${created.emailDelivery.recipient} (Message ID: ${created.emailDelivery.messageId}).`);
+          setFeedback(`Referral recorded and email accepted by mail server for ${created.emailDelivery.recipient} (Message ID: ${created.emailDelivery.messageId}).`);
         } else {
           setFeedback(`Referral recorded in CRL, but email delivery failed: ${created?.emailDelivery?.error || 'Email service unavailable.'}`);
         }
@@ -233,6 +233,7 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
   };
 
   const handleSendExistingReferralEmail = async (referral) => {
+    if (submitting) return;
     const targetEmail = recipientEmail.trim() || referral.email_recipient || referral.official_email || '';
     if (!targetEmail) {
       setFeedback('Enter a recipient email address in Add Mail to send notification.');
@@ -242,7 +243,7 @@ export function ExternalReferralPanel({ complaint, canRefer = false, onUpdated }
     setFeedback('');
     try {
       const delivery = await sendExternalReferralEmail(referral.id, targetEmail);
-      setFeedback(`Real email delivered to ${delivery.recipient} (Message ID: ${delivery.messageId}).`);
+      setFeedback(`Referral email accepted by mail server for ${delivery.recipient} (Message ID: ${delivery.messageId}).`);
       await load();
       onUpdated?.();
     } catch (err) {

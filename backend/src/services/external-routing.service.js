@@ -326,6 +326,17 @@ export class ExternalRoutingService {
       throw ApiError.badRequest('Recipient email address is required before sending.');
     }
 
+    // Prevent accidental duplicate emails to the same recipient for an already-sent referral
+    if (
+      ref.email_sent_at &&
+      !payload?.force_resend &&
+      String(ref.email_recipient || '').trim().toLowerCase() === recipientEmail.toLowerCase()
+    ) {
+      throw ApiError.conflict(
+        `Referral email was already accepted for delivery to ${recipientEmail}.`
+      );
+    }
+
     try {
       const delivery = await this.emailService.sendExternalReferralEmail({
         to: recipientEmail,
@@ -333,6 +344,8 @@ export class ExternalRoutingService {
         complaintTitle: ref.complaint_title,
         referralSummary: ref.referral_summary,
         departmentName: ref.department_name,
+        referralReason: `Referred to ${ref.department_name} by Faculty Admin for departmental action.`,
+        referralDate: ref.created_at || new Date().toISOString(),
         portalUrl: ref.portal_url,
         referralId: ref.id
       });
@@ -345,7 +358,7 @@ export class ExternalRoutingService {
          WHERE id = ?`,
         [
           recipientEmail,
-          `Official email delivered to ${recipientEmail} (Message ID: ${delivery.messageId}).`,
+          `Referral email accepted by mail server for ${recipientEmail} (Message ID: ${delivery.messageId}).`,
           referralId
         ]
       );

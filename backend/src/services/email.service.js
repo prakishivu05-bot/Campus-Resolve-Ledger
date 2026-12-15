@@ -1,53 +1,106 @@
 import nodemailer from 'nodemailer';
 import { ApiError } from '../utils/errors.js';
 
+function parseBooleanFlag(raw, defaultValue = true) {
+  if (raw === undefined || raw === null || String(raw).trim() === '') return defaultValue;
+  return String(raw).trim().toLowerCase() === 'true';
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 export function loadEmailConfig(env = process.env) {
-  const smtpHost = String(env.SMTP_HOST || '').trim();
-  const smtpPort = Number(env.SMTP_PORT || 587) || 587;
+  const emailEnabled = parseBooleanFlag(env.EMAIL_ENABLED, true);
+  const smtpHost = String(env.EMAIL_HOST || env.SMTP_HOST || '').trim();
+  const smtpPort = Number(env.EMAIL_PORT || env.SMTP_PORT || 587) || 587;
+  const rawSecure = env.EMAIL_SECURE !== undefined && String(env.EMAIL_SECURE).trim() !== ''
+    ? env.EMAIL_SECURE
+    : env.SMTP_SECURE;
   const smtpSecure =
-    String(env.SMTP_SECURE || '').trim().toLowerCase() === 'true' || smtpPort === 465;
-  const smtpUser = String(env.SMTP_USER || '').trim();
-  const smtpPass = String(env.SMTP_PASS || '').trim();
-  const smtpFrom = String(env.SMTP_FROM || env.EMAIL_FROM || smtpUser || '').trim();
+    String(rawSecure || '').trim().toLowerCase() === 'true' || smtpPort === 465;
+  const smtpUser = String(env.EMAIL_USER || env.SMTP_USER || '').trim();
+  const smtpPass = String(env.EMAIL_PASS || env.SMTP_PASS || '').trim();
+  const smtpFrom = String(env.EMAIL_FROM || env.SMTP_FROM || smtpUser || '').trim();
+  const replyTo = String(env.EMAIL_REPLY_TO || '').trim() || null;
   const resendApiKey = String(env.RESEND_API_KEY || '').trim();
 
   return {
+    emailEnabled,
     smtpHost,
     smtpPort,
     smtpSecure,
     smtpUser,
     smtpPass,
     from: smtpFrom,
+    replyTo,
     resendApiKey,
-    smtpConfigured: Boolean(smtpHost && smtpUser && smtpPass && smtpFrom),
-    resendConfigured: Boolean(resendApiKey && smtpFrom)
+    smtpConfigured: Boolean(emailEnabled && smtpHost && smtpUser && smtpPass && smtpFrom),
+    resendConfigured: Boolean(emailEnabled && resendApiKey && smtpFrom)
   };
 }
 
 export class EmailService {
-  constructor({ config = loadEmailConfig(), transporter = null, fetchImpl = globalThis.fetch } = {}) {
-    this.config = config;
+  constructor({ config = null, transporter = null, fetchImpl = globalThis.fetch } = {}) {
+    this._explicitConfig = config;
     this.transporter = transporter;
     this.fetchImpl = fetchImpl;
   }
 
+  get config() {
+    return this._explicitConfig || loadEmailConfig(process.env);
+  }
+
   isConfigured() {
-    return this.config.smtpConfigured || this.config.resendConfigured;
+    const cfg = this.config;
+    return Boolean(cfg.emailEnabled && (cfg.smtpConfigured || cfg.resendConfigured));
   }
 
   _getTransporter() {
     if (this.transporter) return this.transporter;
-    if (!this.config.smtpConfigured) return null;
+    const cfg = this.config;
+    if (!cfg.smtpConfigured) return null;
     this.transporter = nodemailer.createTransport({
-      host: this.config.smtpHost,
-      port: this.config.smtpPort,
-      secure: this.config.smtpSecure,
+      host: cfg.smtpHost,
+      port: cfg.smtpPort,
+      secure: cfg.smtpSecure,
       auth: {
-        user: this.config.smtpUser,
-        pass: this.config.smtpPass
+        user: cfg.smtpUser,
+        pass: cfg.smtpPass
       }
     });
     return this.transporter;
+  }
+
+  async verifyConnection() {
+    const cfg = this.config;
+    if (!cfg.emailEnabled) {
+      throw new ApiError(503, 'Outbound email delivery is disabled (EMAIL_ENABLED=false).');
+    }
+    const transporter = this._getTransporter();
+    if (!transporter || typeof transporter.verify !== 'function') {
+      throw new ApiError(
+        503,
+        'Backend SMTP service is not configured. Set EMAIL_ENABLED, EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, and EMAIL_FROM in backend/.env.'
+      );
+    }
+    return transporter.verify();
+  }
+
+  _classifySmtpError(err) {
+    const code = String(err?.code || '').toUpperCase();
+    const responseCode = Number(err?.responseCode || 0);
+    if (code === 'EAUTH' || responseCode === 535 || /auth|invalid login|username and password/i.test(err?.message || '')) {
+      return 'SMTP authentication failed. Verify EMAIL_USER and Gmail App Password (EMAIL_PASS).';
+    }
+    if (['ECONNECTION', 'ETIMEDOUT', 'ENOTFOUND', 'ECONNREFUSED', 'ESOCKET'].includes(code)) {
+      return 'Unable to connect to SMTP server. Verify EMAIL_HOST, EMAIL_PORT, EMAIL_SECURE, and network access.';
+    }
+    return err?.message || 'SMTP transport error.';
   }
 
   async sendExternalReferralEmail({
@@ -56,6 +109,8 @@ export class EmailService {
     complaintTitle,
     referralSummary,
     departmentName,
+    referralReason = null,
+    referralDate = null,
     portalUrl = null,
     referralId = null
   }) {
@@ -64,46 +119,68 @@ export class EmailService {
       throw ApiError.badRequest('A valid recipient email address is required.');
     }
 
+    if (!this.config.emailEnabled) {
+      throw new ApiError(
+        503,
+        'Outbound email delivery is disabled. Set EMAIL_ENABLED=true in backend/.env.'
+      );
+    }
+
     if (!this.isConfigured()) {
       throw new ApiError(
         503,
-        'Backend email service is not configured. Set SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, and SMTP_FROM (or RESEND_API_KEY and EMAIL_FROM) in backend/.env.'
+        'Backend email service is not configured. Set EMAIL_HOST, EMAIL_PORT, EMAIL_USER, EMAIL_PASS, and EMAIL_FROM (or SMTP_* / RESEND_API_KEY) in backend/.env.'
       );
     }
 
     const refLabel = complaintCode || `#${referralId || 'CRL'}`;
+    const deptLabel = departmentName || 'External Department';
+    const formattedDate = referralDate
+      ? new Date(referralDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+      : new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+    const reasonText =
+      referralReason ||
+      `Reviewed by Faculty Admin and formally referred to ${deptLabel} for appropriate departmental action.`;
+    const contactText = this.config.replyTo || this.config.from;
     const subject = `[Campus Resolve Ledger] External Referral (${refLabel}): ${complaintTitle || 'Complaint Notice'}`;
     const textLines = [
       `Campus Resolve Ledger — Official External Department Referral`,
       ``,
       `Complaint Reference ID: ${refLabel}`,
-      `Subject / Title: ${complaintTitle || 'N/A'}`,
-      `Referred To: ${departmentName || 'External Department'}`,
+      `Subject: ${complaintTitle || 'N/A'}`,
+      `Referral Department: ${deptLabel}`,
+      `Date of Referral: ${formattedDate}`,
       referralId ? `CRL Referral ID: #${referralId}` : null,
       ``,
-      `Complaint Summary:`,
+      `Relevant Complaint Description:`,
       referralSummary || 'No summary provided.',
       ``,
-      `Reason for Referral & Instructions for Further Action:`,
-      `This complaint was reviewed by Faculty Admin and formally referred to ${departmentName || 'your department'} for departmental resolution.`,
-      `Please review the summary above, take appropriate action, and reference ${refLabel} in any follow-up communication with Faculty Admin so CRL status remains up to date.`,
+      `Referral Reason:`,
+      reasonText,
+      ``,
+      `Instructions for Recipient:`,
+      `Please review the complaint details above, take appropriate departmental action, and reference ${refLabel} in any follow-up communication so the Campus Resolve Ledger status stays updated.`,
+      contactText ? `CRL Contact / Reply-To: ${contactText}` : null,
       portalUrl ? `Official Department Portal: ${portalUrl}` : null
     ].filter((line) => line !== null);
 
     const text = textLines.join('\n');
     const html = `
-      <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.5; max-width: 640px;">
-        <h2 style="color: #1e1b4b; margin-bottom: 8px;">Campus Resolve Ledger — External Department Referral</h2>
-        <p><strong>Complaint Reference ID:</strong> ${refLabel}</p>
-        <p><strong>Subject:</strong> ${String(complaintTitle || 'Complaint Notice').replace(/</g, '&lt;')}</p>
-        <p><strong>Referred Department:</strong> ${String(departmentName || 'External Department').replace(/</g, '&lt;')}</p>
-        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin: 12px 0;">
-          <strong>Complaint Summary:</strong>
-          <p style="margin: 6px 0 0;">${String(referralSummary || '').replace(/</g, '&lt;').replace(/\n/g, '<br/>')}</p>
+      <div style="font-family: Arial, sans-serif; color: #0f172a; line-height: 1.55; max-width: 640px;">
+        <h2 style="color: #1e1b4b; margin-bottom: 10px;">Campus Resolve Ledger — External Department Referral</h2>
+        <p style="margin: 4px 0;"><strong>Complaint Reference ID:</strong> ${escapeHtml(refLabel)}</p>
+        <p style="margin: 4px 0;"><strong>Subject:</strong> ${escapeHtml(complaintTitle || 'Complaint Notice')}</p>
+        <p style="margin: 4px 0;"><strong>Referral Department:</strong> ${escapeHtml(deptLabel)}</p>
+        <p style="margin: 4px 0;"><strong>Date of Referral:</strong> ${escapeHtml(formattedDate)}</p>
+        <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 12px; margin: 14px 0;">
+          <strong>Relevant Complaint Description:</strong>
+          <p style="margin: 6px 0 0;">${escapeHtml(referralSummary || 'No summary provided.').replace(/\n/g, '<br/>')}</p>
         </div>
-        <p><strong>Instructions for Further Action:</strong><br/>
-        This complaint was reviewed by Faculty Admin and referred to ${String(departmentName || 'your department').replace(/</g, '&lt;')}. Please investigate and reference <strong>${refLabel}</strong> when updating Faculty Admin.</p>
-        ${portalUrl ? `<p><strong>Department Portal:</strong> <a href="${String(portalUrl).replace(/"/g, '&quot;')}">${String(portalUrl).replace(/</g, '&lt;')}</a></p>` : ''}
+        <p style="margin: 8px 0;"><strong>Referral Reason:</strong><br/>${escapeHtml(reasonText)}</p>
+        <p style="margin: 8px 0;"><strong>Instructions for Recipient:</strong><br/>
+        Please investigate this matter and reference <strong>${escapeHtml(refLabel)}</strong> when replying or updating Campus Resolve Ledger.</p>
+        ${contactText ? `<p style="margin: 6px 0;"><strong>CRL Contact / Reply-To:</strong> ${escapeHtml(contactText)}</p>` : ''}
+        ${portalUrl ? `<p style="margin: 6px 0;"><strong>Department Portal:</strong> <a href="${escapeHtml(portalUrl)}">${escapeHtml(portalUrl)}</a></p>` : ''}
       </div>
     `;
 
@@ -112,6 +189,7 @@ export class EmailService {
       try {
         const info = await transporter.sendMail({
           from: this.config.from,
+          ...(this.config.replyTo ? { replyTo: this.config.replyTo } : {}),
           to: recipient,
           subject,
           text,
@@ -123,12 +201,13 @@ export class EmailService {
         }
         return {
           provider: 'smtp',
+          acceptedBySmtp: true,
           messageId: info.messageId,
           recipient,
           sentAt: new Date().toISOString()
         };
       } catch (err) {
-        throw new ApiError(502, `Email delivery failed: ${err.message}`);
+        throw new ApiError(502, `Email delivery failed: ${this._classifySmtpError(err)}`);
       }
     }
 
