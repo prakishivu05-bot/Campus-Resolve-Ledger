@@ -1,0 +1,102 @@
+{
+  "sanitized": true,
+  "containsUserData": false,
+  "roles": [
+    {
+      "role_name": "Student",
+      "description": "Registered campus student authorized to submit, track, and verify complaints"
+    },
+    {
+      "role_name": "Faculty",
+      "description": "Departmental faculty or staff member assigned to investigate and fulfill commitments"
+    },
+    {
+      "role_name": "HOD",
+      "description": "Head of Department (HOD) responsible for assigning complaints and reviewing commitments"
+    },
+    {
+      "role_name": "System Admin",
+      "description": "System administrator with oversight of all departments, roles, audits, and configurations"
+    },
+    {
+      "role_name": "Faculty Admin",
+      "description": "Verifies complaint genuineness and evidence before forwarding to HOD"
+    },
+    {
+      "role_name": "Management",
+      "description": "Reviews optional HOD support, funding, and institutional resource requests"
+    }
+  ],
+  "categories": [
+    {
+      "category_name": "Infrastructure & Facilities",
+      "description": "Classrooms, laboratory equipment, washrooms, electrical fixtures, elevators, water supply, and building repairs"
+    },
+    {
+      "category_name": "Academic & Examinations",
+      "description": "Timetables, lecture scheduling, syllabus coverage, grade inquiries, and examination hall arrangements"
+    },
+    {
+      "category_name": "Hostel & Residential",
+      "description": "Room maintenance, cleanliness, hostel amenities, security, water availability, and curfew management"
+    },
+    {
+      "category_name": "Cafeteria & Food Services",
+      "description": "Food quality, hygiene, pricing, mess menu, dining hall maintenance, and drinking water dispensing"
+    },
+    {
+      "category_name": "IT & Network Services",
+      "description": "Campus Wi-Fi connectivity, computer labs, portal access, email services, and student management systems"
+    },
+    {
+      "category_name": "Transportation & Parking",
+      "description": "College bus schedules, vehicle parking allocations, transit passes, and safety on transit routes"
+    },
+    {
+      "category_name": "Library & Information Resources",
+      "description": "Book availability, digital repository access, quiet study spaces, reference assistance, and lending policies"
+    },
+    {
+      "category_name": "Administrative & Student Accounts",
+      "description": "Fee payment processing, scholarship documentation, ID cards, certificate issuance, and front-desk services"
+    }
+  ],
+  "departments": [
+    {
+      "department_name": "Computer Science & Engineering",
+      "description": "CSE Department"
+    },
+    {
+      "department_name": "Information Science & Engineering",
+      "description": "ISE Department"
+    },
+    {
+      "department_name": "Electronics & Communication Engineering",
+      "description": "ECE Department"
+    },
+    {
+      "department_name": "Electrical & Electronics Engineering",
+      "description": "EEE Department"
+    },
+    {
+      "department_name": "Mechanical Engineering",
+      "description": "ME Department"
+    },
+    {
+      "department_name": "Civil Engineering",
+      "description": "CIVIL Department"
+    }
+  ],
+  "external_departments": [
+    {
+      "department_key": "exam",
+      "department_name": "Exam Department",
+      "description": "Examination cell handling hall tickets, timetables, and revaluation referrals"
+    },
+    {
+      "department_key": "placement",
+      "department_name": "Placement Department",
+      "description": "Training and placement office handling recruitment and internship referrals"
+    }
+  ]
+}

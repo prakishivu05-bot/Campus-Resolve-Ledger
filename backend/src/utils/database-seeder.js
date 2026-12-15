@@ -1,4 +1,11 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { BCRYPT_MAX_BYTES, hashPassword } from './password.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SNAPSHOT_PATH = path.resolve(__dirname, './seed-reference-snapshot.json');
 
 export const DEFAULT_SEED_CATEGORIES = Object.freeze([
   {
@@ -65,6 +72,30 @@ export const DEFAULT_SEED_EXTERNAL_DEPARTMENTS = Object.freeze([
     description: 'Training and placement office handling recruitment and internship referrals'
   }
 ]);
+
+export function loadReferenceSnapshot(snapshotPath = SNAPSHOT_PATH) {
+  try {
+    if (fs.existsSync(snapshotPath)) {
+      const parsed = JSON.parse(fs.readFileSync(snapshotPath, 'utf8'));
+      return {
+        roles: Array.isArray(parsed.roles) && parsed.roles.length ? parsed.roles : DEFAULT_SEED_ROLES,
+        categories: Array.isArray(parsed.categories) && parsed.categories.length ? parsed.categories : DEFAULT_SEED_CATEGORIES,
+        departments: Array.isArray(parsed.departments) && parsed.departments.length ? parsed.departments : DEFAULT_SEED_DEPARTMENTS,
+        external_departments: Array.isArray(parsed.external_departments) && parsed.external_departments.length
+          ? parsed.external_departments
+          : DEFAULT_SEED_EXTERNAL_DEPARTMENTS
+      };
+    }
+  } catch {
+    // Fallback to built-in reference defaults if snapshot file is unreadable
+  }
+  return {
+    roles: DEFAULT_SEED_ROLES,
+    categories: DEFAULT_SEED_CATEGORIES,
+    departments: DEFAULT_SEED_DEPARTMENTS,
+    external_departments: DEFAULT_SEED_EXTERNAL_DEPARTMENTS
+  };
+}
 
 export function buildDefaultSeedUsers(env = process.env) {
   return [
@@ -169,6 +200,7 @@ export async function seedDatabase(dbPool, options = {}) {
     hodLinked: false
   };
 
+  const refSnapshot = options.referenceSnapshot || loadReferenceSnapshot();
   const conn = await dbPool.getConnection();
   try {
     await conn.beginTransaction();
@@ -180,7 +212,7 @@ export async function seedDatabase(dbPool, options = {}) {
     const [existingRoles] = await conn.query('SELECT id, role_name FROM roles');
     const roleMap = new Map((existingRoles || []).map((r) => [String(r.role_name), r.id]));
 
-    for (const roleDef of DEFAULT_SEED_ROLES) {
+    for (const roleDef of refSnapshot.roles) {
       const hasCanonicalOrLegacy =
         roleMap.has(roleDef.role_name) ||
         (roleDef.role_name === 'Faculty' && roleMap.has('Staff')) ||
@@ -204,7 +236,7 @@ export async function seedDatabase(dbPool, options = {}) {
     // 2. Ensure categories exist
     const [existingCategories] = await conn.query('SELECT id, category_name FROM categories');
     const catSet = new Set((existingCategories || []).map((c) => String(c.category_name)));
-    for (const cat of DEFAULT_SEED_CATEGORIES) {
+    for (const cat of refSnapshot.categories) {
       if (!catSet.has(cat.category_name)) {
         if (!dryRun) {
           await conn.query(
@@ -223,7 +255,7 @@ export async function seedDatabase(dbPool, options = {}) {
     const deptMap = new Map(
       (existingDepts || []).map((d) => [String(d.department_name), { id: d.id, headId: d.department_head_id }])
     );
-    for (const dept of DEFAULT_SEED_DEPARTMENTS) {
+    for (const dept of refSnapshot.departments) {
       if (!deptMap.has(dept.department_name)) {
         if (!dryRun) {
           const [ins] = await conn.query(
@@ -248,7 +280,7 @@ export async function seedDatabase(dbPool, options = {}) {
     if (hasExtTable) {
       const [existingExt] = await conn.query('SELECT department_key FROM external_departments');
       const extSet = new Set((existingExt || []).map((e) => String(e.department_key)));
-      for (const ext of DEFAULT_SEED_EXTERNAL_DEPARTMENTS) {
+      for (const ext of refSnapshot.external_departments) {
         if (!extSet.has(ext.department_key)) {
           if (!dryRun) {
             await conn.query(

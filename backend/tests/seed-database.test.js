@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import {
   DEFAULT_SEED_CATEGORIES,
   DEFAULT_SEED_DEPARTMENTS,
+  loadReferenceSnapshot,
   resolveSeedPassword,
   seedDatabase
 } from '../src/utils/database-seeder.js';
@@ -198,5 +199,15 @@ describe('Database Seeder (backend/src/utils/database-seeder.js)', () => {
     assert.equal(applied.externalDepartmentsInserted, 0);
     assert.equal(applied.usersInserted.length, 6);
     assert.equal(state.users.every((u) => u.approval_status === undefined), true);
+  });
+
+  test('seed-reference-snapshot.json is sanitized and loads all reference tables without user PII', () => {
+    const snap = loadReferenceSnapshot();
+    assert.equal(snap.roles.length >= 6, true);
+    assert.equal(snap.categories.length >= 8, true);
+    assert.equal(snap.departments.length >= 6, true);
+    assert.equal(snap.external_departments.length >= 2, true);
+    assert.equal(JSON.stringify(snap).includes('password_hash'), false);
+    assert.equal(JSON.stringify(snap).includes('official_email'), false);
   });
 });

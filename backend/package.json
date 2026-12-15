@@ -12,6 +12,7 @@
     "start": "node src/server.js",
     "test": "node --test tests/**/*.test.js",
     "db:seed": "node scripts/seed_database.js",
+    "db:export-ref": "node scripts/export_reference_seed.js",
     "db:test": "node src/config/test-connection.js",
     "db:verify": "node src/config/verify-database.js"
   },
