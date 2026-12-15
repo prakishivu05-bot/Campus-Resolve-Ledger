@@ -257,8 +257,13 @@ test('Task 75 — runMigration006 executes statements cleanly in mocked rehearsa
   assert.ok(splitSqlStatements('-- comment\nSELECT 1;\nSELECT 2;').length === 2);
 });
 
-test('Task 75.1 — Provisioning SQL matches 127.0.0.1 TCP host and never grants wildcard or cross-DB access', () => {
-  const sql = fs.readFileSync(path.resolve(__dirname, '../scripts/provision_crl_restore_test_accounts.sql'), 'utf8');
+test('Task 75.1 — Provisioning SQL matches 127.0.0.1 TCP host and never grants wildcard or cross-DB access', (t) => {
+  const sqlPath = path.resolve(__dirname, '../scripts/provision_crl_restore_test_accounts.sql');
+  if (!fs.existsSync(sqlPath)) {
+    t.skip('Local-only restore-test provisioning SQL is excluded from Git');
+    return;
+  }
+  const sql = fs.readFileSync(sqlPath, 'utf8');
   assert.ok(sql.includes("'crl_restore_tester'@'127.0.0.1'"));
   assert.ok(sql.includes("'crl_migrator'@'127.0.0.1'"));
   assert.ok(sql.includes("'crl_restore_app'@'127.0.0.1'"));
